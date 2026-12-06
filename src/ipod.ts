@@ -145,7 +145,13 @@ function artwork(w:number,h:number,paint:(ctx:CanvasRenderingContext2D)=>void){
   const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=8
   return texture
 }
+const finishes={
+  white:{face:0xf4f3ef,wheel:0xbfc1bd,center:0xf7f6f1,wheelEdge:0xa8acab,centerEdge:0xb9bbb7},
+  black:{face:0x090909,wheel:0x242423,center:0x131313,wheelEdge:0x171717,centerEdge:0x222221}
+}
+export type Finish=keyof typeof finishes
 export function makeIpod(){
+  const initial=finishes.white
   const model=new T.Group()
   function place(mesh:T.Mesh,x:number,y:number,z:number){mesh.position.set(x,y,z);model.add(mesh);return mesh}
   const steel=surface(0xd1d7dc,1,.115)
@@ -153,10 +159,10 @@ export function makeIpod(){
   finishRearShell(shell,steel)
   place(shell,0,0,-.32)
   place(slab(6.09,10.39,.531,.008,.009,surface(0x787c7d,.7,.28)),0,0,.39)
-  const plastic=new T.MeshPhysicalMaterial({color:0xf7f6f1,roughness:.24,clearcoat:1,clearcoatRoughness:.17})
+  const plastic=new T.MeshPhysicalMaterial({color:initial.center,roughness:.24,clearcoat:1,clearcoatRoughness:.17})
   // A polished dielectric surface over a diffuse white body.
   const faceplateMaterial=new T.MeshPhysicalMaterial({
-    color:0xf4f3ef,
+    color:initial.face,
     metalness:0,
     ior:1.585,
     roughness:.085
@@ -217,7 +223,8 @@ export function makeIpod(){
   }
   const wy=-2.12
   contactEdge(2.09,.045,wy,.599)
-  disc(2.10,wy,.596,surface(0xa8acab,.14));disc(2.074,wy,.607,surface(0xbfc1bd,0,.56))
+  const wheelEdge=surface(initial.wheelEdge,.14), wheel=surface(initial.wheel,0,.56)
+  disc(2.10,wy,.596,wheelEdge);disc(2.074,wy,.607,wheel)
   const printMask=artwork(768,768,c=>{
     c.fillStyle='#000';c.fillRect(0,0,768,768)
     c.fillStyle='#fff';c.textAlign='center';c.font='bold 46px Arial';c.fillText('MENU',384,97)
@@ -237,7 +244,14 @@ export function makeIpod(){
   const whiteInk=new T.MeshBasicMaterial({color:0xffffff,alphaMap:printMask,transparent:true,depthWrite:false,toneMapped:false,fog:false})
   place(new T.Mesh(new T.PlaneGeometry(4.12,4.12),whiteInk),0,wy,.618)
   contactEdge(.757,.038,wy,.615)
-  disc(.763,wy,.623,surface(0xb9bbb7));disc(.737,wy,.635,plastic)
+  const centerEdge=surface(initial.centerEdge)
+  disc(.763,wy,.623,centerEdge);disc(.737,wy,.635,plastic)
+  function setFinish(finish:Finish){
+    const colors=finishes[finish]
+    faceplateMaterial.color.setHex(colors.face)
+    wheel.color.setHex(colors.wheel);wheelEdge.color.setHex(colors.wheelEdge)
+    plastic.color.setHex(colors.center);centerEdge.color.setHex(colors.centerEdge)
+  }
   const dark=surface(0x14171a,.25,.45)
   // Trace the fitted collar down into the bore. The mouth is scaled from the
   // installed jack in iFixit guide 604; concealed dimensions are approximate.
@@ -322,6 +336,6 @@ export function makeIpod(){
     flag.visible=locked
   }
   const dock=makeDock();dock.position.set(0,-5.2,topCenterZ);model.add(dock)
-  return {model,holdParts:[cap,pocketFloor,flag],toggleHold,step(d:number){if(locked)return;selection=(selection+d+items.length)%items.length;display.emissiveMap?.dispose();display.emissiveMap=lcd()}}
+  return {model,setFinish,holdParts:[cap,pocketFloor,flag],toggleHold,step(d:number){if(locked)return;selection=(selection+d+items.length)%items.length;display.emissiveMap?.dispose();display.emissiveMap=lcd()}}
 }
 

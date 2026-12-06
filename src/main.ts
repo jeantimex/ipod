@@ -4,23 +4,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { makeIpod } from './ipod'
 
-const icons:Record<string,string>={
-  cube:'<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/>',
-  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
-  orbit:'<ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-32 12 12)"/><circle cx="12" cy="12" r="5.6"/>',
-  hand:'<path d="M7 13V7a1.4 1.4 0 0 1 2.8 0v5-8a1.4 1.4 0 0 1 2.8 0v8-7a1.4 1.4 0 0 1 2.8 0v7-4a1.4 1.4 0 0 1 2.8 0v6c0 5-2 7-6 7-2 0-4-1-5-3l-4-6c-.5-1 .7-2.4 1.8-1.7z"/>',
-  plus:'<path d="M5 12h14m-7-7v14"/>',minus:'<path d="M5 12h14"/>',
-  reset:'<path d="M4 5v6h6M4 11a8 8 0 1 1 1.5 7"/>',
-  expand:'<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>',
-  mouse:'<rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 6v4"/>'
-}
-document.querySelectorAll<HTMLElement>('[data-icon]').forEach(el=>{el.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+icons[el.dataset.icon!]+'</svg>'})
-const byId=(id:string)=>document.getElementById(id)!
-const dialog=document.querySelector('dialog')!
-byId('info').onclick=()=>dialog.showModal();byId('close').onclick=()=>dialog.close()
-const stage=byId('stage')
-byId('expand').onclick=()=>{if(document.fullscreenElement)void document.exitFullscreen();else void stage.requestFullscreen()}
-const canvas=byId('scene') as HTMLCanvasElement
+const stage=document.getElementById('stage')!
+const canvas=document.getElementById('scene') as HTMLCanvasElement
 function init(){
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0)
@@ -66,16 +51,7 @@ function init(){
   const shadow=new T.Mesh(new T.PlaneGeometry(10,4.3),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,toneMapped:false}))
   shadow.rotation.x=-Math.PI/2;shadow.position.set(.35,floor+.01,0);scene.add(shadow)
   camera.position.set(0,0,24)
-  const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.minDistance=8;controls.maxDistance=40;controls.maxPolarAngle=Math.PI*.86;controls.update();controls.saveState()
-  function mode(pan:boolean){controls.mouseButtons.LEFT=pan?T.MOUSE.PAN:T.MOUSE.ROTATE;controls.touches.ONE=pan?T.TOUCH.PAN:T.TOUCH.ROTATE
-    for(const [id,on] of [['pan',pan],['orbit',!pan]] as const){byId(id).classList.toggle('active',on);byId(id).setAttribute('aria-pressed',String(on))}
-    document.querySelector('.hint')!.lastChild!.textContent=' Scroll to zoom'
-    document.querySelector('.hint i')!.nextSibling!.textContent=pan?' Drag to pan ':' Drag to orbit '
-  }
-  mode(false);byId('orbit').onclick=()=>mode(false);byId('pan').onclick=()=>mode(true)
-  function zoom(factor:number){const offset=camera.position.clone().sub(controls.target);offset.setLength(T.MathUtils.clamp(offset.length()/factor,controls.minDistance,controls.maxDistance));camera.position.copy(controls.target).add(offset);controls.update()}
-  byId('plus').onclick=()=>zoom(1.15);byId('minus').onclick=()=>zoom(1/1.15)
-  byId('reset').onclick=()=>{controls.reset();mode(false);render()}
+  const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.minDistance=8;controls.maxDistance=40;controls.maxPolarAngle=Math.PI*.86;controls.update()
   const ray=new T.Raycaster(), press=new T.Vector2()
   canvas.addEventListener('pointerdown',e=>press.set(e.clientX,e.clientY))
   canvas.addEventListener('click',e=>{
@@ -87,11 +63,20 @@ function init(){
   })
   canvas.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();device.step(e.key==='ArrowDown'?1:-1);render()}}
   function render(){grid.visible=camera.position.y>floor;shadow.visible=grid.visible;renderer.render(scene,camera)}
+  const swatches=Array.from(document.querySelectorAll<HTMLButtonElement>('.swatch[data-finish]'))
+  for(const button of swatches){
+    button.onclick=()=>{
+      const finish=button.dataset.finish==='black'?'black':'white'
+      device.setFinish(finish)
+      for(const option of swatches)option.setAttribute('aria-pressed',String(option===button))
+      render()
+    }
+  }
   const observer=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight,aspect=w/h,span=Math.max(14.3,9.2/aspect)
     camera.aspect=aspect;camera.fov=T.MathUtils.radToDeg(2*Math.atan(span/(2*24)));camera.updateProjectionMatrix();renderer.setSize(w,h,false);render()})
   observer.observe(stage)
   controls.addEventListener('change',render);renderer.setAnimationLoop(()=>controls.update())
 }
-try{init()}catch(error){document.querySelector('footer span')!.textContent='3D display unavailable · WebGL 2 required';console.error(error)}
+try{init()}catch(error){stage.textContent='3D display unavailable · WebGL 2 required';console.error(error)}
 
 
