@@ -1,5 +1,7 @@
 # iPod 3D
 
+[**Live demo**](https://jeantimex.github.io/ipod/)
+
 An interactive 3D recreation of the 2005 fifth-generation iPod, built with Three.js, TypeScript, and Vite. Rotate the iPod to catch the light on its polished steel back, inspect the 30-pin dock connector, or switch between the white and black finishes. The model is built in code, from the click wheel to the engraved rear markings.
 
 ![White fifth-generation iPod viewed from the front, with the Music menu highlighted and two colorful particle waves behind it](docs/ipod-viewer.png)
@@ -43,8 +45,6 @@ Run `npm run format` to format the project or `npm run format:check` to check it
 ## Deploy to GitHub Pages
 
 Run `npm run deploy` from a checkout with push access to this repository. It builds the viewer for the `/ipod/` project path and publishes the contents of `dist/` to the `gh-pages` branch. GitHub Pages serves the root of that branch.
-
-[Open iPod Studio](https://jeantimex.github.io/ipod/)
 
 ## License
 
