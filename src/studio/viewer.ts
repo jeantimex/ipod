@@ -15,7 +15,6 @@ export function startViewer(
   onReady: () => void,
 ) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.setClearColor(0, 0)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
@@ -58,7 +57,7 @@ export function startViewer(
   let revealed = false,
     atlasSettled = false,
     viewportReady = false
-  const waves = makeWaves(renderer.getPixelRatio(), () => {
+  const waves = makeWaves(() => {
     atlasSettled = true
     render()
   })
@@ -186,7 +185,14 @@ export function startViewer(
     gestureCamera.aspect = aspect
     gestureCamera.fov = camera.fov
     gestureCamera.updateProjectionMatrix()
-    renderer.setSize(w, h, false)
+    // Supersample fine edges, limiting the extra work on large displays.
+    const baseRatio = Math.min(devicePixelRatio, 2)
+    const pixelRatio = Math.max(
+      baseRatio,
+      Math.min(baseRatio * 1.25, Math.sqrt(3_000_000 / (w * h))),
+    )
+    waves.pixelRatio.value = pixelRatio
+    renderer.setDrawingBufferSize(w, h, pixelRatio)
     viewportReady = true
     render()
   })

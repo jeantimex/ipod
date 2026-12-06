@@ -23,7 +23,8 @@ const palette = [
   [0x303f9f, 0x7986cb], // Indigo
 ].map((pair) => pair.map((hex) => new T.Color(hex)))
 
-export function makeWaves(pixelRatio: number, onAtlasSettled: () => void) {
+export function makeWaves(onAtlasSettled: () => void) {
+  const pixelRatio = { value: 1 }
   const time = { value: 0 },
     aspect = { value: 1 },
     viewportHeight = { value: 1 }
@@ -117,7 +118,7 @@ export function makeWaves(pixelRatio: number, onAtlasSettled: () => void) {
         theme,
         noteAtlas: { value: atlas },
         variants: { value: noteVariants },
-        pixelRatio: { value: pixelRatio },
+        pixelRatio,
         layer: { value: layer },
         clock,
         impacts,
@@ -178,5 +179,5 @@ export function makeWaves(pixelRatio: number, onAtlasSettled: () => void) {
     notes.renderOrder = -90 + layer
     group.add(notes)
   }
-  return { group, time, aspect, viewportHeight, theme, rotation, advance, ripple }
+  return { group, time, aspect, viewportHeight, pixelRatio, theme, rotation, advance, ripple }
 }
