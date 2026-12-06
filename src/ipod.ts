@@ -147,6 +147,13 @@ export function makeIpod(){
   place(slab(6.1,10.4,.32,.695,.225,steel,true,.225,.009),0,0,-.32)
   place(slab(6.09,10.39,.531,.008,.009,surface(0x787c7d,.7,.28)),0,0,.39)
   const plastic=new T.MeshPhysicalMaterial({color:0xf7f6f1,roughness:.24,clearcoat:1,clearcoatRoughness:.17})
+  // A polished dielectric surface over a diffuse white body.
+  const faceplateMaterial=new T.MeshPhysicalMaterial({
+    color:0xf4f3ef,
+    metalness:0,
+    ior:1.585,
+    roughness:.085
+  })
   const sy=2.56, faceZ=.404+.12+.074
   const outline=new T.Shape()
   const x=2.62,y=2.01,r=.09
@@ -155,7 +162,7 @@ export function makeIpod(){
   outline.lineTo(-x+r,y);outline.quadraticCurveTo(-x,y,-x,y-r)
   outline.lineTo(-x,-y+r);outline.quadraticCurveTo(-x,-y,-x+r,-y)
   const aperture=outline.getPoints(16).slice(0,-1).map(p=>new T.Vector2(p.x,p.y+sy))
-  place(slab(6.09,10.39,.466,.12,.074,plastic,false,.009,.074,aperture),0,0,.404)
+  place(slab(6.09,10.39,.466,.12,.074,faceplateMaterial,false,.009,.074,aperture),0,0,.404)
   const window=new T.Path()
   window.moveTo(-2.52,-1.89);window.lineTo(-2.52,1.89);window.lineTo(2.52,1.89);window.lineTo(2.52,-1.89);window.closePath()
   outline.holes.push(window)
@@ -178,7 +185,11 @@ export function makeIpod(){
       })
     })
   }
-  const display=new T.MeshBasicMaterial({map:lcd(),toneMapped:false})
+  // Sample the LCD directly; only the surface reflection responds to studio light.
+  const display=new T.MeshPhysicalMaterial({
+    color:0x000000,emissive:0xffffff,emissiveMap:lcd(),toneMapped:false,
+    ior:faceplateMaterial.ior,roughness:faceplateMaterial.roughness
+  })
   place(new T.Mesh(new T.PlaneGeometry(5.04,3.78),display),0,sy,faceZ)
   function disc(r:number,y:number,z:number,mat:T.Material){
     const m=new T.Mesh(new T.CylinderGeometry(r,r,.014,128),mat);m.rotation.x=Math.PI/2;return place(m,0,y,z)
@@ -191,7 +202,7 @@ export function makeIpod(){
     for(let i=0;i<positions.count;i++){
       const distance=Math.hypot(positions.getX(i),positions.getY(i))-radius
       const weight=1-T.MathUtils.clamp(distance/falloff,0,1)
-      rgba.push(.028,.032,.036,.24*weight*weight)
+      rgba.push(.028,.032,.036,.12*weight*weight)
     }
     geometry.setAttribute('color',new T.Float32BufferAttribute(rgba,4))
     const shade=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false})
@@ -199,16 +210,27 @@ export function makeIpod(){
   }
   const wy=-2.12
   contactEdge(2.09,.045,wy,.599)
-  disc(2.10,wy,.596,surface(0x8d9293,.25));disc(2.074,wy,.607,surface(0xbfc1bd,0,.56))
-  const print=artwork(768,768,c=>{
-    c.fillStyle='#fcfdfc';c.textAlign='center';c.font='bold 46px Arial';c.fillText('MENU',384,109)
+  disc(2.10,wy,.596,surface(0xa8acab,.14));disc(2.074,wy,.607,surface(0xbfc1bd,0,.56))
+  const printMask=artwork(768,768,c=>{
+    c.fillStyle='#000';c.fillRect(0,0,768,768)
+    c.fillStyle='#fff';c.textAlign='center';c.font='bold 46px Arial';c.fillText('MENU',384,97)
     function triangle(x:number,y:number,d:number){c.beginPath();c.moveTo(x,y-14);c.lineTo(x+d*20,y);c.lineTo(x,y+14);c.fill()}
-    for(const d of [-1,1]){const x=384+294*d;triangle(x-18*d,384,d);triangle(x+2*d,384,d);c.fillRect(x+23*d-2,370,5,28)}
-    triangle(356,682,1);c.fillRect(385,668,7,28);c.fillRect(398,668,7,28)
+    const iconScale=1.12
+    for(const d of [-1,1]){
+      c.save()
+      c.translate(384+306*d,384)
+      c.scale(d*iconScale,iconScale)
+      triangle(-18,0,1);triangle(2,0,1);c.fillRect(21,-14,5,28)
+      c.restore()
+    }
+    c.translate(384,694);c.scale(iconScale,iconScale)
+    triangle(-28,0,1);c.fillRect(1,-14,7,28);c.fillRect(14,-14,7,28)
   })
-  place(new T.Mesh(new T.PlaneGeometry(4.12,4.12),new T.MeshBasicMaterial({map:print,transparent:true,depthWrite:false,toneMapped:false})),0,wy,.618)
+  printMask.colorSpace=T.NoColorSpace
+  const whiteInk=new T.MeshBasicMaterial({color:0xffffff,alphaMap:printMask,transparent:true,depthWrite:false,toneMapped:false,fog:false})
+  place(new T.Mesh(new T.PlaneGeometry(4.12,4.12),whiteInk),0,wy,.618)
   contactEdge(.757,.038,wy,.615)
-  disc(.763,wy,.623,surface(0xa4a6a3));disc(.737,wy,.635,plastic)
+  disc(.763,wy,.623,surface(0xb9bbb7));disc(.737,wy,.635,plastic)
   const dark=surface(0x14171a,.25,.45)
   // Trace the fitted collar down into the bore. The mouth is scaled from the
   // installed jack in iFixit guide 604; concealed dimensions are approximate.
@@ -295,6 +317,6 @@ export function makeIpod(){
   const dock=makeDock();dock.position.set(0,-5.2,topCenterZ);model.add(dock)
   const etched=artwork(512,700,c=>{c.fillStyle='#737e85';c.textAlign='center';c.font='64px Arial';c.fillText('iPod',256,175);c.font='28px Arial';c.strokeStyle=c.fillStyle;c.lineWidth=2;c.strokeRect(205,495,102,43);c.fillText('30GB',256,526);c.font='14px Arial';c.fillText('Designed by Apple in California',256,583);c.fillText('Assembled in China   Model A1136',256,606)})
   const label=new T.Mesh(new T.PlaneGeometry(4.6,6.3),new T.MeshBasicMaterial({map:etched,transparent:true,depthWrite:false}));label.rotation.y=Math.PI;place(label,0,0,-.548)
-  return {model,holdParts:[cap,pocketFloor,flag],toggleHold,step(d:number){if(locked)return;selection=(selection+d+items.length)%items.length;display.map?.dispose();display.map=lcd()}}
+  return {model,holdParts:[cap,pocketFloor,flag],toggleHold,step(d:number){if(locked)return;selection=(selection+d+items.length)%items.length;display.emissiveMap?.dispose();display.emissiveMap=lcd()}}
 }
 
