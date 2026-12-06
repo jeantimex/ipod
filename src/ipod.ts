@@ -246,11 +246,15 @@ export function makeIpod(){
   contactEdge(.757,.038,wy,.615)
   const centerEdge=surface(initial.centerEdge)
   disc(.763,wy,.623,centerEdge);disc(.737,wy,.635,plastic)
-  function setFinish(finish:Finish){
-    const colors=finishes[finish]
-    faceplateMaterial.color.setHex(colors.face)
-    wheel.color.setHex(colors.wheel);wheelEdge.color.setHex(colors.wheelEdge)
-    plastic.color.setHex(colors.center);centerEdge.color.setHex(colors.centerEdge)
+  const finishMaterials={face:faceplateMaterial,wheel,wheelEdge,center:plastic,centerEdge}
+  const finishColors=(Object.keys(finishMaterials) as (keyof typeof initial)[]).map(key=>({
+    color:finishMaterials[key].color,
+    white:new T.Color(finishes.white[key]),
+    black:new T.Color(finishes.black[key])
+  }))
+  function setFinishBlend(blend:number){
+    const eased=T.MathUtils.smootherstep(blend,0,1)
+    for(const {color,white,black} of finishColors)color.lerpColors(white,black,eased)
   }
   const dark=surface(0x14171a,.25,.45)
   // Trace the fitted collar down into the bore. The mouth is scaled from the
@@ -336,6 +340,6 @@ export function makeIpod(){
     flag.visible=locked
   }
   const dock=makeDock();dock.position.set(0,-5.2,topCenterZ);model.add(dock)
-  return {model,setFinish,holdParts:[cap,pocketFloor,flag],toggleHold,step(d:number){if(locked)return;selection=(selection+d+items.length)%items.length;display.emissiveMap?.dispose();display.emissiveMap=lcd()}}
+  return {model,setFinishBlend,holdParts:[cap,pocketFloor,flag],toggleHold,step(d:number){if(locked)return;selection=(selection+d+items.length)%items.length;display.emissiveMap?.dispose();display.emissiveMap=lcd()}}
 }
 

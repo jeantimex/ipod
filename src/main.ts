@@ -1,6 +1,5 @@
 ﻿import {makeFloorReflection} from './floor-reflection'
 import {makeWaves} from './waves'
-import './style.css'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -8,6 +7,15 @@ import { makeIpod } from './ipod'
 
 const stage=document.getElementById('stage')!
 const canvas=document.getElementById('scene') as HTMLCanvasElement
+const startup=document.getElementById('startup')!
+function revealViewer(){
+  if(startup.classList.contains('ready'))return
+  document.querySelector('main')!.inert=false
+  startup.classList.add('ready')
+  startup.addEventListener('animationend',event=>{
+    if(event.target===startup)startup.remove()
+  })
+}
 const themeSwitch=document.getElementById('theme-switch') as HTMLButtonElement
 let darkTheme=false
 themeSwitch.onclick=()=>{
@@ -53,7 +61,11 @@ function init(){
   reflection.mirror.position.y=floor
   scene.add(reflection.mirror)
   scene.traverse(part=>{if(part instanceof T.Light)part.layers.enable(1)})
-  const waves=makeWaves(renderer.getPixelRatio(),render);scene.add(waves.group)
+  let atlasSettled=false, viewportReady=false
+  const waves=makeWaves(renderer.getPixelRatio(),()=>{
+    atlasSettled=true
+    render()
+  });scene.add(waves.group)
   const grid=new T.Mesh(new T.PlaneGeometry(120,120),new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms:{theme:waves.theme},
     vertexShader:`
@@ -128,21 +140,24 @@ function init(){
     const point=new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height)
     ray.setFromCamera(point,camera)
     const hit=ray.intersectObjects(device.model.children.filter(part=>part.visible),false)[0]
-    if(!hit && !motion.matches)waves.ripple(point.x,point.y)
+    if(!hit){
+      waves.ripple(point.x,point.y,motion.matches)
+      viewDirty=true
+    }
     if(hit && device.holdParts.some(part=>part===hit.object)){device.toggleHold();reflection.invalidate();renderer.shadowMap.needsUpdate=true;render()}
   })
   canvas.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();device.step(e.key==='ArrowDown'?1:-1);reflection.invalidate();render()}}
   function render(){
     shadow.visible=camera.position.y>floor
     renderer.render(scene,camera)
+    if(viewportReady && atlasSettled && startup.isConnected)revealViewer()
   }
   const swatches=Array.from(document.querySelectorAll<HTMLButtonElement>('.swatch[data-finish]'))
+  let finishBlend=0, finishTarget=0
   for(const button of swatches){
     button.onclick=()=>{
-      const finish=button.dataset.finish==='black'?'black':'white'
-      device.setFinish(finish);reflection.invalidate()
+      finishTarget=button.dataset.finish==='black'?1:0
       for(const option of swatches)option.setAttribute('aria-pressed',String(option===button))
-      render()
     }
   }
   const homeDistance=camera.position.z
@@ -162,7 +177,7 @@ function init(){
     camera.fov=T.MathUtils.radToDeg(2*Math.atan(h/(2*scale*frontDistance)))
     camera.setViewOffset(w,h,0,footerSpace/2,w,h)
     gestureCamera.aspect=aspect;gestureCamera.fov=camera.fov;gestureCamera.updateProjectionMatrix()
-    renderer.setSize(w,h,false);render()})
+    renderer.setSize(w,h,false);viewportReady=true;render()})
   observer.observe(stage)
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
   const waveSpeed=.35
@@ -205,6 +220,13 @@ function init(){
   renderer.setAnimationLoop((now:number)=>{
     const elapsed=Math.min((now-lastFrame)/1000,.05)
     lastFrame=now
+    if(finishBlend!==finishTarget){
+      const step=motion.matches?1:elapsed/.55
+      finishBlend+=T.MathUtils.clamp(finishTarget-finishBlend,-step,step)
+      device.setFinishBlend(finishBlend)
+      reflection.invalidate()
+      viewDirty=true
+    }
     if(resetView)resetView(now)
     else controls.update()
     orbit.setFromQuaternion(gestureCamera.quaternion,'YXZ')
@@ -228,6 +250,12 @@ function init(){
     viewDirty=false
   })
 }
-try{init()}catch(error){stage.textContent='3D display unavailable · WebGL 2 required';console.error(error)}
+requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  try{init()}catch(error){
+    stage.textContent='3D display unavailable · WebGL 2 required'
+    revealViewer()
+    console.error(error)
+  }
+}))
 
 

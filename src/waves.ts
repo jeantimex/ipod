@@ -21,29 +21,40 @@ const palette = [
   [0x303f9f, 0x7986cb], // Indigo
 ].map(pair => pair.map(hex => new T.Color(hex)))
 
-export function makeWaves(pixelRatio:number,onAtlasReady:()=>void){
+export function makeWaves(pixelRatio:number,onAtlasSettled:()=>void){
   const time={value:0},aspect={value:1},viewportHeight={value:1}
   const rotation={value:new T.Matrix4()},theme={value:0}
   const clock={value:0}
   const impacts={value:Array.from({length:4},()=>new T.Vector3(0,0,-10))}
   let nextImpact=0
-  function ripple(x:number,y:number){
+  let paletteShift=0, fade=1
+  function ripple(x:number,y:number,reducedMotion:boolean){
+    for(const color of colors){
+      color.fromLight.copy(color.lightHue.value)
+      color.fromDark.copy(color.darkHue.value)
+    }
+    paletteShift=(paletteShift+5)%palette.length
+    fade=reducedMotion?1:0
+    if(reducedMotion){advance(0);return}
     impacts.value[nextImpact].set(x,y,clock.value)
     nextImpact=(nextImpact+1)%impacts.value.length
   }
   const colors=[0,12].map(offset=>({
     offset, lightHue:{value:new T.Color()}, darkHue:{value:new T.Color()},
+    fromLight:new T.Color(), fromDark:new T.Color(),
   }))
   function advance(seconds:number){
     clock.value+=seconds
-    const position=clock.value/24
+    const position=clock.value/24+paletteShift
+    fade=Math.min(1,fade+seconds/1.6)
+    const previousWeight=1-T.MathUtils.smoothstep(fade,0,1)
     const blend=T.MathUtils.smoothstep(position%1,0,1)
-    for(const {offset,lightHue,darkHue} of colors){
+    for(const {offset,lightHue,darkHue,fromLight,fromDark} of colors){
       const index=(Math.floor(position)+offset)%palette.length
       const from=palette[index],to=palette[(index+1)%palette.length]
       // This shader writes display RGB directly.
-      lightHue.value.lerpColors(from[0],to[0],blend).convertLinearToSRGB()
-      darkHue.value.lerpColors(from[1],to[1],blend).convertLinearToSRGB()
+      lightHue.value.lerpColors(from[0],to[0],blend).convertLinearToSRGB().lerp(fromLight,previousWeight)
+      darkHue.value.lerpColors(from[1],to[1],blend).convertLinearToSRGB().lerp(fromDark,previousWeight)
     }
   }
   advance(0)
@@ -52,7 +63,7 @@ export function makeWaves(pixelRatio:number,onAtlasReady:()=>void){
   // The 10 × 8 atlas contains 74 silhouettes drawn from Bravura notation
   // glyphs and beamed groups. Padding keeps adjacent cells clear as notes tilt.
   const noteVariants=74
-  const atlas=new T.TextureLoader().load(new URL('./assets/music-notes.png',import.meta.url).href,onAtlasReady)
+  const atlas=new T.TextureLoader().load(new URL('./assets/music-notes.png',import.meta.url).href,onAtlasSettled,undefined,onAtlasSettled)
   atlas.flipY=false
   const firstGlyph=Math.floor(random()*noteVariants)
 
