@@ -1,6 +1,7 @@
 import tickUrl from '../assets/click-wheel.wav'
 
 let context: AudioContext | undefined
+let output: GainNode | undefined
 let sample: Promise<AudioBuffer> | undefined
 let latestTick = 0
 
@@ -18,9 +19,14 @@ export function playWheelTick() {
   void Promise.all([sample, audio.state === 'running' ? undefined : audio.resume()])
     .then(([buffer]) => {
       if (tick !== latestTick || performance.now() - started > 150) return
+      if (!output) {
+        output = audio.createGain()
+        output.gain.value = 0.5
+        output.connect(audio.destination)
+      }
       const source = audio.createBufferSource()
       source.buffer = buffer
-      source.connect(audio.destination)
+      source.connect(output)
       source.start()
     })
     .catch(() => {

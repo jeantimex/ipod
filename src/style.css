@@ -28,6 +28,12 @@ main {
   overflow: hidden;
   background: radial-gradient(ellipse at 47% 39%, #eff3f6, #e3e9ef 52%, #ccd6df);
 }
+.viewer,
+.viewer * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
 #stage {
   flex: 1;
   min-height: 0;
