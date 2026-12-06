@@ -1,0 +1,102 @@
+import * as T from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+// Only the device turns. The second camera tracks gestures and supplies a smaller,
+// damped rotation for the background ribbons while the floor stays level.
+export function bindOrbit(
+  canvas: HTMLCanvasElement,
+  camera: T.PerspectiveCamera,
+  model: T.Group,
+  shadow: T.Mesh,
+  waveMatrix: T.Matrix4,
+  motion: MediaQueryList,
+  onChange: () => void,
+) {
+  const homeDistance = camera.position.z
+  // Use OrbitControls for gesture input; the studio camera never orbits the floor.
+  const gestureCamera = camera.clone()
+  const controls = new OrbitControls(gestureCamera, canvas)
+  controls.enableDamping = true
+  controls.minDistance = 8
+  controls.maxDistance = 40
+  controls.update()
+  const lastTarget = new T.Vector3(),
+    panDelta = new T.Vector3()
+  const footprint = new T.Matrix4()
+  controls.addEventListener('change', () => {
+    model.quaternion.copy(gestureCamera.quaternion).invert()
+    panDelta.subVectors(controls.target, lastTarget).applyQuaternion(model.quaternion)
+    lastTarget.copy(controls.target)
+    camera.position.x += panDelta.x
+    camera.position.y += panDelta.y
+    camera.position.z = controls.getDistance()
+    // Project the casing's three dimensions onto the two ground axes.
+    const m = footprint.makeRotationFromQuaternion(model.quaternion).elements
+    shadow.scale.set(
+      Math.hypot(6.1 * m[0], 10.4 * m[4], 1.1 * m[8]) / 6.1,
+      Math.hypot(3 * m[2], 5 * m[6], 1.7 * m[10]) / 1.7,
+      1,
+    )
+    model.updateMatrixWorld(true)
+    camera.updateMatrixWorld()
+    onChange()
+  })
+  const orbit = new T.Euler(0, 0, 0, 'YXZ')
+  const followAngles = new T.Euler(0, 0, 0, 'YXZ')
+  const targetRotation = new T.Quaternion(),
+    waveRotation = new T.Quaternion()
+  let lastYaw = 0,
+    continuousYaw = 0
+  const resetOffset = new T.Spherical()
+  let resetView: ((now: number) => void) | undefined
+  document.getElementById('reset-view')!.onclick = () => {
+    if (resetView) return
+    const start = performance.now(),
+      distance = controls.getDistance()
+    const yaw = controls.getAzimuthalAngle(),
+      polar = controls.getPolarAngle()
+    const target = controls.target.clone(),
+      framing = camera.position.clone()
+    const waveYaw = continuousYaw
+    controls.enabled = false
+    // Flush pending gesture inertia before driving the controls along the return path.
+    controls.enableDamping = false
+    controls.update()
+    resetView = (now) => {
+      const t = motion.matches ? 1 : T.MathUtils.clamp((now - start) / 750, 0, 1)
+      const remaining = 1 - T.MathUtils.smootherstep(t, 0, 1)
+      controls.target.copy(target).multiplyScalar(remaining)
+      resetOffset.set(
+        T.MathUtils.lerp(homeDistance, distance, remaining),
+        T.MathUtils.lerp(Math.PI / 2, polar, remaining),
+        yaw * remaining,
+      )
+      gestureCamera.position.setFromSpherical(resetOffset).add(controls.target)
+      controls.update()
+      camera.position.set(framing.x * remaining, framing.y * remaining, resetOffset.radius)
+      lastTarget.copy(controls.target)
+      continuousYaw = waveYaw * remaining
+      lastYaw = controls.getAzimuthalAngle()
+      onChange()
+      if (t === 1) {
+        controls.enableDamping = true
+        controls.enabled = true
+        resetView = undefined
+      }
+    }
+    resetView(start)
+  }
+  function update(now: number, elapsed: number) {
+    if (resetView) resetView(now)
+    else controls.update()
+    orbit.setFromQuaternion(gestureCamera.quaternion, 'YXZ')
+    // Unwrap the azimuth so a drag across the rear view never flips the wave.
+    const delta = orbit.y - lastYaw
+    continuousYaw += Math.atan2(Math.sin(delta), Math.cos(delta))
+    lastYaw = orbit.y
+    followAngles.set(orbit.x * 0.32, 0.6 * Math.tanh(continuousYaw * 0.55), orbit.z * 0.32, 'YXZ')
+    targetRotation.setFromEuler(followAngles).invert()
+    waveRotation.slerp(targetRotation, motion.matches ? 1 : 1 - Math.exp(-elapsed / 0.44))
+    waveMatrix.makeRotationFromQuaternion(waveRotation)
+  }
+  return { gestureCamera, update }
+}

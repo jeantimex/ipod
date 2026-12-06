@@ -1,4 +1,4 @@
-# iPod Studio
+# iPod
 
 An interactive 3D recreation of the 2005 fifth-generation iPod, built with Three.js, TypeScript, and Vite. Rotate the iPod to catch the light on its polished steel back, inspect the 30-pin dock connector, or switch between the white and black finishes. The model is built in code, from the click wheel to the engraved rear markings.
 
@@ -6,14 +6,14 @@ An interactive 3D recreation of the 2005 fifth-generation iPod, built with Three
 
 ## Explore the viewer
 
-| To | Action |
-| --- | --- |
-| Rotate and zoom | Drag to rotate. Scroll or pinch to zoom. |
-| Restore the front view | Select the circular arrow in the lower-left corner. |
-| Change the finish | Select a color swatch beneath “5th generation.” |
-| Move the menu highlight | Focus the viewer and press the up or down arrow key. Click the Hold switch on top to lock or unlock navigation. |
-| Send a ripple through the waves | Click or tap the particle backdrop to create a ripple and shift its colors. |
-| Switch the lighting theme | Use the sun and moon control in the upper-right corner. |
+| To                              | Action                                                                                                          |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Rotate and zoom                 | Drag to rotate. Scroll or pinch to zoom.                                                                        |
+| Restore the front view          | Select the circular arrow in the lower-left corner.                                                             |
+| Change the finish               | Select a color swatch beneath “5th generation.”                                                                 |
+| Move the menu highlight         | Focus the viewer and press the up or down arrow key. Click the Hold switch on top to lock or unlock navigation. |
+| Send a ripple through the waves | Click or tap the particle backdrop to create a ripple and shift its colors.                                     |
+| Switch the lighting theme       | Use the sun and moon control in the upper-right corner.                                                         |
 
 ## Run locally
 
@@ -30,6 +30,21 @@ Open the local URL printed by Vite. To type-check the project, build it into `di
 npm run build
 npm run preview
 ```
+
+## Project layout
+
+- `src/device/` builds the case, ports, front controls, display, and engraved back in centimetres.
+- `src/studio/` sets up the lighting, camera gestures, floor reflection, and render loop.
+- `src/waves/` contains the particle and note geometry, the Material color cycle, and their shared GLSL shaders.
+- `src/main.ts` connects the viewer to the startup screen and theme switch.
+
+Run `npm run format` to format the project or `npm run format:check` to check it without editing files.
+
+## Deploy to GitHub Pages
+
+Run `npm run deploy` from a checkout with push access to this repository. It builds the viewer for the `/ipod/` project path and publishes the contents of `dist/` to the `gh-pages` branch. GitHub Pages serves the root of that branch.
+
+[Open iPod Studio](https://jeantimex.github.io/ipod/)
 
 ## License
 

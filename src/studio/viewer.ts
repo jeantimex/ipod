@@ -1,0 +1,191 @@
+import { makeFloorReflection } from './floor-reflection'
+import { makeWaves } from '../waves/waves'
+import * as T from 'three'
+import { bindOrbit } from './orbit'
+import { makeIpod } from '../device/ipod'
+
+import { lightStudio } from './lighting'
+import { addFloor } from './floor'
+export function startViewer(
+  stage: HTMLElement,
+  canvas: HTMLCanvasElement,
+  isDark: () => boolean,
+  onReady: () => void,
+) {
+  const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+  renderer.setClearColor(0, 0)
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.05
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(32, 1, 0.1, 180)
+  lightStudio(renderer, scene)
+  const device = makeIpod()
+  scene.add(device.model)
+  device.model.traverse((part) => {
+    if (
+      part instanceof T.Mesh &&
+      part.material instanceof T.MeshStandardMaterial &&
+      !part.material.transparent
+    ) {
+      part.castShadow = true
+      part.receiveShadow = true
+    }
+  })
+  const floor = -5.58
+  const reflection = makeFloorReflection(device.model)
+  reflection.mirror.position.y = floor
+  scene.add(reflection.mirror)
+  scene.traverse((part) => {
+    if (part instanceof T.Light) part.layers.enable(1)
+  })
+  let revealed = false,
+    atlasSettled = false,
+    viewportReady = false
+  const waves = makeWaves(renderer.getPixelRatio(), () => {
+    atlasSettled = true
+    render()
+  })
+  scene.add(waves.group)
+  const shadow = addFloor(scene, floor, waves.theme)
+  camera.position.set(0, 0, 24)
+  let viewDirty = true
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  const orbit = bindOrbit(
+    canvas,
+    camera,
+    device.model,
+    shadow,
+    waves.rotation.value,
+    motion,
+    () => {
+      renderer.shadowMap.needsUpdate = true
+      reflection.invalidate()
+      viewDirty = true
+    },
+  )
+  const ray = new T.Raycaster(),
+    press = new T.Vector2()
+  let tap = false
+  canvas.addEventListener('pointerdown', (e) => {
+    tap = e.isPrimary && e.button === 0
+    press.set(e.clientX, e.clientY)
+  })
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.buttons && press.distanceToSquared({ x: e.clientX, y: e.clientY }) > 36) tap = false
+  })
+  canvas.addEventListener('pointercancel', () => {
+    tap = false
+  })
+  canvas.addEventListener('click', (e) => {
+    if (!tap || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) return
+    tap = false
+    const rect = canvas.getBoundingClientRect()
+    const point = new T.Vector2(
+      (2 * (e.clientX - rect.left)) / rect.width - 1,
+      1 - (2 * (e.clientY - rect.top)) / rect.height,
+    )
+    ray.setFromCamera(point, camera)
+    const hit = ray.intersectObjects(
+      device.model.children.filter((part) => part.visible),
+      false,
+    )[0]
+    if (!hit) {
+      waves.ripple(point.x, point.y, motion.matches)
+      viewDirty = true
+    }
+    if (hit && device.holdParts.some((part) => part === hit.object)) {
+      device.toggleHold()
+      reflection.invalidate()
+      renderer.shadowMap.needsUpdate = true
+      render()
+    }
+  })
+  canvas.onkeydown = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      device.step(e.key === 'ArrowDown' ? 1 : -1)
+      reflection.invalidate()
+      render()
+    }
+  }
+  function render() {
+    shadow.visible = camera.position.y > floor
+    renderer.render(scene, camera)
+    // An atlas callback can arrive before layout. Reveal only after a correctly sized frame.
+    if (viewportReady && atlasSettled && !revealed) {
+      revealed = true
+      onReady()
+    }
+  }
+  const swatches = Array.from(document.querySelectorAll<HTMLButtonElement>('.swatch[data-finish]'))
+  let finishBlend = 0,
+    finishTarget = 0
+  for (const button of swatches) {
+    button.onclick = () => {
+      finishTarget = button.dataset.finish === 'black' ? 1 : 0
+      for (const option of swatches) option.setAttribute('aria-pressed', String(option === button))
+    }
+  }
+  const homeDistance = camera.position.z
+  const homeBounds = new T.Box3().setFromObject(device.model)
+  const bodySize = homeBounds.getSize(new T.Vector3())
+  const observer = new ResizeObserver(() => {
+    const w = stage.clientWidth,
+      h = stage.clientHeight
+    if (!w || !h) return
+    const aspect = w / h
+    const margin = T.MathUtils.clamp(Math.min(w, h) * 0.045, 12, 40)
+    const stageRect = stage.getBoundingClientRect()
+    const footerTop = document.getElementById('reset-view')!.getBoundingClientRect().top
+    const footerSpace = matchMedia('(max-aspect-ratio: 1/1)').matches
+      ? stageRect.bottom - footerTop
+      : 0
+    const scale = Math.min(
+      Math.max(1, w - 2 * margin) / bodySize.x,
+      Math.max(1, h - footerSpace - 2 * margin) / bodySize.y,
+    )
+    const frontDistance = homeDistance - homeBounds.max.z
+    waves.viewportHeight.value = h
+    waves.aspect.value = aspect
+    camera.aspect = aspect
+    camera.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * scale * frontDistance)))
+    camera.setViewOffset(w, h, 0, footerSpace / 2, w, h)
+    const { gestureCamera } = orbit
+    gestureCamera.aspect = aspect
+    gestureCamera.fov = camera.fov
+    gestureCamera.updateProjectionMatrix()
+    renderer.setSize(w, h, false)
+    viewportReady = true
+    render()
+  })
+  observer.observe(stage)
+  const waveSpeed = 0.35
+  let lastFrame = 0
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+  renderer.setAnimationLoop((now: number) => {
+    const elapsed = Math.min((now - lastFrame) / 1000, 0.05)
+    lastFrame = now
+    if (finishBlend !== finishTarget) {
+      const step = motion.matches ? 1 : elapsed / 0.55
+      finishBlend += T.MathUtils.clamp(finishTarget - finishBlend, -step, step)
+      device.setFinishBlend(finishBlend)
+      reflection.invalidate()
+      viewDirty = true
+    }
+    orbit.update(now, elapsed)
+    if (!motion.matches) {
+      waves.time.value += elapsed * waveSpeed
+      waves.advance(elapsed)
+    }
+    const target = isDark() ? 1 : 0
+    const fading = waves.theme.value !== target
+    const step = motion.matches ? 1 : elapsed / 0.8
+    waves.theme.value += T.MathUtils.clamp(target - waves.theme.value, -step, step)
+    if (viewDirty || fading || !motion.matches || renderer.shadowMap.needsUpdate) render()
+    viewDirty = false
+  })
+}
