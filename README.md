@@ -1,4 +1,4 @@
-# iPod
+# iPod 3D
 
 An interactive 3D recreation of the 2005 fifth-generation iPod, built with Three.js, TypeScript, and Vite. Rotate the iPod to catch the light on its polished steel back, inspect the 30-pin dock connector, or switch between the white and black finishes. The model is built in code, from the click wheel to the engraved rear markings.
 
