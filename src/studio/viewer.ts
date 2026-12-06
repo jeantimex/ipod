@@ -4,6 +4,7 @@ import * as T from 'three'
 import { bindClickWheel } from './click-wheel'
 import { bindOrbit } from './orbit'
 import { makeIpod } from '../device/ipod'
+import { preloadWheelTick } from '../device/wheel-audio'
 
 import { lightStudio } from './lighting'
 import { addFloor } from './floor'
@@ -23,6 +24,13 @@ export function startViewer(
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(32, 1, 0.1, 180)
   lightStudio(renderer, scene)
+  let audioSettled = false
+  void preloadWheelTick()
+    .catch((error) => console.warn('Click-wheel audio unavailable during startup', error))
+    .finally(() => {
+      audioSettled = true
+      viewDirty = true
+    })
   let displayReady = false
   const device = makeIpod(() => {
     displayReady = true
@@ -72,6 +80,20 @@ export function startViewer(
       viewDirty = true
     },
   )
+  // Wheel presses focus the canvas for arrow-key navigation. Track the initiating
+  // input because mobile browsers can retain :focus-visible after a tap.
+  canvas.addEventListener(
+    'pointerdown',
+    () => {
+      canvas.dataset.pointerFocus = ''
+    },
+    true,
+  )
+  const clearPointerFocus = () => {
+    delete canvas.dataset.pointerFocus
+  }
+  canvas.addEventListener('blur', clearPointerFocus)
+  canvas.addEventListener('keydown', clearPointerFocus)
   bindClickWheel(canvas, camera, device, orbit.stop)
   const ray = new T.Raycaster(),
     press = new T.Vector2()
@@ -122,7 +144,7 @@ export function startViewer(
     shadow.visible = camera.position.y > floor
     renderer.render(scene, camera)
     // An atlas callback can arrive before layout. Reveal only after a correctly sized frame.
-    if (viewportReady && atlasSettled && displayReady && !revealed) {
+    if (viewportReady && atlasSettled && displayReady && audioSettled && !revealed) {
       revealed = true
       onReady()
     }

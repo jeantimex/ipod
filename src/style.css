@@ -148,8 +148,11 @@ canvas:focus-visible {
 .swatch:focus-visible {
   outline-offset: 4px;
 }
-canvas:focus-visible {
+#scene:focus-visible {
   outline-offset: -2px;
+}
+#scene[data-pointer-focus]:focus {
+  outline: none;
 }
 @media (max-aspect-ratio: 1/1) {
   .caption {

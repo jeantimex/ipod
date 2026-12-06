@@ -5,18 +5,34 @@ let output: GainNode | undefined
 let sample: Promise<AudioBuffer> | undefined
 let latestTick = 0
 
-export function playWheelTick() {
+function loadSample(audio: AudioContext) {
+  sample ??= fetch(tickUrl)
+    .then((response) => {
+      if (!response.ok) throw new Error(`Click-wheel sound returned HTTP ${response.status}`)
+      return response.arrayBuffer()
+    })
+    .then((data) => audio.decodeAudioData(data))
+    .catch((error) => {
+      sample = undefined
+      throw error
+    })
+  return sample
+}
+
+export async function preloadWheelTick() {
   if (!window.AudioContext) return
-  const audio = (context ??= new AudioContext({ latencyHint: 'interactive' }))
+  context ??= new AudioContext({ latencyHint: 'interactive' })
+  await loadSample(context)
+}
+
+export function playWheelTick() {
+  const audio = context
+  if (!audio) return
   const tick = ++latestTick
   const started = performance.now()
-  sample ??= fetch(tickUrl)
-    .then((response) => response.arrayBuffer())
-    .then((data) => audio.decodeAudioData(data))
-
   // Mobile browsers can defer audio until a gesture ends. Drop stale ticks so
   // unlocking the speaker never replays a burst from an earlier wheel gesture.
-  void Promise.all([sample, audio.state === 'running' ? undefined : audio.resume()])
+  void Promise.all([loadSample(audio), audio.state === 'running' ? undefined : audio.resume()])
     .then(([buffer]) => {
       if (tick !== latestTick || performance.now() - started > 150) return
       if (!output) {
@@ -29,7 +45,5 @@ export function playWheelTick() {
       source.connect(output)
       source.start()
     })
-    .catch(() => {
-      sample = undefined
-    })
+    .catch(() => {})
 }
