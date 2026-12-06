@@ -12,6 +12,7 @@
     "deploy": "npm run build -- --base=/ipod/ && gh-pages -d dist --nojekyll"
   },
   "dependencies": {
+    "html2canvas": "^1.4.1",
     "three": "^0.182.0"
   },
   "devDependencies": {

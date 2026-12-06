@@ -8,14 +8,16 @@ An interactive 3D recreation of the 2005 fifth-generation iPod, built with Three
 
 ## Explore the viewer
 
-| To                              | Action                                                                                                          |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Rotate and zoom                 | Drag to rotate. Scroll or pinch to zoom.                                                                        |
-| Restore the front view          | Select the circular arrow in the lower-left corner.                                                             |
-| Change the finish               | Select a color swatch beneath “5th generation.”                                                                 |
-| Move the menu highlight         | Focus the viewer and press the up or down arrow key. Click the Hold switch on top to lock or unlock navigation. |
-| Send a ripple through the waves | Click or tap the particle backdrop to create a ripple and shift its colors.                                     |
-| Switch the lighting theme       | Use the sun and moon control in the upper-right corner.                                                         |
+| To                              | Action                                                                                                                                                                                   |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rotate and zoom                 | Drag outside the click wheel to rotate. Scroll or pinch to zoom.                                                                                                                         |
+| Restore the front view          | Select the circular arrow in the lower-left corner.                                                                                                                                      |
+| Change the finish               | Select a color swatch beneath “5th generation.”                                                                                                                                          |
+| Move the menu highlight         | Slide clockwise or counterclockwise around the wheel, or tap its right or left side. Press the center to open the highlighted item and MENU to return. The Hold switch locks navigation. |
+| Send a ripple through the waves | Click or tap the particle backdrop to create a ripple and shift its colors.                                                                                                              |
+| Switch the lighting theme       | Use the sun and moon control in the upper-right corner.                                                                                                                                  |
+
+With the viewer focused, use the Up and Down arrow keys to browse, Enter to select, and Escape to go back. The menu uses HTML rendered onto the LCD texture, with a DOM snapshot fallback for browsers without native HTML-in-canvas support.
 
 ## Run locally
 

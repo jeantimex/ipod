@@ -22,7 +22,7 @@ const finishes = {
   },
 }
 export type Finish = keyof typeof finishes
-export function makeIpod() {
+export function makeIpod(onDisplayPaint: () => void) {
   const initial = finishes.white
   const model = new T.Group()
   function place(mesh: T.Mesh, x: number, y: number, z: number) {
@@ -81,7 +81,7 @@ export function makeIpod() {
   window.closePath()
   outline.holes.push(window)
   place(new T.Mesh(new T.ShapeGeometry(outline, 16), surface(0x303538, 0.14, 0.26)), 0, sy, faceZ)
-  const stepMenu = addDisplay(place, sy, faceZ, faceplateMaterial)
+  const menu = addDisplay(place, sy, faceZ, faceplateMaterial, onDisplayPaint)
   function disc(r: number, y: number, z: number, mat: T.Material) {
     const m = new T.Mesh(new T.CylinderGeometry(r, r, 0.014, 128), mat)
     m.rotation.x = Math.PI / 2
@@ -174,8 +174,15 @@ export function makeIpod() {
     setFinishBlend,
     holdParts,
     toggleHold,
+    wheel: { y: wy, z: 0.614, radius: 2.1, centerRadius: 0.763 },
+    select() {
+      if (!isLocked()) menu.select()
+    },
+    back() {
+      if (!isLocked()) menu.back()
+    },
     step(direction: number) {
-      if (!isLocked()) stepMenu(direction)
+      if (!isLocked()) menu.step(direction)
     },
   }
 }

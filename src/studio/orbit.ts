@@ -98,5 +98,13 @@ export function bindOrbit(
     waveRotation.slerp(targetRotation, motion.matches ? 1 : 1 - Math.exp(-elapsed / 0.44))
     waveMatrix.makeRotationFromQuaternion(waveRotation)
   }
-  return { gestureCamera, update }
+  return {
+    gestureCamera,
+    update,
+    stop: () => {
+      inertia.stop()
+      resetView = undefined
+      controls.enabled = true
+    },
+  }
 }

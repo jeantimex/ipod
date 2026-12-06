@@ -1,0 +1,79 @@
+﻿.lcd-source {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -100;
+  pointer-events: none;
+  width: 640px;
+  height: 480px;
+  overflow: hidden;
+}
+.lcd-source > canvas {
+  position: absolute;
+  inset: 0;
+  width: 640px;
+  height: 480px;
+}
+.ipod-lcd {
+  width: 640px;
+  height: 480px;
+  overflow: hidden;
+  background: #f5f7f8;
+  color: #151d25;
+  font:
+    bold 34px Arial,
+    sans-serif;
+  letter-spacing: normal;
+}
+.ipod-lcd header {
+  position: relative;
+  height: 48px;
+  line-height: 46px;
+  text-align: center;
+  font-size: 35px;
+  background: linear-gradient(#fbfcfd, #b0bac7);
+  border-bottom: 2px solid #48525b;
+}
+.ipod-lcd header i {
+  position: absolute;
+  top: 13px;
+  right: 27px;
+  width: 49px;
+  height: 21px;
+  border: 3px solid #52616a;
+  background: linear-gradient(#b8eb85, #55a541);
+}
+.ipod-lcd header i::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 3px;
+  width: 7px;
+  height: 9px;
+  background: #52616a;
+}
+.ipod-lcd ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ipod-lcd li {
+  height: 55px;
+  line-height: 55px;
+  padding: 0 14px;
+}
+.ipod-lcd .selected {
+  color: white;
+  background: linear-gradient(#6eb6f8, #2371ce);
+}
+.ipod-lcd b {
+  float: right;
+  margin-right: 3px;
+}
+.lcd-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}

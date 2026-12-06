@@ -1,6 +1,7 @@
 import { makeFloorReflection } from './floor-reflection'
 import { makeWaves } from '../waves/waves'
 import * as T from 'three'
+import { bindClickWheel } from './click-wheel'
 import { bindOrbit } from './orbit'
 import { makeIpod } from '../device/ipod'
 
@@ -22,7 +23,12 @@ export function startViewer(
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(32, 1, 0.1, 180)
   lightStudio(renderer, scene)
-  const device = makeIpod()
+  let displayReady = false
+  const device = makeIpod(() => {
+    displayReady = true
+    reflection.invalidate()
+    viewDirty = true
+  })
   scene.add(device.model)
   device.model.traverse((part) => {
     if (
@@ -66,6 +72,7 @@ export function startViewer(
       viewDirty = true
     },
   )
+  bindClickWheel(canvas, camera, device, orbit.stop)
   const ray = new T.Raycaster(),
     press = new T.Vector2()
   let tap = false
@@ -107,8 +114,10 @@ export function startViewer(
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       device.step(e.key === 'ArrowDown' ? 1 : -1)
-      reflection.invalidate()
-      render()
+    } else if (e.key === 'Enter' || e.key === 'Escape' || e.key === 'Backspace') {
+      e.preventDefault()
+      if (e.key === 'Enter') device.select()
+      else device.back()
     }
   }
   function render() {
@@ -116,7 +125,7 @@ export function startViewer(
     shadow.visible = camera.position.y > floor
     renderer.render(scene, camera)
     // An atlas callback can arrive before layout. Reveal only after a correctly sized frame.
-    if (viewportReady && atlasSettled && !revealed) {
+    if (viewportReady && atlasSettled && displayReady && !revealed) {
       revealed = true
       onReady()
     }
