@@ -1,0 +1,36 @@
+# iPod Studio
+
+An interactive 3D recreation of the 2005 fifth-generation iPod, built with Three.js, TypeScript, and Vite. Rotate the iPod to catch the light on its polished steel back, inspect the 30-pin dock connector, or switch between the white and black finishes. The model is built in code, from the click wheel to the engraved rear markings.
+
+![White fifth-generation iPod viewed from the front, with the Music menu highlighted and two colorful particle waves behind it](docs/ipod-viewer.png)
+
+## Explore the viewer
+
+| To | Action |
+| --- | --- |
+| Rotate and zoom | Drag to rotate. Scroll or pinch to zoom. |
+| Restore the front view | Select the circular arrow in the lower-left corner. |
+| Change the finish | Select a color swatch beneath “5th generation.” |
+| Move the menu highlight | Focus the viewer and press the up or down arrow key. Click the Hold switch on top to lock or unlock navigation. |
+| Send a ripple through the waves | Click or tap the particle backdrop to create a ripple and shift its colors. |
+| Switch the lighting theme | Use the sun and moon control in the upper-right corner. |
+
+## Run locally
+
+Use Node.js 20.19+ on the 20.x line, or 22.12 and later, and a browser with WebGL 2 support. From the repository root, run
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. To type-check the project, build it into `dist/`, and preview the production build, run
+
+```sh
+npm run build
+npm run preview
+```
+
+## License
+
+[MIT](LICENSE)
