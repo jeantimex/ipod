@@ -29,7 +29,14 @@ function init(){
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.1,180)
   const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment()
-  scene.environment=pmrem.fromScene(room,.04).texture;room.dispose();pmrem.dispose();scene.environmentIntensity=.84
+  // A black flag and a strip softbox give polished steel a legible reflection.
+  const flag=new T.Mesh(new T.PlaneGeometry(9,13),new T.MeshBasicMaterial({color:0x222629}))
+  flag.position.set(.8,-.9,-7);flag.rotation.z=-.17;room.add(flag)
+  const strip=new T.Mesh(new T.PlaneGeometry(.8,13),new T.MeshBasicMaterial({color:new T.Color(3.4,3.4,3.4)}))
+  strip.position.set(-4.15,0,-6.7);strip.rotation.z=-.17;room.add(strip)
+  const rimLight=new T.Mesh(new T.PlaneGeometry(3.5,16),strip.material)
+  rimLight.position.set(5.8,1,-2.4);rimLight.lookAt(0,0,0);room.add(rimLight)
+  scene.environment=pmrem.fromScene(room,.01).texture;room.dispose();pmrem.dispose();scene.environmentIntensity=.84
   scene.add(new T.HemisphereLight(0xffffff,0xb2c0cf,1.25))
   const key=new T.DirectionalLight(0xfffcf6,2.1);key.position.set(-7,12,8);scene.add(key)
   key.castShadow=true

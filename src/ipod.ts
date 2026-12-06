@@ -1,4 +1,5 @@
-﻿import {cutDockFace,makeDock} from './dock'
+﻿import {finishRearShell} from './rear-shell'
+import {cutDockFace,makeDock} from './dock'
 import * as T from 'three'
 
 function surface(color: T.ColorRepresentation, metalness=0, roughness=.35) {
@@ -70,23 +71,27 @@ function slab(w:number,h:number,r:number,depth:number,bevel:number,material:T.Ma
   const positions:number[]=[]
   const normals:number[]=[]
   const indices:number[]=[]
-  const cornerSteps=32, bevelSteps=16
+  const cornerSteps=holdPocket?56:32, bevelSteps=holdPocket?32:16
   const ringSize=4*(cornerSteps+1)
   const centerX=w/2-bevel-r, centerY=h/2-bevel-r
 
-  // Sweep a circular fillet around a rounded rectangle. Its analytic normal is
-  // shared by the cap, corner and side at every tangent join.
+  // A shallow superellipse gives the polished rear shoulder zero curvature
+  // where it meets either flat face, so reflected lines ease into the bend.
   function ring(angle:number, baseZ:number, fillet:number){
     const radial=Math.cos(angle), vertical=Math.sin(angle)
-    const radius=r+bevel-fillet*(1-radial)
+    const exponent=holdPocket && angle<0 ? 2/2.45 : 1
+    const radius=r+bevel-fillet*(1-radial**exponent)
+    const z=baseZ+fillet*Math.sign(vertical)*Math.abs(vertical)**exponent
+    const nr=radial**(2-exponent), nz=Math.sign(vertical)*Math.abs(vertical)**(2-exponent)
+    const length=Math.hypot(nr,nz)
     for(let corner=0;corner<4;corner++){
       const x=corner===0||corner===3?centerX:-centerX
       const y=corner<2?centerY:-centerY
       for(let step=0;step<=cornerSteps;step++){
         const a=(corner+step/cornerSteps)*Math.PI/2
         const nx=Math.cos(a), ny=Math.sin(a)
-        positions.push(x+radius*nx,y+radius*ny,baseZ+fillet*vertical)
-        normals.push(radial*nx,radial*ny,vertical)
+        positions.push(x+radius*nx,y+radius*ny,z)
+        normals.push(nr*nx/length,nr*ny/length,nz/length)
       }
     }
   }
@@ -144,7 +149,9 @@ export function makeIpod(){
   const model=new T.Group()
   function place(mesh:T.Mesh,x:number,y:number,z:number){mesh.position.set(x,y,z);model.add(mesh);return mesh}
   const steel=surface(0xd1d7dc,1,.115)
-  place(slab(6.1,10.4,.32,.695,.225,steel,true,.225,.009),0,0,-.32)
+  const shell=slab(6.1,10.4,.32,.695,.225,steel,true,.275,.009)
+  finishRearShell(shell,steel)
+  place(shell,0,0,-.32)
   place(slab(6.09,10.39,.531,.008,.009,surface(0x787c7d,.7,.28)),0,0,.39)
   const plastic=new T.MeshPhysicalMaterial({color:0xf7f6f1,roughness:.24,clearcoat:1,clearcoatRoughness:.17})
   // A polished dielectric surface over a diffuse white body.
@@ -315,8 +322,6 @@ export function makeIpod(){
     flag.visible=locked
   }
   const dock=makeDock();dock.position.set(0,-5.2,topCenterZ);model.add(dock)
-  const etched=artwork(512,700,c=>{c.fillStyle='#737e85';c.textAlign='center';c.font='64px Arial';c.fillText('iPod',256,175);c.font='28px Arial';c.strokeStyle=c.fillStyle;c.lineWidth=2;c.strokeRect(205,495,102,43);c.fillText('30GB',256,526);c.font='14px Arial';c.fillText('Designed by Apple in California',256,583);c.fillText('Assembled in China   Model A1136',256,606)})
-  const label=new T.Mesh(new T.PlaneGeometry(4.6,6.3),new T.MeshBasicMaterial({map:etched,transparent:true,depthWrite:false}));label.rotation.y=Math.PI;place(label,0,0,-.548)
   return {model,holdParts:[cap,pocketFloor,flag],toggleHold,step(d:number){if(locked)return;selection=(selection+d+items.length)%items.length;display.emissiveMap?.dispose();display.emissiveMap=lcd()}}
 }
 
