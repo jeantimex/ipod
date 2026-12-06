@@ -25,12 +25,64 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
   host.append(canvas)
   document.body.append(host)
   const ctx: DrawableContext = canvas.getContext('2d')!
-  const texture = new T.CanvasTexture(canvas)
+  // Rasterize each HTML state once. Sliding the resulting bitmaps keeps the
+  // fallback from having to snapshot the DOM on every frame of a transition.
+  const frame = document.createElement('canvas')
+  frame.width = canvas.width
+  frame.height = canvas.height
+  const frameCtx = frame.getContext('2d')!
+  const outgoing = frame.cloneNode() as HTMLCanvasElement
+  const outgoingCtx = outgoing.getContext('2d')!
+  const texture = new T.CanvasTexture(frame)
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 8
-  function updated() {
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  let pendingDirection: 'forward' | 'back' | undefined
+  let animation = 0
+  let hasFrame = false
+  function publish() {
     texture.needsUpdate = true
     onPaint()
+  }
+  function updated() {
+    const direction = pendingDirection
+    pendingDirection = undefined
+    if (!direction && animation && !motion.matches) return // The next frame samples the updated list.
+    cancelAnimationFrame(animation)
+    animation = 0
+    if (!direction || motion.matches || !hasFrame) {
+      frameCtx.drawImage(canvas, 0, 0)
+      hasFrame = true
+      publish()
+      return
+    }
+    // Snapshot what is actually visible so rapid Select/MENU presses can interrupt a slide.
+    outgoingCtx.drawImage(frame, 0, 0)
+    const start = performance.now()
+    const { width, height } = frame
+    const header = root.querySelector('header')!.offsetHeight
+    const rowsHeight = height - header
+    const sign = direction === 'forward' ? 1 : -1
+    function slide(now: number) {
+      const t = motion.matches ? 1 : Math.min(1, (now - start) / 180)
+      const shift = sign * Math.round(width * t * (2 - t))
+      frameCtx.drawImage(canvas, 0, 0, width, header, 0, 0, width, header)
+      frameCtx.drawImage(outgoing, 0, header, width, rowsHeight, -shift, header, width, rowsHeight)
+      frameCtx.drawImage(
+        canvas,
+        0,
+        header,
+        width,
+        rowsHeight,
+        sign * width - shift,
+        header,
+        width,
+        rowsHeight,
+      )
+      publish()
+      animation = t < 1 ? requestAnimationFrame(slide) : 0
+    }
+    slide(start)
   }
   let native = Boolean(ctx.drawElementImage && canvas.requestPaint)
   let revision = 0,
@@ -60,7 +112,8 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
       painting = false
     }
   }
-  function requestPaint() {
+  function requestPaint(direction?: 'forward' | 'back') {
+    if (direction) pendingDirection = direction
     revision++
     if (native) canvas.requestPaint!()
     else void fallback()

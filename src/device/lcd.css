@@ -52,23 +52,49 @@
   height: 9px;
   background: #52616a;
 }
+.lcd-menu-body {
+  display: flex;
+  height: 432px;
+}
+.lcd-scroll-track {
+  position: relative;
+  /* About 12 pixels across on the original 320-pixel-wide display. */
+  width: 24px;
+  flex-shrink: 0;
+  background: linear-gradient(to right, #b8c1ca 2px, #dbe2e8 4px, #eaf0f4);
+}
+.lcd-scroll-track > div {
+  position: absolute;
+  width: 100%;
+  border-left: 2px solid #6388ae;
+  background: linear-gradient(to right, #77a3cf 5%, #b9d8ef 24%, #89b5df 36%, #7caddd 60%, #94bfe9);
+}
 .ipod-lcd ul {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .ipod-lcd li {
-  height: 55px;
-  line-height: 55px;
+  position: relative;
+  height: 48px;
+  line-height: 48px;
   padding: 0 14px;
 }
 .ipod-lcd .selected {
   color: white;
   background: linear-gradient(#6eb6f8, #2371ce);
 }
-.ipod-lcd b {
-  float: right;
-  margin-right: 3px;
+.lcd-menu-arrow {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  width: 15px;
+  height: 15px;
+  border-top: 4px solid currentColor;
+  border-right: 4px solid currentColor;
+  transform: translateY(-50%) rotate(45deg);
 }
 .lcd-announcement {
   position: absolute;
