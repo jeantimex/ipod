@@ -112,12 +112,23 @@ function init(){
     viewDirty=true
   })
   const ray=new T.Raycaster(), press=new T.Vector2()
-  canvas.addEventListener('pointerdown',e=>press.set(e.clientX,e.clientY))
+  let tap=false
+  canvas.addEventListener('pointerdown',e=>{
+    tap=e.isPrimary && e.button===0
+    press.set(e.clientX,e.clientY)
+  })
+  canvas.addEventListener('pointermove',e=>{
+    if(e.buttons && press.distanceToSquared({x:e.clientX,y:e.clientY})>36)tap=false
+  })
+  canvas.addEventListener('pointercancel',()=>{tap=false})
   canvas.addEventListener('click',e=>{
-    if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>4)return
+    if(!tap || Math.hypot(e.clientX-press.x,e.clientY-press.y)>6)return
+    tap=false
     const rect=canvas.getBoundingClientRect()
-    ray.setFromCamera(new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera)
+    const point=new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height)
+    ray.setFromCamera(point,camera)
     const hit=ray.intersectObjects(device.model.children.filter(part=>part.visible),false)[0]
+    if(!hit && !motion.matches)waves.ripple(point.x,point.y)
     if(hit && device.holdParts.some(part=>part===hit.object)){device.toggleHold();reflection.invalidate();renderer.shadowMap.needsUpdate=true;render()}
   })
   canvas.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();device.step(e.key==='ArrowDown'?1:-1);reflection.invalidate();render()}}
@@ -134,8 +145,22 @@ function init(){
       render()
     }
   }
-  const observer=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight,aspect=w/h,span=Math.max(14.3,9.2/aspect)
-    waves.viewportHeight.value=h;waves.aspect.value=aspect;camera.aspect=aspect;camera.fov=T.MathUtils.radToDeg(2*Math.atan(span/(2*24)));camera.updateProjectionMatrix()
+  const homeDistance=camera.position.z
+  const homeBounds=new T.Box3().setFromObject(device.model)
+  const bodySize=homeBounds.getSize(new T.Vector3())
+  const observer=new ResizeObserver(()=>{
+    const w=stage.clientWidth,h=stage.clientHeight
+    if(!w || !h)return
+    const aspect=w/h
+    const margin=T.MathUtils.clamp(Math.min(w,h)*.045,12,40)
+    const stageRect=stage.getBoundingClientRect()
+    const footerTop=document.getElementById('reset-view')!.getBoundingClientRect().top
+    const footerSpace=matchMedia('(max-aspect-ratio: 1/1)').matches?stageRect.bottom-footerTop:0
+    const scale=Math.min(Math.max(1,w-2*margin)/bodySize.x,Math.max(1,h-footerSpace-2*margin)/bodySize.y)
+    const frontDistance=homeDistance-homeBounds.max.z
+    waves.viewportHeight.value=h;waves.aspect.value=aspect;camera.aspect=aspect
+    camera.fov=T.MathUtils.radToDeg(2*Math.atan(h/(2*scale*frontDistance)))
+    camera.setViewOffset(w,h,0,footerSpace/2,w,h)
     gestureCamera.aspect=aspect;gestureCamera.fov=camera.fov;gestureCamera.updateProjectionMatrix()
     renderer.setSize(w,h,false);render()})
   observer.observe(stage)
@@ -145,7 +170,6 @@ function init(){
   const followAngles=new T.Euler(0,0,0,'YXZ')
   const targetRotation=new T.Quaternion(), waveRotation=new T.Quaternion()
   let lastYaw=0, continuousYaw=0
-  const homeDistance=camera.position.z
   const resetOffset=new T.Spherical()
   let resetView:((now:number)=>void)|undefined
   document.getElementById('reset-view')!.onclick=()=>{
@@ -192,7 +216,10 @@ function init(){
     targetRotation.setFromEuler(followAngles).invert()
     waveRotation.slerp(targetRotation,motion.matches?1:1-Math.exp(-elapsed/.44))
     waves.rotation.value.makeRotationFromQuaternion(waveRotation)
-    if(!motion.matches)waves.time.value+=elapsed*waveSpeed
+    if(!motion.matches){
+      waves.time.value+=elapsed*waveSpeed
+      waves.advance(elapsed)
+    }
     const target=darkTheme?1:0
     const fading=waves.theme.value!==target
     const step=motion.matches?1:elapsed/.8

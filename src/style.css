@@ -22,11 +22,38 @@ h1 { margin: 0 0 6px; font-size: clamp(44px, 4.6vw, 76px); line-height: 1; lette
 .swatch:focus-visible, canvas:focus-visible { outline: 2px solid #3a7bed; }
 .swatch:focus-visible { outline-offset: 4px; }
 canvas:focus-visible { outline-offset: -2px; }
-@media (max-width: 640px) {
-  .caption { position: static; margin: 20px 20px 0; }
-  .finish { margin-top: 12px; }
+@media (max-aspect-ratio: 1/1) {
+  .caption { position: static; margin: max(16px,env(safe-area-inset-top)) 20px 0; }
+  .caption h1 { font-size: clamp(34px,7vw,48px); margin-bottom: 3px; }
+  .finish { margin-top: 9px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .caption { top: 14px; left: max(16px,env(safe-area-inset-left)); }
+  .caption h1 { font-size: 34px; }
+  .finish { margin-top: 10px; }
 }
 .viewer { isolation: isolate; }
+.viewer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse at 50% 47%, transparent 40%, rgb(49 35 42 / 16%) 100%),
+    linear-gradient(145deg, rgb(255 208 146 / 13%), transparent 60%, rgb(80 124 132 / 5%));
+}
+#stage { position: relative; isolation: isolate; }
+#stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("./assets/film-grain.png") repeat;
+  opacity: .05;
+}
+.profile, #reset-view { z-index: 1; }
 .viewer::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse at 70% 55%, #254469, #172744 59%, #10182c); opacity: 0; transition: opacity .8s ease; }
 [data-theme="dark"] .viewer::before { opacity: 1; }
 .caption, .caption p, .profile { transition: color .8s ease; }
