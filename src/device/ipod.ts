@@ -165,7 +165,7 @@ export function makeIpod(onDisplayPaint: () => void) {
     const eased = T.MathUtils.smootherstep(blend, 0, 1)
     for (const { color, white, black } of finishColors) color.lerpColors(white, black, eased)
   }
-  const { holdParts, toggleHold, isLocked } = addTopControls(place)
+  const { holdParts, toggleHold, updateHold, isLocked } = addTopControls(place)
   const dock = makeDock()
   dock.position.set(0, -5.2, topCenterZ)
   model.add(dock)
@@ -174,6 +174,7 @@ export function makeIpod(onDisplayPaint: () => void) {
     setFinishBlend,
     holdParts,
     toggleHold,
+    updateHold,
     wheel: { y: wy, z: 0.614, radius: 2.1, centerRadius: 0.763 },
     select() {
       if (!isLocked()) menu.select()

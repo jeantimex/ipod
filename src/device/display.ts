@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { PlaceMesh } from './materials'
 import { makeLcdSurface } from './lcd-surface'
+import { playWheelTick } from './wheel-audio'
 import './lcd.css'
 
 const sections: Record<string, string[]> = {
@@ -78,6 +79,7 @@ export function addDisplay(
       const next = T.MathUtils.clamp(page.index + delta, 0, count - 1)
       if (next === page.index) return
       page.index = next
+      playWheelTick()
       refresh()
     },
     select() {

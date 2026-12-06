@@ -105,9 +105,6 @@ export function startViewer(
     }
     if (hit && device.holdParts.some((part) => part === hit.object)) {
       device.toggleHold()
-      reflection.invalidate()
-      renderer.shadowMap.needsUpdate = true
-      render()
     }
   })
   canvas.onkeydown = (e) => {
@@ -183,6 +180,11 @@ export function startViewer(
   function animate(now: number) {
     const elapsed = Math.min((now - lastFrame) / 1000, 0.05)
     lastFrame = now
+    if (device.updateHold(elapsed, motion.matches)) {
+      reflection.invalidate()
+      renderer.shadowMap.needsUpdate = true
+      viewDirty = true
+    }
     if (finishBlend !== finishTarget) {
       const step = motion.matches ? 1 : elapsed / 0.55
       finishBlend += T.MathUtils.clamp(finishTarget - finishBlend, -step, step)

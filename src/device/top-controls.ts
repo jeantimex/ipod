@@ -158,10 +158,19 @@ export function addTopControls(place: PlaceMesh) {
   const flag = holdPart(4.4, 3.15, 0.15, 0.006, surface(0xcf4118, 0, 0.4), holdX - 0.417, 5.164)
   flag.visible = false
   let locked = false
+  let travel = 0
   function toggleHold() {
     locked = !locked
-    cap.position.x = holdX + (locked ? 0.5 : -0.5) * throwDistance
-    flag.visible = locked
   }
-  return { holdParts: [cap, pocketFloor, flag], toggleHold, isLocked: () => locked }
+  function updateHold(seconds: number, reducedMotion: boolean) {
+    const target = locked ? 1 : 0
+    if (travel === target) return false
+    const step = reducedMotion ? 1 : seconds / 0.16
+    travel += T.MathUtils.clamp(target - travel, -step, step)
+    cap.position.x = holdX + (T.MathUtils.smoothstep(travel, 0, 1) - 0.5) * throwDistance
+    // The orange insert stays in the pocket as the cap slides across it.
+    flag.visible = travel > 0
+    return true
+  }
+  return { holdParts: [cap, pocketFloor, flag], toggleHold, updateHold, isLocked: () => locked }
 }

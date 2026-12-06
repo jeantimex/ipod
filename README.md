@@ -50,4 +50,4 @@ Run `npm run deploy` from a checkout with push access to this repository. It bui
 
 ## License
 
-[MIT](LICENSE)
+The code is licensed under [MIT](LICENSE). The menu tick is a 28 ms excerpt at 0:06.26 from Auditory Coder's recording of an 80 GB iPod classic. A redistribution license for the recording has not been verified. [Original recording](https://www.youtube.com/watch?v=N6ZftQwlDFU&t=6s)
