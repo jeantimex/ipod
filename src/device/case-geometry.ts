@@ -81,6 +81,13 @@ function cutTopOpenings(geometry: T.BufferGeometry, topFace: number) {
   geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
 }
+// Bound the gap between an arc and its polygonal outline to 0.002 mm.
+// Analytic normals below keep the highlights continuous between samples.
+function quarterArcSteps(radius: number) {
+  const tolerance = 0.0002 // scene units are centimetres
+  return Math.max(3, Math.ceil(Math.PI / (4 * Math.acos(1 - Math.min(1, tolerance / radius)))))
+}
+
 export function slab(
   w: number,
   h: number,
@@ -96,8 +103,10 @@ export function slab(
   const positions: number[] = []
   const normals: number[] = []
   const indices: number[] = []
-  const cornerSteps = holdPocket ? 56 : 32,
-    bevelSteps = holdPocket ? 32 : 16
+  // The steel shell has a superelliptical shoulder and openings indexed into
+  // its middle ring. Keep its reference profile and sample the circular parts by radius.
+  const cornerSteps = holdPocket ? 56 : quarterArcSteps(r + bevel)
+  const bevelSteps = holdPocket ? 32 : quarterArcSteps(Math.max(backBevel, frontBevel))
   const ringSize = 4 * (cornerSteps + 1)
   const centerX = w / 2 - bevel - r,
     centerY = h / 2 - bevel - r

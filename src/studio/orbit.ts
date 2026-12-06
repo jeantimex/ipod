@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { bindReleaseInertia } from './release-inertia'
 // Only the device turns. The second camera tracks gestures and supplies a smaller,
 // damped rotation for the background ribbons while the floor stays level.
 export function bindOrbit(
@@ -15,10 +16,12 @@ export function bindOrbit(
   // Use OrbitControls for gesture input; the studio camera never orbits the floor.
   const gestureCamera = camera.clone()
   const controls = new OrbitControls(gestureCamera, canvas)
-  controls.enableDamping = true
+  // Apply the full pointer delta on each move. The waves handle their own easing below.
+  controls.enableDamping = false
   controls.minDistance = 8
   controls.maxDistance = 40
   controls.update()
+  const inertia = bindReleaseInertia(controls, gestureCamera, canvas, motion)
   const lastTarget = new T.Vector3(),
     panDelta = new T.Vector3()
   const footprint = new T.Matrix4()
@@ -50,6 +53,7 @@ export function bindOrbit(
   let resetView: ((now: number) => void) | undefined
   document.getElementById('reset-view')!.onclick = () => {
     if (resetView) return
+    inertia.stop()
     const start = performance.now(),
       distance = controls.getDistance()
     const yaw = controls.getAzimuthalAngle(),
@@ -58,9 +62,6 @@ export function bindOrbit(
       framing = camera.position.clone()
     const waveYaw = continuousYaw
     controls.enabled = false
-    // Flush pending gesture inertia before driving the controls along the return path.
-    controls.enableDamping = false
-    controls.update()
     resetView = (now) => {
       const t = motion.matches ? 1 : T.MathUtils.clamp((now - start) / 750, 0, 1)
       const remaining = 1 - T.MathUtils.smootherstep(t, 0, 1)
@@ -78,7 +79,6 @@ export function bindOrbit(
       lastYaw = controls.getAzimuthalAngle()
       onChange()
       if (t === 1) {
-        controls.enableDamping = true
         controls.enabled = true
         resetView = undefined
       }
@@ -87,7 +87,7 @@ export function bindOrbit(
   }
   function update(now: number, elapsed: number) {
     if (resetView) resetView(now)
-    else controls.update()
+    else inertia.update(elapsed)
     orbit.setFromQuaternion(gestureCamera.quaternion, 'YXZ')
     // Unwrap the azimuth so a drag across the rear view never flips the wave.
     const delta = orbit.y - lastYaw

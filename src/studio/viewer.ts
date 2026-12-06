@@ -112,6 +112,7 @@ export function startViewer(
     }
   }
   function render() {
+    if (document.hidden) return
     shadow.visible = camera.position.y > floor
     renderer.render(scene, camera)
     // An atlas callback can arrive before layout. Reveal only after a correctly sized frame.
@@ -163,10 +164,14 @@ export function startViewer(
   })
   observer.observe(stage)
   const waveSpeed = 0.35
+  // The slow ribbons need fewer frames than direct manipulation. Track their
+  // deadline separately so a pointer move never waits for a background frame.
+  const backgroundInterval = 1000 / 30
+  let nextBackgroundFrame = 0
   let lastFrame = 0
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
-  renderer.setAnimationLoop((now: number) => {
+  function animate(now: number) {
     const elapsed = Math.min((now - lastFrame) / 1000, 0.05)
     lastFrame = now
     if (finishBlend !== finishTarget) {
@@ -177,15 +182,29 @@ export function startViewer(
       viewDirty = true
     }
     orbit.update(now, elapsed)
+    const target = isDark() ? 1 : 0
+    const fading = waves.theme.value !== target
+    const interactive = viewDirty || fading || renderer.shadowMap.needsUpdate
+    const backgroundDue = !motion.matches && now + 0.1 >= nextBackgroundFrame
     if (!motion.matches) {
       waves.time.value += elapsed * waveSpeed
       waves.advance(elapsed)
     }
-    const target = isDark() ? 1 : 0
-    const fading = waves.theme.value !== target
     const step = motion.matches ? 1 : elapsed / 0.8
     waves.theme.value += T.MathUtils.clamp(target - waves.theme.value, -step, step)
-    if (viewDirty || fading || !motion.matches || renderer.shadowMap.needsUpdate) render()
+    if (interactive || backgroundDue) render()
+    if (backgroundDue) {
+      nextBackgroundFrame += backgroundInterval
+      if (nextBackgroundFrame <= now) nextBackgroundFrame = now + backgroundInterval
+    }
     viewDirty = false
-  })
+  }
+  function syncVisibility() {
+    lastFrame = performance.now()
+    nextBackgroundFrame = lastFrame
+    viewDirty = true
+    renderer.setAnimationLoop(document.hidden ? null : animate)
+  }
+  document.addEventListener('visibilitychange', syncVisibility)
+  syncVisibility()
 }

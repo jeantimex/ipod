@@ -176,7 +176,7 @@ export function makeDock() {
   base.position.set(0, -0.089, -0.277)
   dock.add(base)
   const pins = new T.InstancedMesh(
-    new RoundedBoxGeometry(0.013, 0.007, 0.069, 2, 0.0025),
+    new RoundedBoxGeometry(0.013, 0.007, 0.069, 1, 0.0025),
     new T.MeshStandardMaterial({
       color: 0x685f53,
       roughness: 0.48,
