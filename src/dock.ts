@@ -88,24 +88,32 @@ export function makeDock(){
   const backing=new T.MeshStandardMaterial({color:0x161516,roughness:.78})
   const rear=new T.Mesh(new T.BoxGeometry(2.18,.305,.04),backing)
   rear.position.z=-.39;dock.add(rear)
-  const carrier=new T.Shape(outline(1.61,.076,.033))
-  const tongue=new T.Mesh(new T.ExtrudeGeometry(carrier,{depth:.235,bevelThickness:.012,bevelSize:.01,bevelSegments:5}),
-    new T.MeshStandardMaterial({color:0x726f69,roughness:.53}))
-  tongue.position.set(0,-.069,-.373);dock.add(tongue)
-  // Each contact lies along the upper surface and returns around the nose.
-  const strip=new T.Shape()
-  strip.moveTo(-.010,-.007);strip.lineTo(.010,-.007);strip.lineTo(.010,.007);strip.lineTo(-.010,.007);strip.closePath()
-  const path=new T.CatmullRomCurve3([new T.Vector3(0,-.026,-.35),new T.Vector3(0,-.026,-.17),
-    new T.Vector3(0,-.03,-.14),new T.Vector3(0,-.044,-.127),new T.Vector3(0,-.058,-.127)])
-  const pins=new T.InstancedMesh(new T.ExtrudeGeometry(strip,{extrudePath:path,steps:16,bevelEnabled:false}),
-    new T.MeshStandardMaterial({color:0x9c907b,roughness:.4,metalness:.76}),30)
-  for(let i=0;i<30;i++)pins.setMatrixAt(i,new T.Matrix4().makeTranslation((i-14.5)*.05,0,0))
+  // The shallow comb sits toward the rear of the opening. The contact channels
+  // end inside its nose so the pins only catch light when viewed into the slot.
+  const count=30,pitch=.05
+  const comb=new T.Shape()
+  const halfWidth=.803, nose=-.181, slotBack=-.265, halfSlot=.0105
+  comb.moveTo(-halfWidth,-.377);comb.lineTo(halfWidth,-.377)
+  comb.lineTo(halfWidth,nose-.012);comb.quadraticCurveTo(halfWidth,nose,halfWidth-.012,nose)
+  for(let i=count-1;i>=0;i--){
+    const x=(i-(count-1)/2)*pitch
+    comb.lineTo(x+halfSlot,nose);comb.lineTo(x+halfSlot,slotBack)
+    comb.quadraticCurveTo(x,slotBack-.012,x-halfSlot,slotBack)
+    comb.lineTo(x-halfSlot,nose)
+  }
+  comb.lineTo(-halfWidth+.012,nose);comb.quadraticCurveTo(-halfWidth,nose,-halfWidth,nose-.012)
+  comb.closePath()
+  const resin=new T.MeshStandardMaterial({color:0x565352,roughness:.66,envMapIntensity:.28})
+  const tongue=new T.Mesh(new T.ExtrudeGeometry(comb,{depth:.018,bevelThickness:.002,bevelSize:.002,bevelSegments:3}),resin)
+  tongue.rotation.x=Math.PI/2;tongue.position.y=-.053;dock.add(tongue)
+  const base=new T.Mesh(new RoundedBoxGeometry(1.615,.039,.207,4,.013),resin)
+  base.position.set(0,-.089,-.277);dock.add(base)
+  const pins=new T.InstancedMesh(new RoundedBoxGeometry(.013,.007,.069,2,.0025),
+    new T.MeshStandardMaterial({color:0x685f53,roughness:.48,metalness:.68,envMapIntensity:.38}),count)
+  for(let i=0;i<count;i++){
+    pins.setMatrixAt(i,new T.Matrix4().makeTranslation((i-(count-1)/2)*pitch,-.067,-.233))
+  }
   dock.add(pins)
-  // Dark individual seats under the stamped contact tips separate the leads.
-  const seats=new T.InstancedMesh(new RoundedBoxGeometry(.032,.043,.021,2,.006),
-    new T.MeshStandardMaterial({color:0x393634,roughness:.62}),30)
-  for(let i=0;i<30;i++)seats.setMatrixAt(i,new T.Matrix4().makeTranslation((i-14.5)*.05,-.048,-.137))
-  dock.add(seats)
   // The small catches are stamped spring tabs, with a curled lead-in.
   const tab=new T.Shape()
   tab.moveTo(0,-.32);tab.lineTo(.015,-.32);tab.lineTo(.015,-.24)
