@@ -75,18 +75,17 @@ export function bindClickWheel(
       if (lastAngle !== null) {
         const delta = angle - lastAngle
         const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
-        if (moved && device.turnGameWheel(turn)) {
-          lastAngle = angle
-          remainder = 0
-          return
-        }
         // A reversal starts a fresh detent, even after scrolling against a list boundary.
         if (remainder * turn < 0) remainder = 0
         remainder += turn
         const steps = Math.trunc(remainder / anglePerItem)
-        if (moved && steps) {
-          device.step(steps)
-          remainder -= steps * anglePerItem
+        if (moved) {
+          // Arcade controls follow every movement; the sound follows the same detents as menus.
+          const handled = device.turnGameWheel(turn, steps !== 0)
+          if (steps) {
+            if (!handled) device.step(steps)
+            remainder -= steps * anglePerItem
+          }
         }
       }
       lastAngle = angle

@@ -5,6 +5,7 @@ import { makeLcdSurface } from './lcd-surface'
 import { playWheelTick } from './wheel-audio'
 import { makeMusicPlayer } from './music-player'
 import { makeMusicQuiz } from './music-quiz'
+import { makeSolitaire } from './solitaire'
 import { makeParachute } from './parachute'
 import { makeBrick } from './brick'
 import { makeMusicSearch } from './music-search'
@@ -42,7 +43,7 @@ function albums(tracks: Song[]): Menu[] {
   }))
 }
 
-function createMenus(lockMenu: Menu, quizMenu: Menu, brickMenu: Menu, parachuteMenu: Menu) {
+function createMenus(lockMenu: Menu, games: Menu[]) {
   const search = makeMusicSearch()
   const artistMenu: Menu = { name: 'Artists', children: [] }
   const albumMenu: Menu = { name: 'Albums', children: [] }
@@ -86,7 +87,7 @@ function createMenus(lockMenu: Menu, quizMenu: Menu, brickMenu: Menu, parachuteM
         name: 'Extras',
         children: [
           clock,
-          { name: 'Games', children: [brickMenu, quizMenu, parachuteMenu] },
+          { name: 'Games', children: games },
           { name: 'Contacts', children: [] },
           calendar.menu,
           { name: 'Notes', children: [] },
@@ -176,6 +177,7 @@ export function addDisplay(
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
   const lock = makeScreenLock(() => refresh())
   const quizMenu: Menu = { name: 'Music Quiz', children: [] }
+  const solitaireMenu: Menu = { name: 'Solitaire', children: [] }
   const parachuteMenu: Menu = { name: 'Parachute', children: [] }
   const brickMenu: Menu = { name: 'Brick', children: [] }
   const spectrum = bindSpectrum(
@@ -197,7 +199,7 @@ export function addDisplay(
     shuffleSongs,
     songMenu,
     setLibrary,
-  } = createMenus(lock.menu, quizMenu, brickMenu, parachuteMenu)
+  } = createMenus(lock.menu, [brickMenu, quizMenu, parachuteMenu, solitaireMenu])
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
   const announce = document.createElement('span')
@@ -208,6 +210,7 @@ export function addDisplay(
   const brick = makeBrick(onPaint, () => player.active && !player.paused)
   const parachute = makeParachute(onPaint, () => player.active && !player.paused)
   const arcade = new Map([
+    [solitaireMenu, makeSolitaire(onPaint)],
     [
       brickMenu,
       {
@@ -448,6 +451,7 @@ export function addDisplay(
     const game = activeGame()
     if (game) {
       game.move((delta * 16) / 74)
+      tick()
       return
     }
     if (activeMenu === quizMenu && !lock.active) {
@@ -503,11 +507,12 @@ export function addDisplay(
   }
   return {
     step,
-    turnGameWheel(radians: number) {
+    turnGameWheel(radians: number, crossedDetent: boolean) {
       const game = activeGame()
       if (!game) return false
       wake()
       game.move(radians)
+      if (crossedDetent) tick()
       return true
     },
     togglePlayback() {
