@@ -1,18 +1,16 @@
 import * as T from 'three'
 import rearMarks from '../assets/rear-marks.svg?raw'
+import signature from '../assets/steve-jobs-signature.svg?raw'
 
 // Proportions traced from the supplied straight-on rear photograph.
 export function finishRearShell(shell: T.Mesh, steel: T.MeshStandardMaterial) {
   const canvas = document.createElement('canvas')
   canvas.width = 1220
   canvas.height = 2080
-  const c = canvas.getContext('2d')!
+  const c = canvas.getContext('2d', { willReadFrequently: true })!
   c.scale(2, 2)
-  // Pack height, roughness and metalness into RGB so the etched edges stay registered.
-  c.fillStyle = 'rgb(255,12,255)'
-  c.fillRect(0, 0, 610, 1040)
-  // A polished engraving keeps metallic highlights inside the strokes.
-  c.fillStyle = c.strokeStyle = 'rgb(0,58,255)'
+  // The alpha channel records coverage, including subpixel strokes in the fine print.
+  c.fillStyle = c.strokeStyle = '#fff'
   c.save()
   c.translate(253, 358)
   c.scale(4.45, 4.45)
@@ -25,6 +23,14 @@ export function finishRearShell(shell: T.Mesh, steel: T.MeshStandardMaterial) {
   c.textAlign = 'center'
   c.font = '500 79px Arial'
   c.fillText('iPod', 305, 599, 153)
+  // Center the custom engraving in the gap above the capacity badge.
+  c.save()
+  c.translate(305, 704)
+  c.scale(1.65, 1.65)
+  c.translate(-115.405 / 2, -32.127 / 2)
+  const autograph = new DOMParser().parseFromString(signature, 'image/svg+xml')
+  autograph.querySelectorAll('path').forEach((path) => c.fill(new Path2D(path.getAttribute('d')!)))
+  c.restore()
   c.lineWidth = 3.2
   c.beginPath()
   c.roundRect(251, 809, 108, 49, 7)
@@ -51,6 +57,37 @@ export function finishRearShell(shell: T.Mesh, steel: T.MeshStandardMaterial) {
     c.fill(new Path2D(outline.getAttribute('d')!), 'evenodd')
   })
   c.restore()
+  // A short, rounded shoulder joins the mirror finish to the satin floor of each cut.
+  // Pack height, roughness and metalness into the same texture so the edges align.
+  const image = c.getImageData(0, 0, canvas.width, canvas.height)
+  const pixels = image.data
+  const stride = canvas.width * 4
+  for (let i = 0; i < pixels.length; i += 4) {
+    const a = i + 3
+    const coverage = pixels[a] / 255
+    let depth = 0
+    if (coverage > 0) {
+      // Artwork is inset from every canvas edge. The shoulder spans about 0.1 mm.
+      const inner =
+        Math.min(
+          pixels[a - 8],
+          pixels[a + 8],
+          pixels[a - 2 * stride],
+          pixels[a + 2 * stride],
+          pixels[a - stride - 4],
+          pixels[a - stride + 4],
+          pixels[a + stride - 4],
+          pixels[a + stride + 4],
+        ) / 255
+      depth = coverage * 0.4 + inner * 0.6
+    }
+    pixels[i] = 255 * (1 - depth)
+    // Use coverage here so even the thinnest lettering scatters a little light.
+    pixels[i + 1] = 12 + 43 * coverage
+    pixels[i + 2] = 255 - 27 * coverage
+  }
+  for (let a = 3; a < pixels.length; a += 4) pixels[a] = 255
+  c.putImageData(image, 0, 0)
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.NoColorSpace
   texture.anisotropy = 8
@@ -63,5 +100,7 @@ export function finishRearShell(shell: T.Mesh, steel: T.MeshStandardMaterial) {
   steel.roughnessMap = texture
   steel.metalnessMap = texture
   steel.bumpMap = texture
-  steel.bumpScale = 0.0009
+  // Three.js scales the screen-space height gradient here. A fraction of a full
+  // normal tilt lets the bevel reflect the studio strip while the flat steel stays smooth.
+  steel.bumpScale = 0.006
 }
