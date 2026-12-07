@@ -4,6 +4,7 @@ import type { PlaceMesh } from './materials'
 import { makeLcdSurface } from './lcd-surface'
 import { playWheelTick } from './wheel-audio'
 import { makeMusicPlayer } from './music-player'
+import { makeVideos } from './video-player'
 import { makePhotoLibrary } from './photo-library'
 import { makeMusicQuiz } from './music-quiz'
 import { makeSolitaire } from './solitaire'
@@ -34,6 +35,7 @@ export interface Menu {
   zone?: string
   clockAction?: () => number
   children?: Menu[]
+  video?: string
   songs?: Song[]
 }
 
@@ -44,7 +46,7 @@ function albums(tracks: Song[]): Menu[] {
   }))
 }
 
-function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu) {
+function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMenu: Menu) {
   const search = makeMusicSearch()
   const artistMenu: Menu = { name: 'Artists', children: [] }
   const albumMenu: Menu = { name: 'Albums', children: [] }
@@ -78,12 +80,7 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu) {
     children: [
       music,
       { name: 'Photos', children: [photoLibrary] },
-      {
-        name: 'Videos',
-        children: ['Movies', 'Music Videos', 'TV Shows', 'Video Podcasts'].map((name) => ({
-          name,
-        })),
-      },
+      videosMenu,
       {
         name: 'Extras',
         children: [
@@ -176,6 +173,7 @@ export function addDisplay(
     roughness: faceplate.roughness,
   })
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
+  const videos = makeVideos(onPaint)
   const photos = makePhotoLibrary(() => lcd.requestPaint())
   const lock = makeScreenLock(() => refresh())
   const quizMenu: Menu = { name: 'Music Quiz', children: [] }
@@ -201,7 +199,12 @@ export function addDisplay(
     shuffleSongs,
     songMenu,
     setLibrary,
-  } = createMenus(lock.menu, [brickMenu, quizMenu, parachuteMenu, solitaireMenu], photos.library)
+  } = createMenus(
+    lock.menu,
+    [brickMenu, quizMenu, parachuteMenu, solitaireMenu],
+    photos.library,
+    videos.menu,
+  )
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
   const announce = document.createElement('span')
@@ -282,6 +285,10 @@ export function addDisplay(
     const { menu, index } = page
     const { name } = menu
     clearTimeout(titleTimer)
+    if (menu.video && !lock.active) {
+      announce.textContent = menu.name
+      return
+    }
     const game = activeGame()
     if (game) {
       announce.textContent = menu.name + '. ' + game.hint
@@ -446,6 +453,10 @@ export function addDisplay(
   wake()
   screenInitialized = true
   refresh()
+  void videos
+    .loadLibrary()
+    .then(() => refresh())
+    .catch((error) => console.warn('Unable to load video library', error))
   void loadLibrary().then((songs) => {
     setLibrary(songs)
     quiz.updateLibrary(songs, player.volume)
@@ -459,6 +470,10 @@ export function addDisplay(
   function step(delta: number) {
     wake()
     const activeMenu = current().menu
+    if (activeMenu.video && !lock.active) {
+      videos.volume(delta, settings.volumeLimit)
+      return
+    }
     const game = activeGame()
     if (game) {
       game.move((delta * 16) / 74)
@@ -539,6 +554,7 @@ export function addDisplay(
     },
     togglePlayback() {
       wake()
+      if (current().menu.video && !lock.active) return videos.toggle()
       const game = activeGame()
       if (game) {
         game.pause()
@@ -551,6 +567,10 @@ export function addDisplay(
       if (!lock.active) player.toggle()
     },
     skip(delta: number) {
+      if (current().menu.video && !lock.active) {
+        wake()
+        return videos.seek(delta * 10)
+      }
       if (
         !lock.active &&
         (current().menu === photos.library || photos.entries.includes(current().menu))
@@ -604,6 +624,16 @@ export function addDisplay(
       }
       const page = current()
       const child = page.menu.children?.[page.index]
+      if (page.menu.video) return videos.toggle()
+      if (child?.video) {
+        tick()
+        if (player.active && !player.paused) player.toggle()
+        history.push({ menu: child, index: 0, first: 0 })
+        display.emissiveMap = videos.texture
+        videos.open(child.video, player.volume)
+        refresh()
+        return
+      }
       const game = activeGame()
       if (game) {
         game.press()
@@ -728,6 +758,10 @@ export function addDisplay(
         return
       }
       if (history.length > 1) {
+        if (current().menu.video) {
+          videos.close()
+          display.emissiveMap = lcd.texture
+        }
         const game = activeGame()
         if (game) {
           game.close()

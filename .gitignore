@@ -4,3 +4,5 @@ dist/
 .env.*.local
 /public/music/*
 !/public/music/.gitkeep
+/public/videos/*
+!/public/videos/.gitkeep

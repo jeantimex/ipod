@@ -75,6 +75,24 @@ To include a track in **Music → Playlists**, add the optional field `"language
 
 If **Songs** stays empty, open `music/library.json` relative to the viewer URL and check the browser console for a catalog warning. If a song appears but fails to play, open its `file` path relative to the same URL and check that the filename and capitalization match.
 
+## Add a video
+
+Copy an MP4 into `public/videos/` and create `public/videos/library.json`. The demo uses H.264 video and AAC audio at 640×360. The player preserves the video's aspect ratio on the 4:3 LCD.
+
+```json
+[
+  {
+    "title": "My Music Video",
+    "file": "videos/my-music-video.mp4",
+    "categories": ["Movies", "Music Videos"]
+  }
+]
+```
+
+Use a `file` path relative to `public/`. Choose one or more categories from `Movies`, `Music Videos`, `TV Shows`, and `Video Podcasts`. A video can appear in multiple menus using one MP4.
+
+Reload the viewer and open **Videos → Music Videos → My Music Video**. Press Center or Play/Pause to pause or resume, turn the wheel for volume, tap Previous or Next to seek ten seconds, and press MENU to return to the list.
+
 ## Project layout
 
 - `src/device/` builds the case, ports, front controls, display, and engraved back in centimetres.
@@ -88,7 +106,7 @@ Run `npm run format` to format the project or `npm run format:check` to check it
 
 From the checkout containing the library you want to publish, run `npm run deploy` with push access to its GitHub remote. The script builds for the `/ipod/` project path and publishes `dist/` to the `gh-pages` branch. For a fork with a different repository name, update the deploy script’s `--base=/ipod/` to match its Pages path. In the repository’s Pages settings, select the root of `gh-pages` as the publishing source.
 
-Git ignores the local catalog, music and artwork on source branches. Vite copies them into the build, so deploying from a populated checkout publishes those files to the public site **and to the history of the `gh-pages` branch**. Deploying from an empty checkout publishes an empty library.
+On source branches, Git tracks only the `.gitkeep` file in each of `public/music/` and `public/videos/`. The catalogs and media stay local. Vite copies both directories into the build, so deploying from a populated checkout publishes their contents to the public site **and to the history of the `gh-pages` branch**. A fresh checkout deploys empty libraries until you add your media and catalogs.
 
 ## License
 
