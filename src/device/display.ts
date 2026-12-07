@@ -3,6 +3,7 @@ import type { PlaceMesh } from './materials'
 import { makeLcdSurface } from './lcd-surface'
 import { playWheelTick } from './wheel-audio'
 import { makeMusicPlayer } from './music-player'
+import { makeMusicSearch } from './music-search'
 import { makeClockMenu, drawClockRow } from './world-clock'
 import { makeCalendar } from './calendar'
 import { makeStopwatch } from './stopwatch'
@@ -38,6 +39,7 @@ function albums(tracks: Song[]): Menu[] {
 }
 
 function createMenus(lockMenu: Menu) {
+  const search = makeMusicSearch()
   const artistMenu: Menu = { name: 'Artists', children: [] }
   const albumMenu: Menu = { name: 'Albums', children: [] }
   const songMenu: Menu = { name: 'Songs', songs: [] }
@@ -55,6 +57,7 @@ function createMenus(lockMenu: Menu) {
       { name: 'Genres' },
       { name: 'Composers' },
       books,
+      search.menu,
     ],
   }
   const shuffleSongs: Menu = { name: 'Shuffle Songs' }
@@ -100,6 +103,7 @@ function createMenus(lockMenu: Menu) {
   }
   applyMenuSettings()
   return {
+    search,
     settings,
     applyMenuSettings,
     rootMenu,
@@ -124,6 +128,7 @@ function createMenus(lockMenu: Menu) {
         name,
         children: albums(songs.filter((song) => song.artist === name)),
       }))
+      search.setLibrary(songs, artistMenu.children, albumMenu.children)
     },
   }
 }
@@ -167,6 +172,7 @@ export function addDisplay(
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
   const lock = makeScreenLock(() => refresh())
   const {
+    search,
     settings,
     applyMenuSettings,
     rootMenu,
@@ -216,7 +222,7 @@ export function addDisplay(
     if (current().menu === about) lcd.requestPaint()
   }
   avatar.src = avatarUrl
-  root.append(player.panel, credits, calendar.panel, stopwatch.panel, lock.panel)
+  root.append(player.panel, credits, calendar.panel, stopwatch.panel, lock.panel, search.panel)
   let stopwatchInterval: number | undefined
   function tickStopwatch() {
     if (document.hidden || lcd.paintingSnapshot) return
@@ -232,6 +238,7 @@ export function addDisplay(
     const { name } = menu
     clearTimeout(titleTimer)
     lock.panel.hidden = !lock.active
+    search.panel.hidden = lock.active || menu !== search.menu
     root.classList.toggle('lock-open', lock.active)
     if (lock.active) {
       body.hidden =
@@ -248,14 +255,12 @@ export function addDisplay(
     title.textContent = settings.label(menu.heading ?? name)
     if (settings.titleClock && menu.children?.length) {
       function showTime() {
-        title.textContent = settings
-          .now()
-          .toLocaleTimeString('en-US', {
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: !settings.hour24,
-            timeZone: settings.zone,
-          })
+        title.textContent = settings.now().toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: !settings.hour24,
+          timeZone: settings.zone,
+        })
         lcd.requestPaint()
         titleTimer = window.setTimeout(showTime, 60000 - (settings.now().getTime() % 60000))
       }
@@ -273,7 +278,11 @@ export function addDisplay(
     calendar.panel.hidden = menu !== calendar.month
     stopwatch.panel.hidden = menu !== stopwatch.timer
     body.hidden =
-      !credits.hidden || !player.panel.hidden || !calendar.panel.hidden || !stopwatch.panel.hidden
+      !credits.hidden ||
+      !player.panel.hidden ||
+      !calendar.panel.hidden ||
+      !stopwatch.panel.hidden ||
+      !search.panel.hidden
     if (stopwatch.panel.hidden || !stopwatch.running) {
       window.clearInterval(stopwatchInterval)
       stopwatchInterval = undefined
@@ -282,6 +291,11 @@ export function addDisplay(
       announce.textContent = stopwatch.render()
       if (stopwatch.running && stopwatchInterval === undefined)
         stopwatchInterval = window.setInterval(tickStopwatch, 66)
+      lcd.requestPaint(direction)
+      return
+    }
+    if (!search.panel.hidden) {
+      announce.textContent = search.render()
       lcd.requestPaint(direction)
       return
     }
@@ -379,6 +393,12 @@ export function addDisplay(
   function step(delta: number) {
     wake()
     const activeMenu = current().menu
+    if (activeMenu === search.menu && !lock.active) {
+      search.turn(delta)
+      tick()
+      refresh()
+      return
+    }
     if (activeMenu.adjust) {
       activeMenu.adjust(delta)
       player.applySettings()
@@ -427,6 +447,12 @@ export function addDisplay(
     },
     skip(delta: number) {
       wake()
+      if (current().menu === search.menu && !lock.active) {
+        search.edit(delta > 0)
+        tick()
+        refresh()
+        return
+      }
       if (lock.active) {
         lock.move(delta)
         refresh()
@@ -457,6 +483,22 @@ export function addDisplay(
       }
       const page = current()
       const child = page.menu.children?.[page.index]
+      if (page.menu === search.menu) {
+        tick()
+        const done = search.press()
+        if (done) history.push({ menu: search.results, index: 0, first: 0 })
+        refresh(done ? 'forward' : undefined)
+        return
+      }
+      const match = search.song(child)
+      if (match) {
+        const songs = search.matchedSongs()
+        tick()
+        player.start(songs, songs.indexOf(match), false)
+        history.push({ menu: nowPlaying, index: 0, first: 0 })
+        refresh('forward')
+        return
+      }
       child?.prepare?.()
       if (child === settings.volume && settings.volumeCode) {
         lock.requestCode(settings.volumeCode, () => {
