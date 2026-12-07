@@ -7,7 +7,8 @@
     "file": "music/human-exe/GPU Gone Crazy.mp3",
     "cover": "music/human-exe/cover.jpg",
     "language": "en",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/human-exe/GPU Gone Crazy.srt"
   },
   {
     "title": "Vibe Yes",
@@ -17,7 +18,8 @@
     "file": "music/human-exe/Vibe Yes.mp3",
     "cover": "music/human-exe/cover.jpg",
     "language": "en",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/human-exe/Vibe Yes.srt"
   },
   {
     "title": "Can You Replace Me",
@@ -27,7 +29,8 @@
     "file": "music/human-exe/Can You Replace Me.mp3",
     "cover": "music/human-exe/cover.jpg",
     "language": "en",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/human-exe/Can You Replace Me.srt"
   },
   {
     "title": "Behind the Glass",
@@ -37,7 +40,8 @@
     "file": "music/human-exe/Behind the Glass.mp3",
     "cover": "music/human-exe/cover.jpg",
     "language": "en",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/human-exe/Behind the Glass.srt"
   },
   {
     "title": "Drunk on Chang'an",
@@ -48,7 +52,8 @@
     "cover": "music/chengxiang/cover.jpg",
     "language": "zh",
     "genre": "Pop",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/chengxiang/醉长安.srt"
   },
   {
     "title": "Winds of Longing",
@@ -59,7 +64,8 @@
     "cover": "music/chengxiang/cover.jpg",
     "language": "zh",
     "genre": "Pop",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/chengxiang/丞相.srt"
   },
   {
     "title": "A Love Song for Chaoge",
@@ -70,7 +76,8 @@
     "cover": "music/chengxiang/cover.jpg",
     "language": "zh",
     "genre": "Pop",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/chengxiang/朝歌赋.srt"
   },
   {
     "title": "Beyond the Painted Bridge",
@@ -81,7 +88,8 @@
     "cover": "music/chengxiang/cover.jpg",
     "language": "zh",
     "genre": "Pop",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/chengxiang/画桥外.srt"
   },
   {
     "title": "A Dream Without End",
@@ -92,7 +100,8 @@
     "cover": "music/chengxiang/cover.jpg",
     "language": "zh",
     "genre": "Pop",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/chengxiang/梦未央.srt"
   },
   {
     "title": "Moon Over a Lost Kingdom",
@@ -103,7 +112,8 @@
     "cover": "music/chengxiang/cover.jpg",
     "language": "zh",
     "genre": "Pop",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/chengxiang/故国月.srt"
   },
   {
     "title": "A Little Wild in Wei-Jin",
@@ -114,7 +124,8 @@
     "cover": "music/chengxiang/cover.jpg",
     "language": "zh",
     "genre": "Pop",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/chengxiang/魏晋有点疯.srt"
   },
   {
     "title": "Beyond Eternity",
@@ -125,7 +136,8 @@
     "cover": "music/chengxiang/cover.jpg",
     "language": "zh",
     "genre": "Pop",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/chengxiang/藏海大人.srt"
   },
   {
     "title": "Moonlit Romance",
@@ -135,7 +147,8 @@
     "file": "music/hongloumeng/黛玉.mp3",
     "cover": "music/hongloumeng/cover.jpg",
     "language": "zh",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/hongloumeng/黛玉.srt"
   },
   {
     "title": "A Golden Promise",
@@ -145,7 +158,8 @@
     "file": "music/hongloumeng/宝钗.mp3",
     "cover": "music/hongloumeng/cover.jpg",
     "language": "zh",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/hongloumeng/宝钗.srt"
   },
   {
     "title": "Twelve Months",
@@ -155,7 +169,8 @@
     "file": "music/hongloumeng/熙凤.mp3",
     "cover": "music/hongloumeng/cover.jpg",
     "language": "zh",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/hongloumeng/熙凤.srt"
   },
   {
     "title": "The Palace Walls",
@@ -165,7 +180,8 @@
     "file": "music/hongloumeng/元春.mp3",
     "cover": "music/hongloumeng/cover.jpg",
     "language": "zh",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/hongloumeng/元春.srt"
   },
   {
     "title": "Winds of Destiny",
@@ -175,7 +191,8 @@
     "file": "music/hongloumeng/探春.mp3",
     "cover": "music/hongloumeng/cover.jpg",
     "language": "zh",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/hongloumeng/探春.srt"
   },
   {
     "title": "Asleep Among Blossoms",
@@ -185,7 +202,8 @@
     "file": "music/hongloumeng/湘云.mp3",
     "cover": "music/hongloumeng/cover.jpg",
     "language": "zh",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/hongloumeng/湘云.srt"
   },
   {
     "title": "A Heart Apart",
@@ -195,7 +213,8 @@
     "file": "music/hongloumeng/妙玉.mp3",
     "cover": "music/hongloumeng/cover.jpg",
     "language": "zh",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/hongloumeng/妙玉.srt"
   },
   {
     "title": "A Life on the Board",
@@ -205,7 +224,8 @@
     "file": "music/hongloumeng/迎春.mp3",
     "cover": "music/hongloumeng/cover.jpg",
     "language": "zh",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/hongloumeng/迎春.srt"
   },
   {
     "title": "Into the Painting",
@@ -215,7 +235,8 @@
     "file": "music/hongloumeng/惜春.mp3",
     "cover": "music/hongloumeng/cover.jpg",
     "language": "zh",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/hongloumeng/惜春.srt"
   },
   {
     "title": "The Fragrance of Home",
@@ -225,7 +246,8 @@
     "file": "music/hongloumeng/李纨.mp3",
     "cover": "music/hongloumeng/cover.jpg",
     "language": "zh",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/hongloumeng/李纨.srt"
   },
   {
     "title": "The Illusory Dream",
@@ -235,7 +257,8 @@
     "file": "music/hongloumeng/可卿.mp3",
     "cover": "music/hongloumeng/cover.jpg",
     "language": "zh",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/hongloumeng/可卿.srt"
   },
   {
     "title": "Seeds of Kindness",
@@ -245,6 +268,7 @@
     "file": "music/hongloumeng/巧姐.mp3",
     "cover": "music/hongloumeng/cover.jpg",
     "language": "zh",
-    "composer": "jeantimex"
+    "composer": "jeantimex",
+    "lyrics": "music/hongloumeng/巧姐.srt"
   }
 ]
