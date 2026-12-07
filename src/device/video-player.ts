@@ -103,8 +103,8 @@ export function makeVideos(onPaint: () => void) {
       if (Number.isFinite(video.duration))
         video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + seconds))
     },
-    volume(delta: number, limit: number) {
-      video.volume = Math.max(0, Math.min(limit, video.volume + delta / 20))
+    setVolume(volume: number) {
+      video.volume = volume
     },
     close() {
       active = false

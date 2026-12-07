@@ -103,6 +103,7 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
   }
 
   const settings = makeSettings(rootMenu, settingsMenu, about)
+  Object.assign(calendar.alarms, settings.calendarAlarm)
   const musicEntries = music.children!
   function applyMenuSettings() {
     contacts.update(settings.contactsSortLastFirst, settings.contactsDisplayLastFirst)
@@ -440,10 +441,10 @@ export function addDisplay(
       const row = document.createElement('li')
       row.textContent = label
       const settingValue = menu.children?.[i]?.value?.()
-      if (menu.children?.[i] === calendar.alarms || settingValue) {
+      if (settingValue) {
         const value = document.createElement('span')
         value.className = 'lcd-setting-value'
-        value.textContent = settings.label(settingValue ?? calendar.alarmMode)
+        value.textContent = settings.label(settingValue)
         row.append(value)
       }
       if (onClock) drawClockRow(row, menu.children![i], now, settings.hour24)
@@ -488,6 +489,7 @@ export function addDisplay(
     .catch((error) => console.warn('Unable to load video library', error))
   void loadLibrary().then((songs) => {
     setLibrary(songs)
+    player.restore(songs)
     quiz.updateLibrary(songs, player.volume)
     refresh()
   })
@@ -514,7 +516,8 @@ export function addDisplay(
       return
     }
     if (activeMenu.video && !lock.active) {
-      videos.volume(delta, settings.volumeLimit)
+      videos.setVolume(settings.adjustPlaybackVolume(delta))
+      player.applySettings()
       return
     }
     const game = activeGame()
@@ -770,11 +773,6 @@ export function addDisplay(
       const tracks = child === shuffleSongs ? songMenu.songs : page.menu.songs
       if (!tracks?.length && !child) return
       tick()
-      if (child === calendar.alarms) {
-        calendar.cycleAlarm()
-        refresh()
-        return
-      }
       if (child === calendar.month) calendar.open(settings.now(), settings.zone)
       if (child?.clockAction) {
         const index = child.clockAction()

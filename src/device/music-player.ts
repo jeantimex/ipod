@@ -1,3 +1,4 @@
+import { readPreference, savePreference } from '../preferences'
 import type { Song } from './library'
 import type { MusicSpectrum } from './music-spectrum'
 import type { Settings } from './settings'
@@ -15,7 +16,7 @@ export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, s
   const audio = new Audio()
   const enableSpectrum = spectrum.connect(audio, true)
   audio.preload = 'none'
-  audio.volume = 0.5
+  audio.volume = settings.playbackVolume
   let queue: Song[] = []
   let original: Song[] = [],
     shuffleMode = settings.shuffle
@@ -39,7 +40,7 @@ export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, s
       position = queue.indexOf(song)
     }
     shuffleMode = settings.shuffle
-    audio.volume = Math.min(audio.volume, settings.volumeLimit)
+    audio.volume = settings.playbackVolume
     audio.playbackRate = song?.kind === 'audiobook' ? settings.audiobookRate : 1
     const gain = song?.gainDb
     spectrum.configure(
@@ -78,7 +79,7 @@ export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, s
   }
   function adjustVolume(delta: number) {
     mode = 'volume'
-    audio.volume = Math.max(0, Math.min(settings.volumeLimit, audio.volume + delta / 20))
+    audio.volume = settings.adjustPlaybackVolume(delta)
     clearTimeout(restoreTimer)
     restoreTimer = window.setTimeout(() => {
       resetBar()
@@ -96,7 +97,34 @@ export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, s
       onChange()
     })
   }
-  function load(index: number) {
+  let pendingSeek: number | undefined
+  let lastSave = 0
+  function savePlayback() {
+    if (!queue[position]) return
+    savePreference(
+      'playback',
+      JSON.stringify({
+        file: queue[position].file,
+        seconds: pendingSeek ?? audio.currentTime,
+        queue: queue.map((song) => song.file),
+        original: original.map((song) => song.file),
+      }),
+    )
+    lastSave = performance.now()
+  }
+  audio.onloadedmetadata = () => {
+    if (pendingSeek !== undefined && Number.isFinite(audio.duration)) {
+      audio.currentTime = Math.min(pendingSeek, audio.duration)
+      pendingSeek = undefined
+    }
+  }
+  audio.addEventListener('seeked', savePlayback)
+  window.addEventListener('pagehide', savePlayback)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) savePlayback()
+  })
+  function load(index: number, resumeAt?: number) {
+    pendingSeek = resumeAt
     resetBar()
     position = index
     const song = queue[index]
@@ -106,11 +134,22 @@ export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, s
     if (cover.getAttribute('src') !== base + song.cover) cover.src = base + song.cover
     performer.textContent = song.artist
     record.textContent = song.album
-    play()
+    if (resumeAt === undefined) {
+      play()
+      savePlayback()
+    } else {
+      audio.preload = 'metadata'
+      audio.load()
+    }
     onChange()
   }
-  audio.onplay = audio.onpause = onChange
+  audio.onplay = onChange
+  audio.onpause = () => {
+    savePlayback()
+    onChange()
+  }
   audio.ondurationchange = audio.ontimeupdate = () => {
+    if (!audio.paused && performance.now() - lastSave >= 5000) savePlayback()
     // The LCD shows whole seconds. Skip redundant HTML snapshots during playback.
     if (
       !panel.hidden &&
@@ -132,6 +171,26 @@ export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, s
   }
   return {
     applySettings,
+    restore(songs: Song[]) {
+      const saved = readPreference('playback')
+      if (!saved || position >= 0) return
+      try {
+        const state = JSON.parse(saved)
+        if (!state || !Number.isFinite(state.seconds) || state.seconds < 0) return
+        const byFile = new Map(songs.map((song) => [song.file, song]))
+        const current = byFile.get(state.file)
+        if (!current) return
+        const resolve = (files: unknown): Song[] =>
+          Array.isArray(files) ? files.flatMap((file) => byFile.get(file) ?? []) : []
+        queue = resolve(state.queue)
+        if (!queue.includes(current)) queue = [current]
+        original = resolve(state.original)
+        if (!original.includes(current)) original = queue.slice()
+        load(queue.indexOf(current), state.seconds)
+      } catch {
+        // Ignore a malformed bookmark and leave the library available.
+      }
+    },
     panel,
     get volume() {
       return Math.min(audio.volume, settings.volumeLimit)

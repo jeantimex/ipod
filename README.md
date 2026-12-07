@@ -21,6 +21,12 @@ We’re recreating the whole iPod OS experience in the browser. The click wheel 
 
 With the viewer focused, use the Up and Down arrow keys to browse, Enter to select, and Escape to go back.
 
+## Pick up where you left off
+
+The iPod remembers your light or dark theme, white or black finish, and system settings in this browser’s `localStorage`. Your EQ preset, shuffle and repeat modes, volume limit, brightness, language, and Main Menu shortcuts carry over between visits. Music and videos share the same saved playback volume. The Calendar also remembers its alarm mode.
+
+Refresh during a song and open **Now Playing** to find the same track, queue, and playback position. Playback starts paused. Press the bottom of the click wheel to continue. Clearing this site’s browser data removes the saved preferences and playback position.
+
 ## How it works
 
 ### Building the iPod in code

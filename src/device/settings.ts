@@ -1,3 +1,4 @@
+import { readPreference, savePreference } from '../preferences'
 import type { Menu } from './display'
 import { chineseLabels, makeDateSettings } from './settings-format'
 
@@ -27,20 +28,16 @@ export const equalizers: Record<string, readonly number[]> = {
   'Vocal Booster': [-1, 4, 1],
 }
 export function makeSettings(root: Menu, menu: Menu, about: Menu) {
-  const key = 'ipod.settings.v1'
+  const key = 'settings.v1'
   let saved: Record<string, string> = {}
   try {
-    const parsed = JSON.parse(localStorage.getItem(key) ?? '{}')
+    const parsed = JSON.parse(readPreference(key) ?? '{}')
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) saved = parsed
   } catch {
     /* Use defaults when storage is unavailable. */
   }
   function persist() {
-    try {
-      localStorage.setItem(key, JSON.stringify(saved))
-    } catch {
-      /* Keep changes in memory. */
-    }
+    savePreference(key, JSON.stringify(saved))
   }
   function pref(name: string, options: string[], initial = options[0]) {
     const get = () => (options.includes(saved[name]) ? saved[name] : initial)
@@ -232,6 +229,17 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
   rebuild()
   return {
     volume,
+    calendarAlarm: toggle('Alarms', ['Beep', 'Silent', 'Off'], 'Beep', 'calendarAlarm'),
+    get playbackVolume() {
+      const value = Number(saved.playbackVolume ?? 0.5)
+      return Math.min(volume.level!() / 100, Math.max(0, Number.isFinite(value) ? value : 0.5))
+    },
+    adjustPlaybackVolume(delta: number) {
+      const value = Math.max(0, Math.min(volume.level!() / 100, this.playbackVolume + delta / 20))
+      saved.playbackVolume = String(value)
+      persist()
+      return value
+    },
     volumeOptions,
     setVolumeCode,
     get volumeCode() {

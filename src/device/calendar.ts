@@ -11,8 +11,6 @@ export function makeCalendar() {
     heading: 'Calendars',
     children: [month, { name: 'To Do', children: [] }, alarms],
   }
-  const modes = ['Beep', 'Silent', 'Off']
-  let mode = 0
   let selected = new Date()
   const panel = document.createElement('section')
   panel.className = 'lcd-calendar'
@@ -32,12 +30,6 @@ export function makeCalendar() {
     month,
     alarms,
     panel,
-    get alarmMode() {
-      return modes[mode]
-    },
-    cycleAlarm() {
-      mode = (mode + 1) % modes.length
-    },
     open(now = new Date(), timeZone?: string) {
       const parts = Object.fromEntries(
         new Intl.DateTimeFormat('en-US', {

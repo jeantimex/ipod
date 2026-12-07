@@ -1,3 +1,4 @@
+import { readPreference, savePreference } from '../preferences'
 import { makeFloorReflection } from './floor-reflection'
 import { makeWaves } from '../waves/waves'
 import * as T from 'three'
@@ -156,11 +157,17 @@ export function startViewer(
     }
   }
   const swatches = Array.from(document.querySelectorAll<HTMLButtonElement>('.swatch[data-finish]'))
-  let finishBlend = 0,
-    finishTarget = 0
+  let finishBlend = readPreference('finish') === 'black' ? 1 : 0,
+    finishTarget = finishBlend
+  device.setFinishBlend(finishBlend)
   for (const button of swatches) {
+    button.setAttribute(
+      'aria-pressed',
+      String(button.dataset.finish === (finishBlend ? 'black' : 'white')),
+    )
     button.onclick = () => {
       finishTarget = button.dataset.finish === 'black' ? 1 : 0
+      savePreference('finish', finishTarget ? 'black' : 'white')
       for (const option of swatches) option.setAttribute('aria-pressed', String(option === button))
     }
   }

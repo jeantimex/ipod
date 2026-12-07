@@ -1,3 +1,4 @@
+import { readPreference, savePreference } from './preferences'
 import { startViewer } from './studio/viewer'
 const stage = document.getElementById('stage')!
 const canvas = document.getElementById('scene') as HTMLCanvasElement
@@ -11,14 +12,19 @@ function revealViewer() {
   })
 }
 const themeSwitch = document.getElementById('theme-switch') as HTMLButtonElement
-let darkTheme = false
-themeSwitch.onclick = () => {
-  darkTheme = !darkTheme
+let darkTheme = readPreference('theme') === 'dark'
+function applyTheme() {
   document.documentElement.dataset.theme = darkTheme ? 'dark' : 'light'
   themeSwitch.setAttribute('aria-checked', String(darkTheme))
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute('content', darkTheme ? '#172744' : '#e3e9ef')
+}
+applyTheme()
+themeSwitch.onclick = () => {
+  darkTheme = !darkTheme
+  applyTheme()
+  savePreference('theme', darkTheme ? 'dark' : 'light')
 }
 // Let the browser paint the startup screen before building the procedural meshes.
 requestAnimationFrame(() =>
