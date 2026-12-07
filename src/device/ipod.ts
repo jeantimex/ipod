@@ -191,5 +191,8 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     step(direction: number) {
       if (!isLocked()) menu.step(direction)
     },
+    turnPaddle(radians: number) {
+      return !isLocked() && menu.turnPaddle(radians)
+    },
   }
 }

@@ -5,6 +5,7 @@ import { makeLcdSurface } from './lcd-surface'
 import { playWheelTick } from './wheel-audio'
 import { makeMusicPlayer } from './music-player'
 import { makeMusicQuiz } from './music-quiz'
+import { makeBrick } from './brick'
 import { makeMusicSearch } from './music-search'
 import { makeClockMenu, drawClockRow } from './world-clock'
 import { makeCalendar } from './calendar'
@@ -40,7 +41,7 @@ function albums(tracks: Song[]): Menu[] {
   }))
 }
 
-function createMenus(lockMenu: Menu, quizMenu: Menu) {
+function createMenus(lockMenu: Menu, quizMenu: Menu, brickMenu: Menu) {
   const search = makeMusicSearch()
   const artistMenu: Menu = { name: 'Artists', children: [] }
   const albumMenu: Menu = { name: 'Albums', children: [] }
@@ -84,7 +85,7 @@ function createMenus(lockMenu: Menu, quizMenu: Menu) {
         name: 'Extras',
         children: [
           clock,
-          { name: 'Games', children: [quizMenu] },
+          { name: 'Games', children: [brickMenu, quizMenu] },
           { name: 'Contacts', children: [] },
           calendar.menu,
           { name: 'Notes', children: [] },
@@ -174,6 +175,7 @@ export function addDisplay(
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
   const lock = makeScreenLock(() => refresh())
   const quizMenu: Menu = { name: 'Music Quiz', children: [] }
+  const brickMenu: Menu = { name: 'Brick', children: [] }
   const spectrum = bindSpectrum(
     document.querySelector<HTMLCanvasElement>('#music-spectrum')!,
     waveColor,
@@ -193,7 +195,7 @@ export function addDisplay(
     shuffleSongs,
     songMenu,
     setLibrary,
-  } = createMenus(lock.menu, quizMenu)
+  } = createMenus(lock.menu, quizMenu, brickMenu)
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
   const announce = document.createElement('span')
@@ -201,6 +203,7 @@ export function addDisplay(
   announce.setAttribute('role', 'status')
   document.body.append(announce)
   const player = makeMusicPlayer(() => refresh(), spectrum, settings)
+  const brick = makeBrick(onPaint, () => player.active && !player.paused)
   const tick = () => {
     if (settings.clicker) playWheelTick()
   }
@@ -254,6 +257,10 @@ export function addDisplay(
     const { menu, index } = page
     const { name } = menu
     clearTimeout(titleTimer)
+    if (menu === brickMenu && !lock.active) {
+      announce.textContent = 'Brick. Turn the wheel to move the paddle.'
+      return
+    }
     lock.panel.hidden = !lock.active
     quiz.panel.hidden = lock.active || menu !== quizMenu
     search.panel.hidden = lock.active || menu !== search.menu
@@ -418,6 +425,10 @@ export function addDisplay(
   function step(delta: number) {
     wake()
     const activeMenu = current().menu
+    if (activeMenu === brickMenu && !lock.active) {
+      brick.move(delta * 16)
+      return
+    }
     if (activeMenu === quizMenu && !lock.active) {
       quiz.turn(delta)
       tick()
@@ -471,8 +482,18 @@ export function addDisplay(
   }
   return {
     step,
+    turnPaddle(radians: number) {
+      if (current().menu !== brickMenu || lock.active) return false
+      wake()
+      brick.move(radians * 74)
+      return true
+    },
     togglePlayback() {
       wake()
+      if (current().menu === brickMenu && !lock.active) {
+        brick.press()
+        return
+      }
       if (current().menu === quizMenu && !lock.active) {
         quiz.toggle()
         return
@@ -481,6 +502,10 @@ export function addDisplay(
     },
     skip(delta: number) {
       wake()
+      if (current().menu === brickMenu && !lock.active) {
+        brick.move(delta * 16)
+        return
+      }
       if (current().menu === quizMenu && !lock.active) {
         quiz.turn(delta)
         return
@@ -521,6 +546,18 @@ export function addDisplay(
       }
       const page = current()
       const child = page.menu.children?.[page.index]
+      if (page.menu === brickMenu) {
+        brick.press()
+        return
+      }
+      if (child === brickMenu) {
+        tick()
+        history.push({ menu: brickMenu, index: 0, first: 0 })
+        display.emissiveMap = brick.texture
+        brick.open()
+        refresh()
+        return
+      }
       if (page.menu === quizMenu) {
         quiz.select()
         return
@@ -631,6 +668,10 @@ export function addDisplay(
         return
       }
       if (history.length > 1) {
+        if (current().menu === brickMenu) {
+          brick.close()
+          display.emissiveMap = lcd.texture
+        }
         if (current().menu === quizMenu) {
           quiz.close()
           if (resumeMusic) player.toggle()

@@ -75,6 +75,11 @@ export function bindClickWheel(
       if (lastAngle !== null) {
         const delta = angle - lastAngle
         const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+        if (moved && device.turnPaddle(turn)) {
+          lastAngle = angle
+          remainder = 0
+          return
+        }
         // A reversal starts a fresh detent, even after scrolling against a list boundary.
         if (remainder * turn < 0) remainder = 0
         remainder += turn
