@@ -1,3 +1,4 @@
+import { makeVoiceMemos } from './voice-memos'
 import { letterToSteve } from './letter-to-steve'
 import { readPreference, savePreference } from '../preferences'
 import { bindSpectrum } from './music-spectrum'
@@ -74,7 +75,13 @@ function browseBy(
     .map(([name, songs]) => ({ name, children: children(songs) }))
 }
 
-function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMenu: Menu) {
+function createMenus(
+  lockMenu: Menu,
+  games: Menu[],
+  photoLibrary: Menu,
+  videosMenu: Menu,
+  voiceMemosMenu: Menu,
+) {
   const contacts = makeContacts()
   const search = makeMusicSearch()
   const artistMenu: Menu = { name: 'Artists', children: [] }
@@ -141,6 +148,7 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
           { name: 'Notes', children: [{ name: 'A Letter to Steve', pages: letterToSteve }] },
           stopwatch.menu,
           lockMenu,
+          voiceMemosMenu,
         ],
       },
       settingsMenu,
@@ -248,6 +256,18 @@ export function addDisplay(
     waveColor,
   )
   const quiz = makeMusicQuiz(() => refresh(), spectrum)
+  const voiceMemos = makeVoiceMemos(
+    () => refresh(),
+    () => {
+      if (player.active && !player.paused) player.toggle()
+    },
+    (detail, confirm) => {
+      if (current().menu !== detail && current().menu !== confirm) return
+      const depth = history.findIndex((entry) => entry.menu === voiceMemos.menu)
+      if (depth >= 0) history.splice(depth + 1)
+      refresh('back')
+    },
+  )
   let resumeMusic = false
   const {
     search,
@@ -271,6 +291,7 @@ export function addDisplay(
     [brickMenu, quizMenu, parachuteMenu, solitaireMenu],
     photos.library,
     videos.menu,
+    voiceMemos.menu,
   )
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
@@ -723,6 +744,8 @@ export function addDisplay(
     },
     togglePlayback() {
       wake()
+      if (history.some((entry) => entry.menu === voiceMemos.menu) && !lock.active)
+        return voiceMemos.toggle(current().menu)
       if (current().menu.video && !lock.active) return videos.toggle()
       const game = activeGame()
       if (game) {
@@ -782,6 +805,7 @@ export function addDisplay(
         refresh()
         return
       }
+      if (history.some((entry) => entry.menu === voiceMemos.menu)) return step(delta)
       if (player.active) player.skip(delta)
       else step(delta)
     },
@@ -936,6 +960,7 @@ export function addDisplay(
         return
       }
       if (history.length > 1) {
+        if (current().menu === voiceMemos.menu) voiceMemos.close()
         if (current().menu.video) {
           videos.close()
           display.emissiveMap = lcd.texture
