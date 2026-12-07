@@ -51,7 +51,7 @@ export function makeVoiceMemos(
     if (existing) return existing
     const name = day.format(id) + ' ' + time.format(id)
     const detail: Menu = { name }
-    const confirm: Menu = { name: 'Delete', heading: 'Delete ' + name + '?' }
+    const confirm: Menu = { initialIndex: () => 0, name: 'Delete', heading: 'Delete ' + name + '?' }
     let deleting = false
     async function remove() {
       if (deleting) return

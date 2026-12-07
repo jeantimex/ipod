@@ -169,6 +169,7 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
   })
   const reset: Menu = {
     name: 'Reset All Settings',
+    initialIndex: () => 0,
     children: [
       { name: 'Cancel', action: () => 'back' },
       {

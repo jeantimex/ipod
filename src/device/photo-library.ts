@@ -1,4 +1,6 @@
-﻿import { readPreference, savePreference } from '../preferences'
+import type { Texture } from 'three'
+import { makeSlideTransitions, photoEffects } from './slide-transitions'
+import { readPreference, savePreference } from '../preferences'
 import type { Menu } from './display'
 
 const collection = [
@@ -16,8 +18,10 @@ const collection = [
 
 export function makePhotoLibrary(
   repaint: () => void,
-  advance: (direction?: 'forward' | 'back') => void,
+  advance: () => void,
+  present: (texture: Texture | null) => void,
   finish: () => void,
+  startMusic: (name: string) => ((paused: boolean) => void) | undefined,
 ) {
   const entries = collection.map(([, name]): Menu => ({ name }))
   const library: Menu = { name: 'Photo Library', children: entries }
@@ -46,10 +50,19 @@ export function makePhotoLibrary(
   )
   const repeat = option('Repeat', ['Off', 'On'], 'Off')
   const shuffle = option('Shuffle Photos', ['Off', 'On'], 'Off')
-  const transitions = option('Transitions', ['Off', 'Push'], 'Off')
+  if (readPreference('photos.Transitions') === 'Push')
+    savePreference('photos.Transitions', 'Push Across')
+  const transitions = option('Transitions', photoEffects, 'Off')
+  const animation = makeSlideTransitions(present)
   const settings: Menu = {
     name: 'Slideshow Settings',
     children: [timing, repeat, shuffle, transitions],
+  }
+  let music: Menu
+  let controlMusic: ((paused: boolean) => void) | undefined
+  function setMusicChoices(names: string[]) {
+    music = option('Music', ['Off', ...names], 'Off')
+    settings.children = [timing, music, repeat, shuffle, transitions]
   }
   const menu: Menu = { name: 'Photos', children: [library, settings] }
   const slideshow: Menu = { name: 'Slideshow' }
@@ -76,6 +89,7 @@ export function makePhotoLibrary(
       position = 0
     }
     paused = false
+    controlMusic = startMusic(music.value!())
     schedule()
   }
   function move(delta: number) {
@@ -86,20 +100,27 @@ export function makePhotoLibrary(
       finish()
       return
     }
+    const previous = order[position]
     position =
       repeat.value!() === 'On'
         ? ((next % order.length) + order.length) % order.length
         : Math.max(0, next)
-    advance(transitions.value!() === 'Push' ? (delta > 0 ? 'forward' : 'back') : undefined)
+    advance()
+    if (previous !== order[position])
+      animation.play(transitions.value!(), images[previous], images[order[position]], delta < 0)
     schedule()
   }
   function toggle() {
     paused = !paused
+    controlMusic?.(paused)
     schedule()
   }
   function stop() {
+    animation.stop()
     window.clearTimeout(timer)
     order = []
+    controlMusic?.(true)
+    controlMusic = undefined
   }
   const panel = document.createElement('section')
   panel.hidden = true
@@ -146,5 +167,17 @@ export function makePhotoLibrary(
     const selected = fullIndex >= 0 ? fullIndex : index
     return `${entries[selected].name}, ${selected + 1} of ${entries.length}`
   }
-  return { menu, library, entries, slideshow, start, move, toggle, stop, panel, render }
+  return {
+    menu,
+    library,
+    entries,
+    slideshow,
+    setMusicChoices,
+    start,
+    move,
+    toggle,
+    stop,
+    panel,
+    render,
+  }
 }

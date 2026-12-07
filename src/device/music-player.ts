@@ -267,7 +267,14 @@ export function makeMusicPlayer(
       const first = shuffle ? 0 : queue.indexOf(songs[index])
       if (!shuffle && shuffleMode !== 'Off')
         queue = [...queue.slice(first), ...queue.slice(0, first)]
+      const startedQueue = original
       load(shuffle || shuffleMode !== 'Off' ? 0 : first)
+      // A slideshow may control its own playlist until another source (such as an alarm) takes over.
+      return (paused: boolean) => {
+        if (original !== startedQueue || audio.ended || audio.error) return
+        if (paused) audio.pause()
+        else if (audio.paused) play()
+      }
     },
     toggle() {
       if (position < 0) return

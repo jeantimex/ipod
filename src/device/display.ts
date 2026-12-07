@@ -112,10 +112,11 @@ function createMenus(
   const books: Menu = { name: 'Audiobooks', songs: [] },
     compilations: Menu = { name: 'Compilations', children: [] }
   const chinese: Menu = { name: 'Chinese Songs', songs: [] }
+  const playlists = [english, chinese, onTheGo, topRated]
   const music: Menu = {
     name: 'Music',
     children: [
-      { name: 'Playlists', children: [english, chinese, onTheGo, topRated] },
+      { name: 'Playlists', children: playlists },
       artistMenu,
       albumMenu,
       songMenu,
@@ -135,9 +136,8 @@ function createMenus(
   const shuffleSongs: Menu = { name: 'Shuffle Songs' }
   const nowPlaying: Menu = { name: 'Now Playing' }
   const about: Menu = { name: 'About' }
-  const alarmPlaylists = [english, chinese, onTheGo, topRated]
   const { clock, checkAlarms } = makeClockMenu(
-    alarmPlaylists.map((p) => p.name),
+    playlists.map((p) => p.name),
     () => settings.hour24,
     onAlarmChange,
     sleepMenu,
@@ -188,7 +188,7 @@ function createMenus(
     about,
     clock,
     checkAlarms,
-    alarmPlaylists,
+    playlists,
     calendar,
     stopwatch,
     shuffleSongs,
@@ -293,12 +293,22 @@ export function addDisplay(
   const videos = makeVideos(onPaint)
   const photos = makePhotoLibrary(
     () => lcd.requestPaint(),
-    (direction) => refresh(direction),
+    () => refresh(),
+    (texture) => {
+      display.emissiveMap = texture ?? lcd.texture
+      onPaint()
+    },
     () => {
       if (current().menu === photos.slideshow) {
         history.pop()
         refresh('back')
       }
+    },
+    (name) => {
+      const playlist = playlists.find((entry) => entry.name === name)
+      playlist?.prepare?.()
+      if (playlist?.songs?.length) return player.start(playlist.songs, 0, false)
+      if (player.active && !player.paused) player.toggle()
     },
   )
   function startSlideshow(index: number) {
@@ -343,7 +353,7 @@ export function addDisplay(
     about,
     clock,
     checkAlarms,
-    alarmPlaylists,
+    playlists,
     calendar,
     stopwatch,
     shuffleSongs,
@@ -361,8 +371,24 @@ export function addDisplay(
     sleepTimer.menu,
     () => checkClock(true),
   )
+  photos.setMusicChoices(playlists.map((entry) => entry.name))
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
+  // Remember browsing frames after Menu pops them. A picker with its own
+  // initial selection (such as EQ or a confirmation) always gets a fresh frame.
+  const visited = new WeakMap<Menu, (typeof history)[number]>()
+  function enter(menu: Menu) {
+    if (!menu.initialIndex && (menu.children || menu.songs)) {
+      const saved = visited.get(menu)
+      if (saved) {
+        history.push(saved)
+        return
+      }
+    }
+    const frame = { menu, index: menu.initialIndex?.() ?? 0, first: 0 }
+    if (!menu.initialIndex && (menu.children || menu.songs)) visited.set(menu, frame)
+    history.push(frame)
+  }
   let flashed: { menu: Menu; index: number } | undefined
   const announce = document.createElement('span')
   announce.className = 'lcd-announcement'
@@ -727,7 +753,7 @@ export function addDisplay(
     const message = city + ' \u00b7 Alarm'
     alarmBanner.show(message)
     announce.textContent = message
-    const playlist = alarmPlaylists.find((p) => p.name === sound)
+    const playlist = playlists.find((p) => p.name === sound)
     playlist?.prepare?.()
     if (playlist?.songs?.length) player.start(playlist.songs, 0, false)
     else playAlarmBeep()
@@ -1118,11 +1144,7 @@ export function addDisplay(
       }
       if (tracks?.length)
         player.start(tracks, child === shuffleSongs ? 0 : page.index, child === shuffleSongs)
-      history.push({
-        menu: tracks?.length ? nowPlaying : child!,
-        index: child?.initialIndex?.() ?? 0,
-        first: 0,
-      })
+      enter(tracks?.length ? nowPlaying : child!)
       refresh('forward')
     },
     back() {
