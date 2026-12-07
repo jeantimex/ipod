@@ -141,6 +141,9 @@ export function makeMusicPlayer(
   return {
     applySettings,
     panel,
+    get volume() {
+      return Math.min(audio.volume, settings.volumeLimit)
+    },
     get active() {
       return position >= 0
     },

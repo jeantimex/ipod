@@ -3,6 +3,7 @@ import type { PlaceMesh } from './materials'
 import { makeLcdSurface } from './lcd-surface'
 import { playWheelTick } from './wheel-audio'
 import { makeMusicPlayer } from './music-player'
+import { makeMusicQuiz } from './music-quiz'
 import { makeMusicSearch } from './music-search'
 import { makeClockMenu, drawClockRow } from './world-clock'
 import { makeCalendar } from './calendar'
@@ -38,7 +39,7 @@ function albums(tracks: Song[]): Menu[] {
   }))
 }
 
-function createMenus(lockMenu: Menu) {
+function createMenus(lockMenu: Menu, quizMenu: Menu) {
   const search = makeMusicSearch()
   const artistMenu: Menu = { name: 'Artists', children: [] }
   const albumMenu: Menu = { name: 'Albums', children: [] }
@@ -82,7 +83,7 @@ function createMenus(lockMenu: Menu) {
         name: 'Extras',
         children: [
           clock,
-          { name: 'Games', children: [] },
+          { name: 'Games', children: [quizMenu] },
           { name: 'Contacts', children: [] },
           calendar.menu,
           { name: 'Notes', children: [] },
@@ -171,6 +172,9 @@ export function addDisplay(
   })
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
   const lock = makeScreenLock(() => refresh())
+  const quizMenu: Menu = { name: 'Music Quiz', children: [] }
+  const quiz = makeMusicQuiz(() => refresh())
+  let resumeMusic = false
   const {
     search,
     settings,
@@ -184,7 +188,7 @@ export function addDisplay(
     shuffleSongs,
     songMenu,
     setLibrary,
-  } = createMenus(lock.menu)
+  } = createMenus(lock.menu, quizMenu)
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
   const announce = document.createElement('span')
@@ -222,7 +226,15 @@ export function addDisplay(
     if (current().menu === about) lcd.requestPaint()
   }
   avatar.src = avatarUrl
-  root.append(player.panel, credits, calendar.panel, stopwatch.panel, lock.panel, search.panel)
+  root.append(
+    player.panel,
+    credits,
+    calendar.panel,
+    stopwatch.panel,
+    lock.panel,
+    search.panel,
+    quiz.panel,
+  )
   let stopwatchInterval: number | undefined
   function tickStopwatch() {
     if (document.hidden || lcd.paintingSnapshot) return
@@ -238,6 +250,7 @@ export function addDisplay(
     const { name } = menu
     clearTimeout(titleTimer)
     lock.panel.hidden = !lock.active
+    quiz.panel.hidden = lock.active || menu !== quizMenu
     search.panel.hidden = lock.active || menu !== search.menu
     root.classList.toggle('lock-open', lock.active)
     if (lock.active) {
@@ -282,7 +295,8 @@ export function addDisplay(
       !player.panel.hidden ||
       !calendar.panel.hidden ||
       !stopwatch.panel.hidden ||
-      !search.panel.hidden
+      !search.panel.hidden ||
+      !quiz.panel.hidden
     if (stopwatch.panel.hidden || !stopwatch.running) {
       window.clearInterval(stopwatchInterval)
       stopwatchInterval = undefined
@@ -291,6 +305,11 @@ export function addDisplay(
       announce.textContent = stopwatch.render()
       if (stopwatch.running && stopwatchInterval === undefined)
         stopwatchInterval = window.setInterval(tickStopwatch, 66)
+      lcd.requestPaint(direction)
+      return
+    }
+    if (!quiz.panel.hidden) {
+      announce.textContent = quiz.render()
       lcd.requestPaint(direction)
       return
     }
@@ -383,6 +402,7 @@ export function addDisplay(
   refresh()
   void loadLibrary().then((songs) => {
     setLibrary(songs)
+    quiz.updateLibrary(songs, player.volume)
     refresh()
   })
   // Redraw the cached LCD texture once the display font is available.
@@ -393,6 +413,11 @@ export function addDisplay(
   function step(delta: number) {
     wake()
     const activeMenu = current().menu
+    if (activeMenu === quizMenu && !lock.active) {
+      quiz.turn(delta)
+      tick()
+      return
+    }
     if (activeMenu === search.menu && !lock.active) {
       search.turn(delta)
       tick()
@@ -443,10 +468,18 @@ export function addDisplay(
     step,
     togglePlayback() {
       wake()
+      if (current().menu === quizMenu && !lock.active) {
+        quiz.toggle()
+        return
+      }
       if (!lock.active) player.toggle()
     },
     skip(delta: number) {
       wake()
+      if (current().menu === quizMenu && !lock.active) {
+        quiz.turn(delta)
+        return
+      }
       if (current().menu === search.menu && !lock.active) {
         search.edit(delta > 0)
         tick()
@@ -483,6 +516,19 @@ export function addDisplay(
       }
       const page = current()
       const child = page.menu.children?.[page.index]
+      if (page.menu === quizMenu) {
+        quiz.select()
+        return
+      }
+      if (child === quizMenu) {
+        resumeMusic = player.active && !player.paused
+        if (resumeMusic) player.toggle()
+        history.push({ menu: quizMenu, index: 0, first: 0 })
+        quiz.open(songMenu.songs ?? [], player.volume)
+        tick()
+        refresh('forward')
+        return
+      }
       if (page.menu === search.menu) {
         tick()
         const done = search.press()
@@ -580,6 +626,11 @@ export function addDisplay(
         return
       }
       if (history.length > 1) {
+        if (current().menu === quizMenu) {
+          quiz.close()
+          if (resumeMusic) player.toggle()
+          resumeMusic = false
+        }
         if (current().menu === nowPlaying) player.resetBar()
         tick()
         history.pop()

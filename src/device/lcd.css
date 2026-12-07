@@ -481,3 +481,29 @@
   background: linear-gradient(#72b7f1, #2977c9);
   border-radius: 7px;
 }
+.lcd-quiz {
+  height: 432px;
+  display: flex;
+  flex-direction: column;
+}
+.lcd-quiz > div,
+.lcd-quiz footer {
+  padding: 12px 16px;
+}
+.lcd-quiz ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  flex: 1;
+}
+.lcd-quiz li,
+.lcd-quiz > div {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lcd-quiz footer {
+  border-top: 2px solid #a6b4c1;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
