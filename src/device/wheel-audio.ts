@@ -47,3 +47,30 @@ export function playWheelTick() {
     })
     .catch(() => {})
 }
+
+export function unlockAlarmAudio() {
+  if (!window.AudioContext) return
+  context ??= new AudioContext({ latencyHint: 'interactive' })
+  if (context.state !== 'running') void context.resume().catch(() => {})
+}
+
+export function playAlarmBeep() {
+  if (!context || context.state !== 'running') return
+  const audio = context
+  for (let i = 0; i < 6; i++) {
+    const start = audio.currentTime + Math.floor(i / 2) * 0.85 + (i % 2) * 0.21
+    const tone = audio.createOscillator()
+    const gain = audio.createGain()
+    tone.frequency.value = 880
+    gain.gain.setValueAtTime(0, start)
+    gain.gain.linearRampToValueAtTime(0.12, start + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.15)
+    tone.connect(gain).connect(audio.destination)
+    tone.onended = () => {
+      tone.disconnect()
+      gain.disconnect()
+    }
+    tone.start(start)
+    tone.stop(start + 0.16)
+  }
+}

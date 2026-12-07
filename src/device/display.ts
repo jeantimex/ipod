@@ -1,3 +1,4 @@
+import { makeAlarmBanner } from './alarm-banner'
 import { makeVoiceMemos } from './voice-memos'
 import { letterToSteve } from './letter-to-steve'
 import { readPreference, savePreference } from '../preferences'
@@ -5,7 +6,7 @@ import { bindSpectrum } from './music-spectrum'
 import * as T from 'three'
 import type { PlaceMesh } from './materials'
 import { makeLcdSurface } from './lcd-surface'
-import { playWheelTick } from './wheel-audio'
+import { playAlarmBeep, playWheelTick, unlockAlarmAudio } from './wheel-audio'
 import { makeMusicPlayer, songRating } from './music-player'
 import { makeContacts, drawContact, fieldsPerScreen, type Contact } from './contacts'
 import { makeVideos } from './video-player'
@@ -38,6 +39,7 @@ export interface Menu {
   adjust?: (delta: number) => void
   heading?: string
   zone?: string
+  alarmEnabled?: () => boolean
   clockAction?: () => number
   children?: Menu[]
   contact?: Contact
@@ -81,6 +83,7 @@ function createMenus(
   photosMenu: Menu,
   videosMenu: Menu,
   voiceMemosMenu: Menu,
+  onAlarmChange: () => void,
 ) {
   const contacts = makeContacts()
   const search = makeMusicSearch()
@@ -128,7 +131,12 @@ function createMenus(
   const shuffleSongs: Menu = { name: 'Shuffle Songs' }
   const nowPlaying: Menu = { name: 'Now Playing' }
   const about: Menu = { name: 'About' }
-  const clock = makeClockMenu()
+  const alarmPlaylists = [english, chinese, onTheGo, topRated]
+  const { clock, checkAlarms } = makeClockMenu(
+    alarmPlaylists.map((p) => p.name),
+    () => settings.hour24,
+    onAlarmChange,
+  )
   const calendar = makeCalendar()
   const stopwatch = makeStopwatch()
   const settingsMenu: Menu = { name: 'Settings' }
@@ -174,6 +182,8 @@ function createMenus(
     nowPlaying,
     about,
     clock,
+    checkAlarms,
+    alarmPlaylists,
     calendar,
     stopwatch,
     shuffleSongs,
@@ -293,6 +303,8 @@ export function addDisplay(
     nowPlaying,
     about,
     clock,
+    checkAlarms,
+    alarmPlaylists,
     calendar,
     stopwatch,
     shuffleSongs,
@@ -307,6 +319,7 @@ export function addDisplay(
     photos.menu,
     videos.menu,
     voiceMemos.menu,
+    () => checkClock(true),
   )
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
@@ -616,6 +629,38 @@ export function addDisplay(
     quiz.updateLibrary(songs, player.volume)
     refresh()
   })
+  // Browser audio needs a gesture even when the user has disabled wheel clicks.
+  window.addEventListener('pointerup', unlockAlarmAudio, { once: true })
+  window.addEventListener('keydown', unlockAlarmAudio, { once: true })
+  const alarmBanner = makeAlarmBanner(place, sy, faceZ, onPaint)
+  let alarmTimer: number
+  let lastCheck = settings.now().getTime()
+  function ringAlarm(city: string, sound: string) {
+    wake()
+    const message = city + ' \u00b7 Alarm'
+    alarmBanner.show(message)
+    announce.textContent = message
+    const playlist = alarmPlaylists.find((p) => p.name === sound)
+    playlist?.prepare?.()
+    if (playlist?.songs?.length) player.start(playlist.songs, 0, false)
+    else playAlarmBeep()
+  }
+  function checkClock(edited = false) {
+    clearTimeout(alarmTimer)
+    const now = settings.now()
+    const minute = Math.floor(now.getTime() / 60000)
+    // A throttled background timer may skip a minute. Ignore stale alarms after long sleeps.
+    const previous = Math.floor(lastCheck / 60000)
+    const first =
+      !edited && minute >= previous && minute - previous <= 5
+        ? Math.min(previous + 1, minute)
+        : minute
+    lastCheck = now.getTime()
+    for (let i = first; i <= minute; i++) checkAlarms(new Date(i * 60000), ringAlarm)
+    alarmTimer = window.setTimeout(checkClock, 60000 - (now.getTime() % 60000))
+  }
+  checkClock()
+  document.addEventListener('visibilitychange', () => checkClock())
   // Redraw the cached LCD texture once the display font is available.
   void document.fonts.load('600 34px "Source Sans 3"').then(
     () => lcd.requestPaint(),

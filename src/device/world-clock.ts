@@ -12,25 +12,168 @@ const label = (zone: string) =>
   zone === sanJose ? 'San Jose' : zone.split('/')[1].replaceAll('_', ' ')
 const key = 'ipod.worldClocks'
 
-export function makeClockMenu() {
+interface Alarm {
+  enabled: boolean
+  hour: number
+  minute: number
+  sound: string
+  lastDay: string
+}
+
+function newAlarm(): Alarm {
+  return { enabled: false, hour: 7, minute: 0, sound: 'Beep', lastDay: '' }
+}
+
+export function makeClockMenu(
+  playlists: string[],
+  hour24: () => boolean,
+  onScheduleChange: () => void,
+) {
   const supported = new Set(Object.values(regions).flat())
-  let zones = [sanJose, 'Australia/Sydney', 'Asia/Tokyo']
+  let clocks = [sanJose, 'Australia/Sydney', 'Asia/Tokyo'].map((zone) => ({
+    zone,
+    alarm: newAlarm(),
+  }))
+  const sounds = ['Beep', ...playlists]
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (Array.isArray(saved)) zones = saved.filter((zone) => supported.has(zone))
+    if (Array.isArray(saved))
+      clocks = saved.flatMap((item) => {
+        // Earlier versions persisted only the city names.
+        const zone = typeof item === 'string' ? item : item?.zone
+        if (!supported.has(zone)) return []
+        const alarm = newAlarm(),
+          stored = item?.alarm
+        if (stored) {
+          alarm.enabled = stored.enabled === true
+          if (Number.isInteger(stored.hour) && stored.hour >= 0 && stored.hour < 24)
+            alarm.hour = stored.hour
+          if (Number.isInteger(stored.minute) && stored.minute >= 0 && stored.minute < 60)
+            alarm.minute = stored.minute
+          if (sounds.includes(stored.sound)) alarm.sound = stored.sound
+          if (typeof stored.lastDay === 'string') alarm.lastDay = stored.lastDay
+        }
+        return [{ zone, alarm }]
+      })
   } catch {
     /* Storage is optional in private browsing. */
   }
   const clock: Menu = { name: 'Clock' }
-
-  function save(index: number) {
+  function persist() {
     try {
-      localStorage.setItem(key, JSON.stringify(zones))
+      localStorage.setItem(key, JSON.stringify(clocks))
     } catch {
       /* Keep this session's clocks. */
     }
+  }
+  function save(index: number) {
+    persist()
     rebuild()
     return index
+  }
+  function alarmMenu(alarm: Alarm): Menu {
+    const hourLabel = (hour: number) =>
+      hour24() ? String(hour).padStart(2, '0') : String(hour % 12 || 12)
+    const period = (hour: number) => (hour24() ? '' : hour < 12 ? ' AM' : ' PM')
+    const minutes = (n: number) => String(n).padStart(2, '0')
+    function picker(
+      name: string,
+      choices: () => string[],
+      index: () => number,
+      set: (i: number) => void,
+    ): Menu {
+      const menu: Menu = {
+        name,
+        value: () => choices()[index()],
+        children: [],
+        initialIndex: index,
+        prepare() {
+          menu.children = choices().map((name, i) => ({
+            name,
+            action() {
+              const changedTime = menu.name !== 'Sound' && index() !== i
+              set(i)
+              if (changedTime) alarm.lastDay = ''
+              persist()
+              if (changedTime) onScheduleChange()
+              return 'back'
+            },
+          }))
+        },
+      }
+      return menu
+    }
+    return {
+      name: 'Alarm Clock',
+      children: [
+        {
+          name: 'Alarm',
+          value: () => (alarm.enabled ? 'On' : 'Off'),
+          action() {
+            alarm.enabled = !alarm.enabled
+            alarm.lastDay = ''
+            persist()
+            onScheduleChange()
+            return 'stay'
+          },
+        },
+        {
+          name: 'Time',
+          value: () => hourLabel(alarm.hour) + ':' + minutes(alarm.minute) + period(alarm.hour),
+          children: [
+            picker(
+              'Hour',
+              () => Array.from({ length: 24 }, (_, i) => hourLabel(i) + period(i)),
+              () => alarm.hour,
+              (i) => (alarm.hour = i),
+            ),
+            picker(
+              'Minute',
+              () => Array.from({ length: 60 }, (_, i) => minutes(i)),
+              () => alarm.minute,
+              (i) => (alarm.minute = i),
+            ),
+          ],
+        },
+        picker(
+          'Sound',
+          () => sounds,
+          () => sounds.indexOf(alarm.sound),
+          (i) => (alarm.sound = sounds[i]),
+        ),
+      ],
+    }
+  }
+  const alarmFormats = new Map<string, Intl.DateTimeFormat>()
+  function checkAlarms(now: Date, ring: (city: string, sound: string) => void) {
+    for (const { zone, alarm } of clocks) {
+      if (!alarm.enabled) continue
+      let format = alarmFormats.get(zone)
+      if (!format) {
+        format = new Intl.DateTimeFormat('en-US', {
+          timeZone: zone,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        })
+        alarmFormats.set(zone, format)
+      }
+      const parts = Object.fromEntries(format.formatToParts(now).map((p) => [p.type, p.value]))
+      const day = [parts.year, parts.month, parts.day].join('-')
+      if (
+        Number(parts.hour) !== alarm.hour ||
+        Number(parts.minute) !== alarm.minute ||
+        alarm.lastDay === day
+      )
+        continue
+      // The local date also prevents a second alarm during the autumn DST overlap.
+      alarm.lastDay = day
+      persist()
+      ring(label(zone), alarm.sound)
+    }
   }
   function picker(name: string, replace?: number): Menu {
     return {
@@ -44,25 +187,33 @@ export function makeClockMenu() {
           .map((zone) => ({
             name: label(zone),
             clockAction() {
-              const index = replace ?? zones.length
-              zones[index] = zone
-              return save(index)
+              const index = replace ?? clocks.length
+              if (replace === undefined) clocks.push({ zone, alarm: newAlarm() })
+              else if (zone !== clocks[index].zone) {
+                clocks[index].zone = zone
+                clocks[index].alarm.lastDay = ''
+              }
+              const selected = save(index)
+              onScheduleChange()
+              return selected
             },
           })),
       })),
     }
   }
   function rebuild() {
-    clock.children = zones.map((zone, index) => ({
+    clock.children = clocks.map(({ zone, alarm }, index) => ({
       name: label(zone),
       zone,
+      alarmEnabled: () => alarm.enabled,
       children: [
+        alarmMenu(alarm),
         picker('Change City', index),
         {
           name: 'Delete This Clock',
           clockAction() {
-            zones.splice(index, 1)
-            return save(Math.min(index, zones.length))
+            clocks.splice(index, 1)
+            return save(Math.min(index, clocks.length))
           },
         },
       ],
@@ -70,7 +221,7 @@ export function makeClockMenu() {
     clock.children.push(picker('New Clock'))
   }
   rebuild()
-  return clock
+  return { clock, checkAlarms }
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>()
@@ -134,5 +285,16 @@ export function drawClockRow(row: HTMLElement, item: Menu, now: Date, hour24 = f
   const date = document.createElement('span')
   date.className = 'lcd-clock-date'
   date.textContent = `${parts.weekday}\n${parts.month} ${parts.day} ${parts.year}`
-  row.append(city, date)
+  row.append(city)
+  if (item.alarmEnabled?.()) {
+    const bell = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    bell.setAttribute('viewBox', '0 0 24 24')
+    bell.setAttribute('width', '24')
+    bell.setAttribute('height', '24')
+    bell.setAttribute('aria-label', 'Alarm on')
+    bell.innerHTML =
+      '<path fill="currentColor" d="M10 3a2 2 0 014 0c3 .9 5 3.5 5 7v4l2 3v1H3v-1l2-3v-4c0-3.5 2-6.1 5-7zm-1 17h6a3 3 0 01-6 0z"/>'
+    row.append(bell)
+  }
+  row.append(date)
 }
