@@ -96,6 +96,37 @@
   font-size: 32px;
   line-height: 1.2;
 }
+.lcd-about {
+  padding: 26px 32px;
+  font-size: 32px;
+  line-height: 1.18;
+}
+.lcd-about-author {
+  display: flex;
+  align-items: center;
+  padding-bottom: 18px;
+  border-bottom: 2px solid #c7d0d6;
+}
+.lcd-about-author img {
+  margin-right: 20px;
+  border-radius: 8px;
+}
+.lcd-about h2,
+.lcd-about p {
+  margin: 0;
+}
+.lcd-about h2 {
+  font-size: 44px;
+  font-weight: 600;
+}
+.lcd-about > p {
+  margin-top: 20px;
+}
+.lcd-about-author p,
+.lcd-about-release {
+  font-size: 28px;
+  color: #465765;
+}
 .lcd-counter {
   margin-bottom: 16px;
 }

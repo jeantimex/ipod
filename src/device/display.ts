@@ -4,6 +4,7 @@ import { makeLcdSurface } from './lcd-surface'
 import { playWheelTick } from './wheel-audio'
 import { makeMusicPlayer } from './music-player'
 import { loadLibrary, type Song } from './library'
+import avatarUrl from '../assets/jeantimex-avatar.png'
 import './lcd.css'
 import '@fontsource/source-sans-3/latin-600.css'
 
@@ -41,6 +42,7 @@ function createMenus() {
   }
   const shuffleSongs: Menu = { name: 'Shuffle Songs' }
   const nowPlaying: Menu = { name: 'Now Playing' }
+  const about: Menu = { name: 'About' }
   const rootMenu: Menu = {
     name: 'iPod',
     children: [
@@ -56,7 +58,7 @@ function createMenus() {
         name: 'Extras',
         children: ['Clock', 'Calendars', 'Contacts', 'Notes', 'Games'].map((name) => ({ name })),
       },
-      { name: 'Settings', children: [{ name: 'About' }] },
+      { name: 'Settings', children: [about] },
       shuffleSongs,
       nowPlaying,
     ],
@@ -65,6 +67,7 @@ function createMenus() {
   return {
     rootMenu,
     nowPlaying,
+    about,
     shuffleSongs,
     songMenu,
     setLibrary(songs: Song[]) {
@@ -120,7 +123,7 @@ export function addDisplay(
     roughness: faceplate.roughness,
   })
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
-  const { rootMenu, nowPlaying, shuffleSongs, songMenu, setLibrary } = createMenus()
+  const { rootMenu, nowPlaying, about, shuffleSongs, songMenu, setLibrary } = createMenus()
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
   const announce = document.createElement('span')
@@ -128,18 +131,34 @@ export function addDisplay(
   announce.setAttribute('role', 'status')
   document.body.append(announce)
   const player = makeMusicPlayer(() => refresh(), waveColor)
-  root.append(player.panel)
+  const credits = document.createElement('section')
+  credits.className = 'lcd-about'
+  credits.innerHTML = `
+    <div class="lcd-about-author">
+      <img alt="jeantimex’s GitHub avatar" width="104" height="104">
+      <div><h2>iPod 3D</h2><p>By jeantimex</p></div>
+    </div>
+    <p>A tribute to the 2005 iPod, modeled in code with Three.js. Spin the click wheel to browse your music and play a song.</p>
+    <p class="lcd-about-release">Released <time datetime="2026-12-06">December 6, 2026</time></p>
+  `
+  const avatar = credits.querySelector('img')!
+  avatar.onload = () => {
+    if (current().menu === about) lcd.requestPaint()
+  }
+  avatar.src = avatarUrl
+  root.append(player.panel, credits)
   function refresh(direction?: 'forward' | 'back') {
     const page = current()
     const { menu, index } = page
     const { name } = menu
     title.textContent = name
     state.dataset.state = player.active ? (player.paused ? 'paused' : 'playing') : 'idle'
-    body.hidden = menu === nowPlaying && player.active
-    player.panel.hidden = !body.hidden
+    player.panel.hidden = !(menu === nowPlaying && player.active)
+    credits.hidden = menu !== about
+    body.hidden = !credits.hidden || !player.panel.hidden
     if (body.hidden) {
-      player.render()
-      announce.textContent = player.panel.textContent
+      if (!player.panel.hidden) player.render()
+      announce.textContent = (credits.hidden ? player.panel : credits).textContent
       lcd.requestPaint(direction)
       return
     }
@@ -158,7 +177,7 @@ export function addDisplay(
       const row = document.createElement('li')
       row.textContent = label
       row.classList.toggle('selected', i === index)
-      if (menu.children?.[i].children || menu.children?.[i].songs) {
+      if (menu.children?.[i] === about || menu.children?.[i].children || menu.children?.[i].songs) {
         const arrow = document.createElement('span')
         arrow.className = 'lcd-menu-arrow'
         arrow.setAttribute('aria-hidden', 'true')
@@ -169,11 +188,7 @@ export function addDisplay(
     if (!items.length) {
       const message = document.createElement('li')
       message.textContent =
-        name === 'Now Playing' || name === 'Shuffle Songs'
-          ? 'No song selected'
-          : name === 'About'
-            ? 'iPod · 5th generation'
-            : 'No items'
+        name === 'Now Playing' || name === 'Shuffle Songs' ? 'No song selected' : 'No items'
       list.append(message)
     }
     announce.textContent = [name, items[index]].filter(Boolean).join(', ')
