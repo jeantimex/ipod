@@ -244,6 +244,12 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     togglePlayback() {
       if (!isLocked()) menu.togglePlayback()
     },
+    get canScan() {
+      return !isLocked() && menu.canScan
+    },
+    startScan(direction: number) {
+      if (!isLocked()) return menu.startScan(direction)
+    },
     skip(delta: number) {
       if (!isLocked()) menu.skip(delta)
     },

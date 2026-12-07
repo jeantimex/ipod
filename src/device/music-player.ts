@@ -64,7 +64,7 @@ export function makeMusicPlayer(
   let position = -1
   let error = ''
   let rating = 0
-  let mode: 'progress' | 'volume' | 'seek' | 'rating' | 'lyrics' = 'progress'
+  let mode: 'progress' | 'volume' | 'seek' | 'artwork' | 'rating' | 'lyrics' = 'progress'
   let restoreTimer: number | undefined
   let paintedSecond = -1
   const panel = document.createElement('section')
@@ -86,6 +86,10 @@ export function makeMusicPlayer(
   const cover = panel.querySelector('img')!
 
   cover.onload = onChange
+  cover.onerror = () => {
+    if (mode === 'artwork') mode = 'rating'
+    onChange()
+  }
   const counter = panel.querySelector<HTMLElement>('.lcd-counter')!
   const [track, performer, record] = Array.from(
     panel.querySelectorAll<HTMLElement>('.lcd-credits > *'),
@@ -274,6 +278,27 @@ export function makeMusicPlayer(
       if (delta < 0 && (audio.currentTime > 3 || position === 0)) audio.currentTime = 0
       else if (position + delta >= 0 && position + delta < queue.length) load(position + delta)
     },
+    startScan(direction: number) {
+      if (position < 0 || !Number.isFinite(audio.duration)) return
+      const file = audio.src
+      const resume = !audio.paused
+      const started = performance.now()
+      audio.pause()
+      function advance() {
+        if (audio.src !== file) return
+        const jump = performance.now() - started > 1800 ? 3 : 1
+        audio.currentTime = Math.max(
+          0,
+          Math.min(audio.duration - 0.05, audio.currentTime + jump * direction),
+        )
+      }
+      advance()
+      const interval = window.setInterval(advance, 150)
+      return () => {
+        clearInterval(interval)
+        if (resume && audio.src === file) play()
+      }
+    },
     nextDisplayMode() {
       clearTimeout(restoreTimer)
       const path = queue[position].lyrics
@@ -281,7 +306,8 @@ export function makeMusicPlayer(
         mode = 'lyrics'
         void lyrics.open(path)
       } else if (mode === 'lyrics' || mode === 'rating') resetBar()
-      else mode = mode === 'seek' ? 'rating' : 'seek'
+      else if (mode === 'seek') mode = cover.naturalWidth ? 'artwork' : 'rating'
+      else mode = mode === 'artwork' ? 'rating' : 'seek'
       onChange()
     },
     resetBar,

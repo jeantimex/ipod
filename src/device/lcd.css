@@ -622,3 +622,21 @@
   background: linear-gradient(#69aff4, #307ac7);
   color: #fff;
 }
+
+.lcd-playing[data-mode='artwork'] {
+  padding: 0;
+}
+.lcd-playing[data-mode='artwork'] > :not(.lcd-record),
+.lcd-playing[data-mode='artwork'] .lcd-credits {
+  display: none;
+}
+.lcd-playing[data-mode='artwork'] .lcd-record {
+  height: 432px;
+  justify-content: center;
+}
+.lcd-playing[data-mode='artwork'] img {
+  max-width: 100%;
+  width: auto;
+  height: 100%;
+  object-fit: contain;
+}

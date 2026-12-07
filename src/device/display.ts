@@ -713,6 +713,14 @@ export function addDisplay(
       if (crossedDetent) tick()
       return true
     },
+    get canScan() {
+      return !lock.active && current().menu === nowPlaying && player.active
+    },
+    startScan(direction: number) {
+      if (!this.canScan) return
+      wake()
+      return player.startScan(direction)
+    },
     togglePlayback() {
       wake()
       if (current().menu.video && !lock.active) return videos.toggle()
@@ -725,7 +733,21 @@ export function addDisplay(
         quiz.toggle()
         return
       }
-      if (!lock.active) player.toggle()
+      if (lock.active) return
+      const { menu, index } = current()
+      const selected = menu.children?.[index]
+      if (selected?.songs) selected.prepare?.()
+      const tracks = selected?.songs ?? menu.songs
+      if (tracks) {
+        if (tracks.length) {
+          tick()
+          player.start(tracks, selected?.songs ? 0 : index, false)
+          history.push({ menu: nowPlaying, index: 0, first: 0 })
+          refresh('forward')
+        }
+        return
+      }
+      player.toggle()
     },
     skip(delta: number) {
       if (current().menu.video && !lock.active) {

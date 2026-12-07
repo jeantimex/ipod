@@ -50,8 +50,18 @@ export function bindClickWheel(
   }
   let held = false
   let enterDown = false
+  let scanKey: string | undefined
+  let endScan: (() => void) | undefined
+  function armScan(direction: number) {
+    timer = window.setTimeout(() => {
+      endScan = device.startScan(direction)
+      held = !!endScan
+    }, 420)
+  }
   function cancelHold() {
     clearTimeout(timer)
+    endScan?.()
+    endScan = undefined
     held = false
   }
   function beginHold() {
@@ -66,13 +76,31 @@ export function bindClickWheel(
     return true
   }
   canvas.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (device.canScan || scanKey)) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (e.repeat || scanKey || enterDown || owner !== null) return
+      scanKey = e.key
+      const direction = e.key === 'ArrowRight' ? 1 : -1
+      device.pressWheel(direction, 0)
+      armScan(direction)
+      return
+    }
+    if (e.key !== 'Enter' || scanKey) return
     e.preventDefault()
     if (e.repeat || enterDown || owner !== null) return
     if (beginHold()) enterDown = true
     else device.select()
   })
   canvas.addEventListener('keyup', (e) => {
+    if (e.key === scanKey) {
+      const consumed = held
+      scanKey = undefined
+      cancelHold()
+      releaseQuadrant(false)
+      if (!consumed) device.skip(e.key === 'ArrowRight' ? 1 : -1)
+      return
+    }
     if (e.key !== 'Enter' || owner !== null) return
     device.setCenterPressed(false)
     if (!enterDown) return
@@ -84,6 +112,7 @@ export function bindClickWheel(
     releaseQuadrant(true)
     device.setCenterPressed(false)
     owner = null
+    scanKey = undefined
     enterDown = false
     cancelHold()
   }
@@ -95,7 +124,7 @@ export function bindClickWheel(
   canvas.addEventListener(
     'pointerdown',
     (e) => {
-      if (owner !== null || enterDown) {
+      if (owner !== null || enterDown || scanKey) {
         e.stopImmediatePropagation()
         return
       }
@@ -113,7 +142,11 @@ export function bindClickWheel(
       lastAngle = startLocal.length() >= wheel.centerRadius ? Math.atan2(-point.y, point.x) : null
       if (startLocal.length() < wheel.centerRadius) beginHold()
       // Give a wheel swipe a chance to cross the drag threshold before tilting.
-      else wheelTimer = window.setTimeout(pressQuadrant, 65)
+      else {
+        wheelTimer = window.setTimeout(pressQuadrant, 65)
+        if (device.canScan && Math.abs(startLocal.x) > Math.abs(startLocal.y))
+          armScan(Math.sign(startLocal.x))
+      }
       moved = false
       remainder = 0
     },
@@ -128,7 +161,7 @@ export function bindClickWheel(
         device.setCenterPressed(false)
         releaseQuadrant(true)
         moved = true
-        clearTimeout(timer)
+        cancelHold()
       }
       if (!locate(e) || Math.hypot(point.x, point.y) < wheel.centerRadius) {
         lastAngle = null
