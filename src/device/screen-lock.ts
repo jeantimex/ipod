@@ -1,0 +1,143 @@
+import type { Menu } from './display'
+
+type Mode = 'closed' | 'new' | 'old' | 'confirm' | 'unlock'
+const titles = {
+  closed: '',
+  new: 'Enter New Code',
+  old: 'Enter Old Code',
+  confirm: 'Screen Lock',
+  unlock: 'Enter Code',
+}
+const key = 'ipod.screenLock'
+
+export function makeScreenLock(repaint: () => void) {
+  let code = '',
+    locked = false
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
+    if (typeof saved?.code === 'string' && /^\d{4}$/.test(saved.code)) {
+      code = saved.code
+      locked = saved.locked === true
+    }
+  } catch {
+    /* Browser storage is optional. */
+  }
+  function save() {
+    try {
+      localStorage.setItem(key, JSON.stringify({ code, locked }))
+    } catch {
+      /* Keep the simulated lock in memory. */
+    }
+  }
+  const setup: Menu = { name: code ? 'Change Combination' : 'Set Combination', children: [] }
+  const enable: Menu = { name: 'Turn Screen Lock On', children: [] }
+  const menu: Menu = { name: 'Screen Lock', children: [setup, enable] }
+  let mode: Mode = locked ? 'unlock' : 'closed'
+  let digits = [0, 0, 0, 0],
+    cursor = 0,
+    cancel = false,
+    retryTimer: number | undefined
+  function enter(next: Mode) {
+    window.clearTimeout(retryTimer)
+    retryTimer = undefined
+    mode = next
+    digits = next === 'confirm' ? code.split('').map(Number) : [0, 0, 0, 0]
+    cursor = 0
+    cancel = false
+  }
+  const panel = document.createElement('section')
+  panel.className = 'lcd-lock'
+  const ticks = Array.from(
+    { length: 100 },
+    (_, i) => `<path transform="rotate(${i * 3.6} 100 100)" d="M100 23v${i % 10 === 0 ? 14 : 7}"/>`,
+  ).join('')
+  panel.innerHTML = `
+    <div class="lock-digits"><b></b><b></b><b></b><b></b></div>
+    <svg class="lock-dial" viewBox="0 0 200 200" width="264" height="264" aria-hidden="true">
+      <defs><linearGradient id="lock-steel" x2=".35" y2="1"><stop stop-color="#f1f2f1"/><stop offset=".48" stop-color="#bdbebf"/><stop offset="1" stop-color="#7e8082"/></linearGradient></defs>
+      <circle cx="100" cy="101" r="98" fill="url(#lock-steel)" stroke="#707274" stroke-width="2"/>
+      <circle cx="100" cy="100" r="78" fill="#222325" stroke="#777"/>
+      <g class="lock-ticks" stroke="#e9e8e6" stroke-width="1.6">${ticks}</g>
+      <circle cx="100" cy="100" r="41" fill="url(#lock-steel)" stroke="#555" stroke-width="2"/>
+      <circle cx="100" cy="100" r="33" fill="url(#lock-steel)" stroke="#666" stroke-width="2"/>
+    </svg>
+    <div class="lock-options"><span>Lock</span><span>Cancel</span></div>`
+  const slots = Array.from(panel.querySelectorAll('b'))
+  const options = panel.querySelector<HTMLElement>('.lock-options')!
+  const ticksGroup = panel.querySelector('.lock-ticks')!
+  return {
+    menu,
+    panel,
+    get active() {
+      return mode !== 'closed'
+    },
+    open(item: Menu | undefined) {
+      if (item === setup) enter(code ? 'old' : 'new')
+      else if (item === enable) enter(code ? 'confirm' : 'new')
+      else return false
+      return true
+    },
+    turn(delta: number) {
+      if (retryTimer !== undefined) return
+      if (mode === 'confirm') cancel = delta > 0
+      else digits[cursor] = (((digits[cursor] + delta) % 10) + 10) % 10
+    },
+    move(delta: number) {
+      if (retryTimer === undefined && mode !== 'confirm')
+        cursor = Math.max(0, Math.min(3, cursor + delta))
+    },
+    back() {
+      if (!locked) enter('closed')
+    },
+    select() {
+      if (retryTimer !== undefined) return
+      if (mode === 'confirm') {
+        if (!cancel) {
+          locked = true
+          save()
+        }
+        enter(locked ? 'unlock' : 'closed')
+        return
+      }
+      if (cursor < 3) {
+        cursor++
+        return
+      }
+      const input = digits.join('')
+      if (mode === 'new') {
+        code = input
+        setup.name = 'Change Combination'
+        save()
+        enter('closed')
+      } else if (input !== code) {
+        const retryMode = mode
+        retryTimer = window.setTimeout(() => {
+          enter(retryMode)
+          repaint()
+        }, 550)
+      } else if (mode === 'old') enter('new')
+      else {
+        locked = false
+        save()
+        enter('closed')
+      }
+    },
+    render() {
+      slots.forEach((slot, i) => {
+        slot.textContent = String(digits[i])
+        slot.classList.toggle('active', mode !== 'confirm' && cursor === i)
+      })
+      panel.classList.toggle('incorrect', retryTimer !== undefined)
+      options.hidden = mode !== 'confirm'
+      options.children[0].classList.toggle('active', !cancel)
+      options.children[1].classList.toggle('active', cancel)
+      ticksGroup.setAttribute('transform', `rotate(${digits[cursor] * 36} 100 100)`)
+      return titles[mode]
+    },
+    get announcement() {
+      if (retryTimer !== undefined) return 'Incorrect combination'
+      if (mode === 'confirm') return cancel ? 'Cancel' : 'Lock'
+      return `${titles[mode]}, digit ${cursor + 1} of 4, ${digits[cursor]}`
+    },
+  }
+}

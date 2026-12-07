@@ -134,5 +134,11 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
       }
     })
   } else host.append(root)
-  return { texture, requestPaint }
+  return {
+    texture,
+    requestPaint,
+    get paintingSnapshot() {
+      return painting
+    },
+  }
 }

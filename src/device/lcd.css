@@ -276,3 +276,122 @@
   color: white;
   background: linear-gradient(#759ee3, #3769c4);
 }
+.lcd-stopwatch {
+  box-sizing: border-box;
+  height: 432px;
+  padding: 5px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(100deg, #adb6c6, #e4e8ed 47%, #a5afbf);
+  color: #161a21;
+  font-variant-numeric: tabular-nums;
+}
+.stopwatch-glass {
+  flex: 1;
+  padding: 0 18px;
+  border: 3px solid #a2aab3;
+  border-top-color: #667180;
+  border-radius: 10px;
+  background: linear-gradient(#e5e9ef, #d3d9df 55%, #c4cbd0);
+}
+.stopwatch-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.stopwatch-total strong {
+  font-size: 108px;
+  font-weight: 600;
+}
+.stopwatch-total small,
+.stopwatch-laps {
+  font-size: 48px;
+}
+.stopwatch-laps {
+  text-align: right;
+  line-height: 1.18;
+  padding-right: 18px;
+}
+.stopwatch-laps small {
+  font-size: 30px;
+  margin-right: 8px;
+}
+.stopwatch-controls {
+  display: flex;
+  justify-content: center;
+  gap: 34px;
+  margin-top: 12px;
+}
+.stopwatch-controls span {
+  width: 185px;
+  text-align: center;
+  line-height: 52px;
+  border: 2px solid #727f90;
+  border-radius: 6px;
+  background: linear-gradient(#eef1f6, #c5ceda 52%, #a1afc0);
+}
+.stopwatch-controls .active {
+  border-color: #3376b5;
+  background: linear-gradient(#9addff, #62b6f4 50%, #418ed6);
+}
+.ipod-lcd.lock-open {
+  background-color: #b7b8b9;
+  background-image: linear-gradient(105deg, #a6a7a8, #e1e1df 52%, #a3a4a6);
+}
+.ipod-lcd.lock-open header {
+  border-color: transparent;
+  background: transparent;
+}
+.lock-open .lcd-play-state {
+  visibility: hidden;
+}
+.lcd-lock {
+  position: relative;
+  text-align: center;
+  height: 432px;
+}
+.lock-digits {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  padding: 32px 0;
+}
+.lock-digits b {
+  width: 80px;
+  height: 70px;
+  line-height: 70px;
+  font-size: 57px;
+  color: #f1f1ef;
+  background: linear-gradient(#161719, #323334);
+  border-top: 3px solid #0e1011;
+  border-bottom: 2px solid #e3e4e3;
+}
+.lock-digits b.active,
+.lock-options .active {
+  color: white;
+  background: linear-gradient(#36759e, #4aa8da);
+}
+.lcd-lock.incorrect .lock-digits b {
+  background: #aa3535;
+}
+.lock-options {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+}
+.lock-options span {
+  width: 130px;
+  border-radius: 5px;
+  border: 2px solid #747678;
+  background: #d1d2d2;
+}
+.lcd-lock:has(.lock-options:not([hidden])) .lock-dial {
+  width: 216px;
+  height: 216px;
+}
