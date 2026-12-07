@@ -6,3 +6,5 @@ dist/
 !/public/music/.gitkeep
 /public/videos/*
 !/public/videos/.gitkeep
+/public/contacts/*
+!/public/contacts/.gitkeep

@@ -545,3 +545,24 @@
   height: 100%;
   object-fit: cover;
 }
+
+.ipod-lcd li.lcd-contact-field {
+  display: block;
+  box-sizing: border-box;
+  height: 108px;
+  padding: 8px 16px;
+  line-height: 1.15;
+}
+.lcd-contact-field small,
+.lcd-contact-field span {
+  display: block;
+}
+.lcd-contact-field small {
+  font-size: 24px;
+  color: #525c66;
+}
+.lcd-contact-field span {
+  font-size: 32px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

@@ -241,6 +241,12 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
       saved.volumeCode = code
       persist()
     },
+    get contactsSortLastFirst() {
+      return saved.Sort === 'Last, First'
+    },
+    get contactsDisplayLastFirst() {
+      return saved.Display === 'Last, First'
+    },
     get compilations() {
       return saved.Compilations === 'On'
     },

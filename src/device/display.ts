@@ -4,6 +4,7 @@ import type { PlaceMesh } from './materials'
 import { makeLcdSurface } from './lcd-surface'
 import { playWheelTick } from './wheel-audio'
 import { makeMusicPlayer } from './music-player'
+import { makeContacts, drawContact, fieldsPerScreen, type Contact } from './contacts'
 import { makeVideos } from './video-player'
 import { makePhotoLibrary } from './photo-library'
 import { makeMusicQuiz } from './music-quiz'
@@ -35,6 +36,7 @@ export interface Menu {
   zone?: string
   clockAction?: () => number
   children?: Menu[]
+  contact?: Contact
   video?: string
   songs?: Song[]
 }
@@ -47,6 +49,7 @@ function albums(tracks: Song[]): Menu[] {
 }
 
 function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMenu: Menu) {
+  const contacts = makeContacts()
   const search = makeMusicSearch()
   const artistMenu: Menu = { name: 'Artists', children: [] }
   const albumMenu: Menu = { name: 'Albums', children: [] }
@@ -86,7 +89,7 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
         children: [
           clock,
           { name: 'Games', children: games },
-          { name: 'Contacts', children: [] },
+          contacts.menu,
           calendar.menu,
           { name: 'Notes', children: [] },
           stopwatch.menu,
@@ -102,12 +105,14 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
   const settings = makeSettings(rootMenu, settingsMenu, about)
   const musicEntries = music.children!
   function applyMenuSettings() {
+    contacts.update(settings.contactsSortLastFirst, settings.contactsDisplayLastFirst)
     music.children = settings.compilations ? [...musicEntries, compilations] : musicEntries
   }
   applyMenuSettings()
   return {
     search,
     settings,
+    contacts,
     applyMenuSettings,
     rootMenu,
     nowPlaying,
@@ -189,6 +194,7 @@ export function addDisplay(
   const {
     search,
     settings,
+    contacts,
     applyMenuSettings,
     rootMenu,
     nowPlaying,
@@ -384,6 +390,21 @@ export function addDisplay(
       return
     }
     list.replaceChildren()
+    if (menu.contact) {
+      const fields = menu.contact.fields
+      track.hidden = fields.length <= fieldsPerScreen
+      if (!track.hidden) {
+        thumb.style.height = (100 * fieldsPerScreen) / fields.length + '%'
+        thumb.style.top = (100 * index) / fields.length + '%'
+      }
+      drawContact(list, menu.contact, index)
+      announce.textContent = [
+        menu.name,
+        ...fields.slice(index, index + fieldsPerScreen).map((f) => f.label + ' ' + f.value),
+      ].join(', ')
+      lcd.requestPaint(direction)
+      return
+    }
     if (menu.notice) {
       track.hidden = true
       const note = document.createElement('li')
@@ -430,6 +451,7 @@ export function addDisplay(
       if (
         menu.children?.[i] === about ||
         menu.children?.[i].notice ||
+        menu.children?.[i].contact ||
         menu.children?.[i].children ||
         menu.children?.[i].songs
       ) {
@@ -453,6 +475,13 @@ export function addDisplay(
   wake()
   screenInitialized = true
   refresh()
+  void contacts
+    .load()
+    .then(() => {
+      contacts.update(settings.contactsSortLastFirst, settings.contactsDisplayLastFirst)
+      refresh()
+    })
+    .catch((error) => console.warn('Unable to load contacts', error))
   void videos
     .loadLibrary()
     .then(() => refresh())
@@ -470,6 +499,20 @@ export function addDisplay(
   function step(delta: number) {
     wake()
     const activeMenu = current().menu
+    if (activeMenu.contact && !lock.active) {
+      const page = current()
+      const next = T.MathUtils.clamp(
+        page.index + delta,
+        0,
+        Math.max(0, activeMenu.contact.fields.length - fieldsPerScreen),
+      )
+      if (next !== page.index) {
+        page.index = next
+        tick()
+        refresh()
+      }
+      return
+    }
     if (activeMenu.video && !lock.active) {
       videos.volume(delta, settings.volumeLimit)
       return

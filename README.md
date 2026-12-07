@@ -4,6 +4,8 @@
 
 An interactive 3D recreation of the 2005 fifth-generation iPod, built with Three.js, TypeScript, and Vite. Rotate the iPod to catch the light on its polished steel back, inspect the 30-pin dock connector, or switch between the white and black finishes. The model is built in code, from the click wheel to the engraved rear markings.
 
+We’re recreating the whole iPod OS experience in the browser. The click wheel drives a custom interface with music and video playback, live EQ, a photo library, contacts, world clocks, a calendar, a stopwatch, screen lock, and all four bundled games. The recreation is ongoing.
+
 ![White fifth-generation iPod viewed from the front, with the Music menu highlighted and two colorful particle waves behind it](docs/ipod-viewer.png)
 
 ## Explore the viewer
@@ -92,6 +94,27 @@ Copy an MP4 into `public/videos/` and create `public/videos/library.json`. The d
 Use a `file` path relative to `public/`. Choose one or more categories from `Movies`, `Music Videos`, `TV Shows`, and `Video Podcasts`. A video can appear in multiple menus using one MP4.
 
 Reload the viewer and open **Videos → Music Videos → My Music Video**. Press Center or Play/Pause to pause or resume, turn the wheel for volume, tap Previous or Next to seek ten seconds, and press MENU to return to the list.
+
+## Add contacts
+
+Open **Extras → Contacts**, highlight a name, and press Center to read the contact card. The wheel scrolls longer cards. Under **Settings → Contacts**, you can choose the name display order and sort order independently.
+
+Create `public/contacts/library.json` with one entry per person. Fields appear in the order listed.
+
+```json
+[
+  {
+    "firstName": "Alex",
+    "lastName": "Rivera",
+    "fields": [
+      { "label": "Email", "value": "alex@example.com" },
+      { "label": "Website", "value": "https://example.com" }
+    ]
+  }
+]
+```
+
+Git tracks only `public/contacts/.gitkeep` on the source branch. Deploying publishes the local contact list to the public site and its `gh-pages` history, so include only details intended for publication.
 
 ## Project layout
 
