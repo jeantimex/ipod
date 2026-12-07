@@ -1,0 +1,194 @@
+[
+  {
+    "title": "GPU Gone Crazy",
+    "artist": "jeantimex",
+    "album": "Human.exe",
+    "track": 1,
+    "file": "music/human-exe/GPU Gone Crazy.mp3",
+    "cover": "music/human-exe/cover.jpg"
+  },
+  {
+    "title": "Vibe Yes",
+    "artist": "jeantimex",
+    "album": "Human.exe",
+    "track": 2,
+    "file": "music/human-exe/Vibe Yes.mp3",
+    "cover": "music/human-exe/cover.jpg"
+  },
+  {
+    "title": "Can You Replace Me",
+    "artist": "jeantimex",
+    "album": "Human.exe",
+    "track": 3,
+    "file": "music/human-exe/Can You Replace Me.mp3",
+    "cover": "music/human-exe/cover.jpg"
+  },
+  {
+    "title": "Behind the Glass",
+    "artist": "jeantimex",
+    "album": "Human.exe",
+    "track": 4,
+    "file": "music/human-exe/Behind the Glass.mp3",
+    "cover": "music/human-exe/cover.jpg"
+  },
+  {
+    "title": "醉长安",
+    "artist": "jeantimex",
+    "album": "丞相",
+    "track": 1,
+    "file": "music/chengxiang/醉长安.mp3",
+    "cover": "music/chengxiang/cover.jpg"
+  },
+  {
+    "title": "丞相",
+    "artist": "jeantimex",
+    "album": "丞相",
+    "track": 2,
+    "file": "music/chengxiang/丞相.mp3",
+    "cover": "music/chengxiang/cover.jpg"
+  },
+  {
+    "title": "朝歌赋",
+    "artist": "jeantimex",
+    "album": "丞相",
+    "track": 3,
+    "file": "music/chengxiang/朝歌赋.mp3",
+    "cover": "music/chengxiang/cover.jpg"
+  },
+  {
+    "title": "画桥外",
+    "artist": "jeantimex",
+    "album": "丞相",
+    "track": 4,
+    "file": "music/chengxiang/画桥外.mp3",
+    "cover": "music/chengxiang/cover.jpg"
+  },
+  {
+    "title": "梦未央",
+    "artist": "jeantimex",
+    "album": "丞相",
+    "track": 5,
+    "file": "music/chengxiang/梦未央.mp3",
+    "cover": "music/chengxiang/cover.jpg"
+  },
+  {
+    "title": "故国月",
+    "artist": "jeantimex",
+    "album": "丞相",
+    "track": 6,
+    "file": "music/chengxiang/故国月.mp3",
+    "cover": "music/chengxiang/cover.jpg"
+  },
+  {
+    "title": "魏晋有点疯",
+    "artist": "jeantimex",
+    "album": "丞相",
+    "track": 7,
+    "file": "music/chengxiang/魏晋有点疯.mp3",
+    "cover": "music/chengxiang/cover.jpg"
+  },
+  {
+    "title": "藏海大人",
+    "artist": "jeantimex",
+    "album": "丞相",
+    "track": 8,
+    "file": "music/chengxiang/藏海大人.mp3",
+    "cover": "music/chengxiang/cover.jpg"
+  },
+  {
+    "title": "黛玉",
+    "artist": "jeantimex",
+    "album": "红楼梦",
+    "track": 1,
+    "file": "music/hongloumeng/黛玉.mp3",
+    "cover": "music/hongloumeng/cover.jpg"
+  },
+  {
+    "title": "宝钗",
+    "artist": "jeantimex",
+    "album": "红楼梦",
+    "track": 2,
+    "file": "music/hongloumeng/宝钗.mp3",
+    "cover": "music/hongloumeng/cover.jpg"
+  },
+  {
+    "title": "熙凤",
+    "artist": "jeantimex",
+    "album": "红楼梦",
+    "track": 3,
+    "file": "music/hongloumeng/熙凤.mp3",
+    "cover": "music/hongloumeng/cover.jpg"
+  },
+  {
+    "title": "元春",
+    "artist": "jeantimex",
+    "album": "红楼梦",
+    "track": 4,
+    "file": "music/hongloumeng/元春.mp3",
+    "cover": "music/hongloumeng/cover.jpg"
+  },
+  {
+    "title": "探春",
+    "artist": "jeantimex",
+    "album": "红楼梦",
+    "track": 5,
+    "file": "music/hongloumeng/探春.mp3",
+    "cover": "music/hongloumeng/cover.jpg"
+  },
+  {
+    "title": "湘云",
+    "artist": "jeantimex",
+    "album": "红楼梦",
+    "track": 6,
+    "file": "music/hongloumeng/湘云.mp3",
+    "cover": "music/hongloumeng/cover.jpg"
+  },
+  {
+    "title": "妙玉",
+    "artist": "jeantimex",
+    "album": "红楼梦",
+    "track": 7,
+    "file": "music/hongloumeng/妙玉.mp3",
+    "cover": "music/hongloumeng/cover.jpg"
+  },
+  {
+    "title": "迎春",
+    "artist": "jeantimex",
+    "album": "红楼梦",
+    "track": 8,
+    "file": "music/hongloumeng/迎春.mp3",
+    "cover": "music/hongloumeng/cover.jpg"
+  },
+  {
+    "title": "惜春",
+    "artist": "jeantimex",
+    "album": "红楼梦",
+    "track": 9,
+    "file": "music/hongloumeng/惜春.mp3",
+    "cover": "music/hongloumeng/cover.jpg"
+  },
+  {
+    "title": "李纨",
+    "artist": "jeantimex",
+    "album": "红楼梦",
+    "track": 10,
+    "file": "music/hongloumeng/李纨.mp3",
+    "cover": "music/hongloumeng/cover.jpg"
+  },
+  {
+    "title": "可卿",
+    "artist": "jeantimex",
+    "album": "红楼梦",
+    "track": 11,
+    "file": "music/hongloumeng/可卿.mp3",
+    "cover": "music/hongloumeng/cover.jpg"
+  },
+  {
+    "title": "巧姐",
+    "artist": "jeantimex",
+    "album": "红楼梦",
+    "track": 12,
+    "file": "music/hongloumeng/巧姐.mp3",
+    "cover": "music/hongloumeng/cover.jpg"
+  }
+]
