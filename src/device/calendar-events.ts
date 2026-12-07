@@ -14,7 +14,7 @@ type Stamp = InstanceType<typeof ICAL.Time>
 
 // Floating times and all-day dates retain their wall-clock fields. Zoned times
 // are converted to the selected iPod timezone before assigning calendar days.
-export function readEvents(text: string, timeZone?: string, hour24 = false): AgendaEvent[] {
+export function readCalendar(text: string, timeZone?: string, hour24 = false) {
   const calendar = new ICAL.Component(ICAL.parse(text))
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone,
@@ -46,7 +46,7 @@ export function readEvents(text: string, timeZone?: string, hour24 = false): Age
       time.second,
     )
   }
-  return calendar
+  const events: AgendaEvent[] = calendar
     .getAllSubcomponents('vevent')
     .flatMap((component) => {
       if (
@@ -76,4 +76,33 @@ export function readEvents(text: string, timeZone?: string, hour24 = false): Age
       ]
     })
     .sort((a, b) => a.order.localeCompare(b.order) || a.title.localeCompare(b.title))
+  const date = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', dateStyle: 'long' })
+  const tasks = calendar
+    .getAllSubcomponents('vtodo')
+    .flatMap((component) => {
+      const status = component.getFirstPropertyValue('status')
+      if (status === 'CANCELLED') return []
+      const due = component.getFirstPropertyValue('due')
+      const stamp = due instanceof ICAL.Time ? wallTime(due) : undefined
+      const dueLabel =
+        stamp !== undefined && due instanceof ICAL.Time
+          ? date.format(stamp) + (due.isDate ? '' : ' ' + clock.format(stamp))
+          : ''
+      return [
+        {
+          title: String(component.getFirstPropertyValue('summary') || 'Untitled Task'),
+          notes: String(component.getFirstPropertyValue('description') || ''),
+          completed: status === 'COMPLETED' || component.hasProperty('completed'),
+          dueLabel,
+          sortTime: stamp ?? Infinity,
+        },
+      ]
+    })
+    .sort(
+      (a, b) =>
+        Number(a.completed) - Number(b.completed) ||
+        a.sortTime - b.sortTime ||
+        a.title.localeCompare(b.title),
+    )
+  return { events, tasks }
 }

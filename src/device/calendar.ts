@@ -4,13 +4,31 @@ import type { Menu } from './display'
 const monthTitle = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' })
 const fullDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'full' })
 
+function detailPages(lines: string[]) {
+  const pages: string[] = []
+  let page = ''
+  // Keep longer descriptions readable with the same wheel paging as Notes.
+  for (const line of lines) {
+    for (const chunk of line.match(/.{1,95}(?:\s|$)|.{1,95}/gu) ?? []) {
+      if (page.length + chunk.length > 128) {
+        pages.push(page)
+        page = ''
+      }
+      page += (page ? '\n' : '') + chunk.trim()
+    }
+  }
+  if (page) pages.push(page)
+  return pages
+}
+
 export function makeCalendar() {
   const month: Menu = { name: 'All', children: [] }
+  const todo: Menu = { name: 'To Do', children: [] }
   const alarms: Menu = { name: 'Alarms' }
   const menu: Menu = {
     name: 'Calendar',
     heading: 'Calendars',
-    children: [month, { name: 'To Do', children: [] }, alarms],
+    children: [month, todo, alarms],
   }
   let selected = new Date()
   let events: AgendaEvent[] = []
@@ -39,20 +57,7 @@ export function makeCalendar() {
       const dates =
         event.first === event.last ? fullDate.format(selected) : event.first + ' – ' + event.last
       const lines = [event.title, dates, event.time, event.location, event.notes].filter(Boolean)
-      const pages: string[] = []
-      let page = ''
-      // Keep longer descriptions readable with the same wheel paging as Notes.
-      for (const line of lines) {
-        for (const chunk of line.match(/.{1,95}(?:\s|$)|.{1,95}/gu) ?? []) {
-          if (page.length + chunk.length > 128) {
-            pages.push(page)
-            page = ''
-          }
-          page += (page ? '\n' : '') + chunk.trim()
-        }
-      }
-      if (page) pages.push(page)
-      return { name: event.title, pages }
+      return { name: event.title, pages: detailPages(lines) }
     })
     agenda.notice = agenda.children.length ? undefined : status || 'No events'
     return agenda
@@ -69,13 +74,29 @@ export function makeCalendar() {
     try {
       const [text, parser] = await Promise.all([source, import('./calendar-events')])
       if (version !== revision) return
-      events = parser.readEvents(text, zone, hour24)
+      const data = parser.readCalendar(text, zone, hour24)
+      events = data.events
+      todo.children = data.tasks.map((task) => ({
+        name: task.title,
+        value: () => (task.completed ? 'Done' : ''),
+        pages: detailPages(
+          [
+            task.title,
+            task.dueLabel ? 'Due ' + task.dueLabel : 'No due date',
+            task.completed ? 'Completed' : '',
+            task.notes,
+          ].filter(Boolean),
+        ),
+      }))
+      todo.notice = todo.children.length ? undefined : 'No tasks'
       status = ''
     } catch {
       if (version !== revision) return
       source = undefined
       events = []
       status = 'Calendar unavailable'
+      todo.children = []
+      todo.notice = status
     }
     prepareAgenda()
     repaint()
@@ -96,6 +117,7 @@ export function makeCalendar() {
   return {
     menu,
     month,
+    todo,
     alarms,
     panel,
     prepareAgenda,

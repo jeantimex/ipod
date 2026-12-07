@@ -10,6 +10,12 @@ export function makeSleepTimer(onExpire: () => void, repaint: () => void) {
   const stored = Number(readPreference('sleepDeadline'))
   let deadline = Number.isFinite(stored) && stored > 0 ? stored : 0
   let timeout: number | undefined
+  function cancel() {
+    clearTimeout(timeout)
+    if (!deadline) return
+    deadline = 0
+    savePreference('sleepDeadline', '0')
+  }
   function remaining() {
     return Math.max(0, Math.ceil((deadline - Date.now()) / minute))
   }
@@ -18,8 +24,7 @@ export function makeSleepTimer(onExpire: () => void, repaint: () => void) {
     if (!deadline) return
     const left = remaining()
     if (!left) {
-      deadline = 0
-      savePreference('sleepDeadline', '0')
+      cancel()
       onExpire()
     } else {
       timeout = window.setTimeout(update, deadline - Date.now() - (left - 1) * minute)
@@ -41,5 +46,5 @@ export function makeSleepTimer(onExpire: () => void, repaint: () => void) {
   }
   document.addEventListener('visibilitychange', update)
   window.addEventListener('pageshow', update)
-  return { menu, remaining, update }
+  return { menu, remaining, update, cancel }
 }

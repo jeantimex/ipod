@@ -5,7 +5,8 @@ import { letterToSteve } from './letter-to-steve'
 import { readPreference, savePreference } from '../preferences'
 import { bindSpectrum } from './music-spectrum'
 import * as T from 'three'
-import type { PlaceMesh } from './materials'
+import { appleMark } from './apple-mark'
+import { artwork, type PlaceMesh } from './materials'
 import { makeLcdSurface } from './lcd-surface'
 import { playAlarmBeep, playWheelTick, unlockAlarmAudio } from './wheel-audio'
 import { makeMusicPlayer, songRating } from './music-player'
@@ -259,6 +260,35 @@ export function addDisplay(
     roughness: faceplate.roughness,
   })
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
+  let bootTexture: T.CanvasTexture | undefined
+  let bootTimeout: number | undefined
+  function endBoot() {
+    if (!bootTexture) return
+    clearTimeout(bootTimeout)
+    display.emissiveMap = lcd.texture
+    bootTexture.dispose()
+    bootTexture = undefined
+    refresh()
+    onPaint()
+  }
+  function showBootScreen() {
+    if (asleep) return
+    bootTexture = artwork(320, 240, (ctx) => {
+      ctx.fillStyle = '#050505'
+      ctx.fillRect(0, 0, 320, 240)
+      ctx.translate(160 - 12 * 2.8, 120 - 11.4 * 2.8)
+      ctx.scale(2.8, 2.8)
+      const silver = ctx.createLinearGradient(0, 0, 0, 23)
+      silver.addColorStop(0, '#eee')
+      silver.addColorStop(1, '#aaa')
+      ctx.fillStyle = silver
+      ctx.fill(appleMark)
+    })
+    display.emissiveMap = bootTexture
+    announce.textContent = 'Starting iPod'
+    onPaint()
+    bootTimeout = window.setTimeout(endBoot, 1200)
+  }
   const videos = makeVideos(onPaint)
   const photos = makePhotoLibrary(
     () => lcd.requestPaint(),
@@ -276,16 +306,8 @@ export function addDisplay(
     tick()
     refresh('forward')
   }
-  const sleepTimer = makeSleepTimer(
-    () => {
-      if (player.active && !player.paused) player.toggle()
-      if (current().menu === photos.slideshow) {
-        photos.stop()
-        history.pop()
-      }
-    },
-    () => refresh(),
-  )
+  let asleep = false
+  const sleepTimer = makeSleepTimer(sleep, () => refresh())
   const lock = makeScreenLock(() => refresh())
   const quizMenu: Menu = { name: 'Music Quiz', children: [] }
   const solitaireMenu: Menu = { name: 'Solitaire', children: [] }
@@ -368,11 +390,46 @@ export function addDisplay(
     if (settings.clicker) playWheelTick()
   }
   let lightTimer: number | undefined
+  const alarmBanner = makeAlarmBanner(place, sy, faceZ, onPaint)
+  function sleep() {
+    if (asleep) return
+    endBoot()
+    asleep = true
+    sleepTimer.cancel()
+    clearTimeout(lightTimer)
+    clearTimeout(titleTimer)
+    clearTimeout(clockTimer)
+    clearInterval(stopwatchInterval)
+    stopwatchInterval = undefined
+    if (player.active && !player.paused) player.toggle()
+    if (current().menu.video) videos.close()
+    activeGame()?.close()
+    if (current().menu === quizMenu) quiz.close()
+    resumeMusic = false
+    if (history.some((entry) => entry.menu === voiceMemos.menu)) voiceMemos.close()
+    photos.stop()
+    alarmBanner.hide()
+    lock.back()
+    history.splice(1)
+    current().index = current().first = 0
+    display.emissiveMap = lcd.texture
+    display.emissiveIntensity = 0
+    announce.textContent = 'iPod asleep'
+    onPaint()
+  }
+  function wakeFromSleep() {
+    if (!asleep) return false
+    asleep = false
+    wake()
+    refresh()
+    return true
+  }
   function illuminate(on: boolean) {
     display.emissiveIntensity = (0.25 + settings.brightness) * (on ? 1 : 0.35)
     if (screenInitialized) onPaint()
   }
   function wake() {
+    endBoot()
     clearTimeout(lightTimer)
     illuminate(settings.light !== 'Off')
     const seconds = parseInt(settings.light)
@@ -413,6 +470,7 @@ export function addDisplay(
   let clockTimer: number | undefined
   let titleTimer: number | undefined
   function refresh(direction?: 'forward' | 'back') {
+    if (asleep || bootTexture) return
     const page = current()
     if (page.menu === topRated) {
       if (direction === 'back') topRated.prepare!()
@@ -658,11 +716,10 @@ export function addDisplay(
   // Browser audio needs a gesture even when the user has disabled wheel clicks.
   window.addEventListener('pointerup', unlockAlarmAudio, { once: true })
   window.addEventListener('keydown', unlockAlarmAudio, { once: true })
-  const alarmBanner = makeAlarmBanner(place, sy, faceZ, onPaint)
   let alarmTimer: number
   let lastCheck = settings.now().getTime()
   function ringAlarm(city: string, sound: string) {
-    wake()
+    if (!wakeFromSleep()) wake()
     const message = city + ' \u00b7 Alarm'
     alarmBanner.show(message)
     announce.textContent = message
@@ -784,6 +841,12 @@ export function addDisplay(
     refresh()
   }
   return {
+    sleep,
+    wakeFromSleep,
+    showBootScreen,
+    get asleep() {
+      return asleep
+    },
     step,
     centerHoldAction() {
       const page = current()
@@ -1037,8 +1100,8 @@ export function addDisplay(
       const tracks = child === shuffleSongs ? songMenu.songs : page.menu.songs
       if (!tracks?.length && !child) return
       tick()
-      if (child === calendar.month) {
-        calendar.open(settings.now(), settings.zone)
+      if (child === calendar.month) calendar.open(settings.now(), settings.zone)
+      if (child === calendar.month || child === calendar.todo) {
         void calendar.load(settings.zone, settings.hour24, refresh)
       }
       if (child?.clockAction) {

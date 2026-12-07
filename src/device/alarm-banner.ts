@@ -15,7 +15,13 @@ export function makeAlarmBanner(place: PlaceMesh, y: number, z: number, repaint:
   const mesh = place(new T.Mesh(new T.PlaneGeometry(5.04, 0.504), material), 0, y - 1.48, z + 0.002)
   mesh.visible = false
   let timer: number
+  function hide() {
+    clearTimeout(timer)
+    mesh.visible = false
+    repaint()
+  }
   return {
+    hide,
     show(message: string) {
       ctx.clearRect(0, 0, 640, 64)
       ctx.font = '600 32px "Source Sans 3", sans-serif'
@@ -38,10 +44,7 @@ export function makeAlarmBanner(place: PlaceMesh, y: number, z: number, repaint:
       mesh.visible = true
       repaint()
       clearTimeout(timer)
-      timer = window.setTimeout(() => {
-        mesh.visible = false
-        repaint()
-      }, 8000)
+      timer = window.setTimeout(hide, 8000)
     },
   }
 }

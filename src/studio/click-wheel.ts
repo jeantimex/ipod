@@ -49,6 +49,14 @@ export function bindClickWheel(
     wheelPressed = false
   }
   let held = false
+  let playDown = false
+  function armSleep() {
+    if (device.asleep) return
+    timer = window.setTimeout(() => {
+      held = true
+      device.sleep()
+    }, 1500)
+  }
   let enterDown = false
   let scanKey: string | undefined
   let endScan: (() => void) | undefined
@@ -76,6 +84,20 @@ export function bindClickWheel(
     return true
   }
   canvas.addEventListener('keydown', (e) => {
+    if (e.key === ' ') {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (e.repeat || playDown || enterDown || scanKey || owner !== null) return
+      playDown = true
+      device.pressWheel(0, -1)
+      armSleep()
+      return
+    }
+    if (playDown) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      return
+    }
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (device.canScan || scanKey)) {
       e.preventDefault()
       e.stopImmediatePropagation()
@@ -93,6 +115,14 @@ export function bindClickWheel(
     else device.select()
   })
   canvas.addEventListener('keyup', (e) => {
+    if (e.key === ' ' && playDown) {
+      playDown = false
+      const consumed = held
+      cancelHold()
+      releaseQuadrant(false)
+      if (!consumed) device.togglePlayback()
+      return
+    }
     if (e.key === scanKey) {
       const consumed = held
       scanKey = undefined
@@ -112,6 +142,7 @@ export function bindClickWheel(
     releaseQuadrant(true)
     device.setCenterPressed(false)
     owner = null
+    playDown = false
     scanKey = undefined
     enterDown = false
     cancelHold()
@@ -124,7 +155,7 @@ export function bindClickWheel(
   canvas.addEventListener(
     'pointerdown',
     (e) => {
-      if (owner !== null || enterDown || scanKey) {
+      if (owner !== null || playDown || enterDown || scanKey) {
         e.stopImmediatePropagation()
         return
       }
@@ -146,6 +177,7 @@ export function bindClickWheel(
         wheelTimer = window.setTimeout(pressQuadrant, 65)
         if (device.canScan && Math.abs(startLocal.x) > Math.abs(startLocal.y))
           armScan(Math.sign(startLocal.x))
+        else if (startLocal.y < -Math.abs(startLocal.x)) armSleep()
       }
       moved = false
       remainder = 0

@@ -166,3 +166,5 @@ Open **Extras → Calendar → All**. A dot marks dates with events. Turn the wh
 The bundled calendar includes U.S. federal holidays observed in 2026 and 2027. For example, July 3, 2026 shows Independence Day (observed). [U.S. Office of Personnel Management holiday schedules](https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/)
 
 To replace the sample, place an iCalendar file at `public/calendars/library.ics`. Use one `VEVENT` per occurrence, with `DTSTART`, an optional exclusive `DTEND`, `SUMMARY`, `LOCATION`, and `DESCRIPTION`. Use UTC or include a `VTIMEZONE` for zoned times. Export recurring events as individual occurrences. Git ignores the override, but deploying publishes it with the site.
+
+**Extras ? Calendar ? To Do** reads tasks from the same file. Add a `VTODO` with a `SUMMARY`, optional `DUE` and `DESCRIPTION`, and `STATUS:COMPLETED` for a finished task. The wheel browses tasks and Center opens their details. The bundled calendar includes two sample tasks.

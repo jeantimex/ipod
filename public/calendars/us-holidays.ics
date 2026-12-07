@@ -209,4 +209,18 @@ SUMMARY:New Year's Day (observed)
 LOCATION:United States
 DESCRIPTION:Observed for New Year's Day 2028.
 END:VEVENT
+BEGIN:VTODO
+UID:example-holiday-cards@ipod3d.example
+DTSTAMP:20260101T000000Z
+DUE;VALUE=DATE:20261218
+SUMMARY:Mail holiday cards
+DESCRIPTION:Example task: address the envelopes and take them to the post
+  office.
+END:VTODO
+BEGIN:VTODO
+UID:example-holiday-playlist@ipod3d.example
+DTSTAMP:20260101T000000Z
+SUMMARY:Make a holiday playlist
+DESCRIPTION:Example task: pick a few songs for the trip home.
+END:VTODO
 END:VCALENDAR

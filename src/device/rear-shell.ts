@@ -1,3 +1,4 @@
+import { appleMark } from './apple-mark'
 import * as T from 'three'
 import rearMarks from '../assets/rear-marks.svg?raw'
 import signature from '../assets/steve-jobs-signature.svg?raw'
@@ -14,11 +15,7 @@ export function finishRearShell(shell: T.Mesh, steel: T.MeshStandardMaterial) {
   c.save()
   c.translate(253, 358)
   c.scale(4.45, 4.45)
-  c.fill(
-    new Path2D(
-      'M17.1 0.2C17.4 2.6 15.1 5.6 12.4 5.5C12.1 3.2 14.7 0.5 17.1 0.2Z M21.1 8.0C18.1 9.8 18.1 14.2 21.7 15.8C21.0 18.0 18.9 22.4 16.8 22.6C15.3 22.8 14.4 21.6 12.6 21.6C10.9 21.6 9.9 22.8 8.3 22.6C5.9 22.3 2.5 16.9 2.4 12.6C2.2 8.4 4.7 5.6 7.9 5.5C9.9 5.4 11.1 6.7 12.5 6.7C13.9 6.7 15.3 5.2 17.3 5.4C18.8 5.4 20.1 6.2 21.1 8Z',
-    ),
-  )
+  c.fill(appleMark)
   c.restore()
   c.textAlign = 'center'
   c.font = '500 79px Arial'

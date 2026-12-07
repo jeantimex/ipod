@@ -32,10 +32,11 @@ export function startViewer(
       viewDirty = true
     })
   let displayReady = false
+  let reflection: ReturnType<typeof makeFloorReflection>
   const device = makeIpod(
     () => {
       displayReady = true
-      reflection.invalidate()
+      reflection?.invalidate()
       viewDirty = true
     },
     (layer) => waves.displayHue(layer),
@@ -52,7 +53,7 @@ export function startViewer(
     }
   })
   const floor = -5.58
-  const reflection = makeFloorReflection(device.model)
+  reflection = makeFloorReflection(device.model)
   reflection.mirror.position.y = floor
   scene.add(reflection.mirror)
   scene.traverse((part) => {
@@ -136,10 +137,9 @@ export function startViewer(
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       device.step(e.key === 'ArrowDown' ? 1 : -1)
-    } else if (e.key === ' ' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault()
-      if (e.key === ' ') device.togglePlayback()
-      else device.skip(e.key === 'ArrowLeft' ? -1 : 1)
+      device.skip(e.key === 'ArrowLeft' ? -1 : 1)
     } else if (e.key === 'Escape' || e.key === 'Backspace') {
       e.preventDefault()
       device.back()
@@ -152,6 +152,7 @@ export function startViewer(
     // An atlas callback can arrive before layout. Reveal only after a correctly sized frame.
     if (viewportReady && atlasSettled && displayReady && audioSettled && !revealed) {
       revealed = true
+      device.showBootScreen()
       onReady()
     }
   }

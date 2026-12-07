@@ -211,6 +211,7 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
   return {
     model,
     setFinishBlend,
+    showBootScreen: menu.showBootScreen,
     holdParts,
     toggleHold,
     updateHold,
@@ -231,36 +232,42 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
       if (down) releaseAfter = performance.now() + 65
     },
     wheel: { y: wy, z: 0.614, radius: 2.1, centerRadius: 0.763 },
+    get asleep() {
+      return menu.asleep
+    },
+    sleep() {
+      if (!isLocked()) menu.sleep()
+    },
     centerHoldAction() {
-      const action = !isLocked() && menu.centerHoldAction()
+      const action = !isLocked() && !menu.asleep && menu.centerHoldAction()
       if (action)
         return () => {
-          if (!isLocked()) action()
+          if (!isLocked() && !menu.asleep) action()
         }
     },
     select() {
-      if (!isLocked()) menu.select()
+      if (!isLocked() && !menu.wakeFromSleep()) menu.select()
     },
     togglePlayback() {
-      if (!isLocked()) menu.togglePlayback()
+      if (!isLocked() && !menu.wakeFromSleep()) menu.togglePlayback()
     },
     get canScan() {
-      return !isLocked() && menu.canScan
+      return !isLocked() && !menu.asleep && menu.canScan
     },
     startScan(direction: number) {
-      if (!isLocked()) return menu.startScan(direction)
+      if (!isLocked() && !menu.asleep) return menu.startScan(direction)
     },
     skip(delta: number) {
-      if (!isLocked()) menu.skip(delta)
+      if (!isLocked() && !menu.wakeFromSleep()) menu.skip(delta)
     },
     back() {
-      if (!isLocked()) menu.back()
+      if (!isLocked() && !menu.wakeFromSleep()) menu.back()
     },
     step(direction: number) {
-      if (!isLocked()) menu.step(direction)
+      if (!isLocked() && !menu.asleep) menu.step(direction)
     },
     turnGameWheel(radians: number, crossedDetent: boolean) {
-      return !isLocked() && menu.turnGameWheel(radians, crossedDetent)
+      return !isLocked() && !menu.asleep && menu.turnGameWheel(radians, crossedDetent)
     },
   }
 }
