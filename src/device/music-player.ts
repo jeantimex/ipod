@@ -1,3 +1,4 @@
+import { makeLyrics } from './lyrics'
 import { readPreference, savePreference } from '../preferences'
 import type { Song } from './library'
 import type { MusicSpectrum } from './music-spectrum'
@@ -63,7 +64,7 @@ export function makeMusicPlayer(
   let position = -1
   let error = ''
   let rating = 0
-  let mode: 'progress' | 'volume' | 'seek' | 'rating' = 'progress'
+  let mode: 'progress' | 'volume' | 'seek' | 'rating' | 'lyrics' = 'progress'
   let restoreTimer: number | undefined
   let paintedSecond = -1
   const panel = document.createElement('section')
@@ -75,6 +76,13 @@ export function makeMusicPlayer(
     <div class="lcd-times"><span></span><span></span></div>`
   const stars = panel.querySelector<HTMLElement>('.lcd-rating')!
   for (let i = 0; i < 5; i++) stars.append(document.createElement('span'))
+  const lyrics = makeLyrics(
+    () => audio.currentTime,
+    () => {
+      if (mode === 'lyrics' && !panel.hidden) onChange()
+    },
+  )
+  panel.append(lyrics.panel)
   const cover = panel.querySelector('img')!
 
   cover.onload = onChange
@@ -89,6 +97,7 @@ export function makeMusicPlayer(
   }
   function resetBar() {
     clearTimeout(restoreTimer)
+    lyrics.follow()
     mode = 'progress'
   }
   function adjustVolume(delta: number) {
@@ -138,6 +147,7 @@ export function makeMusicPlayer(
     if (document.hidden) savePlayback()
   })
   function load(index: number, resumeAt?: number) {
+    const keepLyrics = mode === 'lyrics'
     pendingSeek = resumeAt
     resetBar()
     position = index
@@ -145,6 +155,10 @@ export function makeMusicPlayer(
     rating = songRating(song)
     const base = import.meta.env.BASE_URL
     audio.src = base + song.file
+    if (keepLyrics && song.lyrics) {
+      mode = 'lyrics'
+      void lyrics.open(song.lyrics)
+    }
     applySettings()
     if (cover.getAttribute('src') !== base + song.cover) cover.src = base + song.cover
     performer.textContent = song.artist
@@ -165,6 +179,10 @@ export function makeMusicPlayer(
   }
   audio.ondurationchange = audio.ontimeupdate = () => {
     if (!audio.paused && performance.now() - lastSave >= 5000) savePlayback()
+    if (mode === 'lyrics') {
+      if (!panel.hidden && lyrics.sync()) onChange()
+      return
+    }
     // The LCD shows whole seconds. Skip redundant HTML snapshots during playback.
     if (
       !panel.hidden &&
@@ -223,6 +241,7 @@ export function makeMusicPlayer(
       paintedSecond = Math.floor(audio.currentTime)
       panel.dataset.duration = String(audio.duration)
       panel.dataset.mode = mode
+      if (mode === 'lyrics') lyrics.render()
       if (mode === 'rating') {
         Array.from(stars.children).forEach((star, i) => {
           star.textContent = i < rating ? '★' : '·'
@@ -257,11 +276,17 @@ export function makeMusicPlayer(
     },
     nextDisplayMode() {
       clearTimeout(restoreTimer)
-      mode = mode === 'seek' ? 'rating' : mode === 'rating' ? 'progress' : 'seek'
+      const path = queue[position].lyrics
+      if (mode === 'rating' && path) {
+        mode = 'lyrics'
+        void lyrics.open(path)
+      } else if (mode === 'lyrics' || mode === 'rating') resetBar()
+      else mode = mode === 'seek' ? 'rating' : 'seek'
       onChange()
     },
     resetBar,
     turn(delta: number) {
+      if (mode === 'lyrics') return lyrics.turn(delta)
       if (mode === 'rating') {
         const next = Math.max(0, Math.min(5, rating + delta))
         if (next !== rating) {

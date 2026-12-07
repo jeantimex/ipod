@@ -5,6 +5,7 @@ export interface Song {
   track: number
   file: string
   cover: string
+  lyrics?: string
   genre?: string
   composer?: string
   language?: string

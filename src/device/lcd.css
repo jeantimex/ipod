@@ -596,3 +596,29 @@
   font-size: 23px;
   color: #56616a;
 }
+
+.lcd-lyrics {
+  display: none;
+}
+.lcd-playing[data-mode='lyrics'] > :not(.lcd-lyrics) {
+  display: none;
+}
+.lcd-playing[data-mode='lyrics'] .lcd-lyrics {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  height: 380px;
+  overflow: hidden;
+  color: #545f68;
+}
+.lcd-lyrics p {
+  margin: 0;
+  padding: 7px 12px;
+  line-height: 1.18;
+  white-space: pre-line;
+}
+.lcd-lyrics .current {
+  background: linear-gradient(#69aff4, #307ac7);
+  color: #fff;
+}
