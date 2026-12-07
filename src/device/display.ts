@@ -7,6 +7,7 @@ import { makeClockMenu, drawClockRow } from './world-clock'
 import { makeCalendar } from './calendar'
 import { makeStopwatch } from './stopwatch'
 import { makeScreenLock } from './screen-lock'
+import { makeSettings } from './settings'
 import { loadLibrary, type Song } from './library'
 import avatarUrl from '../assets/jeantimex-avatar.png'
 import './lcd.css'
@@ -15,6 +16,13 @@ import '@fontsource/source-sans-3/latin-600.css'
 // The reference LCD fits nine menu rows below the title bar.
 export interface Menu {
   name: string
+  value?: () => string
+  notice?: string
+  prepare?: () => void
+  action?: () => 'stay' | 'back'
+  initialIndex?: () => number
+  level?: () => number
+  adjust?: (delta: number) => void
   heading?: string
   zone?: string
   clockAction?: () => number
@@ -34,6 +42,8 @@ function createMenus(lockMenu: Menu) {
   const albumMenu: Menu = { name: 'Albums', children: [] }
   const songMenu: Menu = { name: 'Songs', songs: [] }
   const english: Menu = { name: 'English Songs', songs: [] }
+  const books: Menu = { name: 'Audiobooks', songs: [] },
+    compilations: Menu = { name: 'Compilations', children: [] }
   const chinese: Menu = { name: 'Chinese Songs', songs: [] }
   const music: Menu = {
     name: 'Music',
@@ -44,6 +54,7 @@ function createMenus(lockMenu: Menu) {
       songMenu,
       { name: 'Genres' },
       { name: 'Composers' },
+      books,
     ],
   }
   const shuffleSongs: Menu = { name: 'Shuffle Songs' }
@@ -52,6 +63,7 @@ function createMenus(lockMenu: Menu) {
   const clock = makeClockMenu()
   const calendar = makeCalendar()
   const stopwatch = makeStopwatch()
+  const settingsMenu: Menu = { name: 'Settings' }
   const rootMenu: Menu = {
     name: 'iPod',
     children: [
@@ -75,13 +87,21 @@ function createMenus(lockMenu: Menu) {
           lockMenu,
         ],
       },
-      { name: 'Settings', children: [about] },
+      settingsMenu,
       shuffleSongs,
       nowPlaying,
     ],
   }
 
+  const settings = makeSettings(rootMenu, settingsMenu, about)
+  const musicEntries = music.children!
+  function applyMenuSettings() {
+    music.children = settings.compilations ? [...musicEntries, compilations] : musicEntries
+  }
+  applyMenuSettings()
   return {
+    settings,
+    applyMenuSettings,
     rootMenu,
     nowPlaying,
     about,
@@ -91,6 +111,8 @@ function createMenus(lockMenu: Menu) {
     shuffleSongs,
     songMenu,
     setLibrary(songs: Song[]) {
+      books.songs = songs.filter((song) => song.kind === 'audiobook')
+      compilations.children = albums(songs.filter((song) => song.compilation))
       songMenu.songs = songs
       english.songs = songs.filter((song) => song.language === 'en')
       chinese.songs = songs.filter((song) => song.language === 'zh')
@@ -145,6 +167,8 @@ export function addDisplay(
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
   const lock = makeScreenLock(() => refresh())
   const {
+    settings,
+    applyMenuSettings,
     rootMenu,
     nowPlaying,
     about,
@@ -161,7 +185,22 @@ export function addDisplay(
   announce.className = 'lcd-announcement'
   announce.setAttribute('role', 'status')
   document.body.append(announce)
-  const player = makeMusicPlayer(() => refresh(), waveColor)
+  const player = makeMusicPlayer(() => refresh(), waveColor, settings)
+  const tick = () => {
+    if (settings.clicker) playWheelTick()
+  }
+  let lightTimer: number | undefined
+  function illuminate(on: boolean) {
+    display.emissiveIntensity = (0.25 + settings.brightness) * (on ? 1 : 0.35)
+    if (screenInitialized) onPaint()
+  }
+  function wake() {
+    clearTimeout(lightTimer)
+    illuminate(settings.light !== 'Off')
+    const seconds = parseInt(settings.light)
+    if (Number.isFinite(seconds))
+      lightTimer = window.setTimeout(() => illuminate(false), seconds * 1000)
+  }
   const credits = document.createElement('section')
   credits.className = 'lcd-about'
   credits.innerHTML = `
@@ -185,10 +224,13 @@ export function addDisplay(
     lcd.requestPaint()
   }
   let clockTimer: number | undefined
+  let titleTimer: number | undefined
   function refresh(direction?: 'forward' | 'back') {
     const page = current()
+    if (page.menu.children?.length) page.index = Math.min(page.index, page.menu.children.length - 1)
     const { menu, index } = page
     const { name } = menu
+    clearTimeout(titleTimer)
     lock.panel.hidden = !lock.active
     root.classList.toggle('lock-open', lock.active)
     if (lock.active) {
@@ -203,12 +245,27 @@ export function addDisplay(
       lcd.requestPaint(direction)
       return
     }
-    title.textContent = menu.heading ?? name
+    title.textContent = settings.label(menu.heading ?? name)
+    if (settings.titleClock && menu.children?.length) {
+      function showTime() {
+        title.textContent = settings
+          .now()
+          .toLocaleTimeString('en-US', {
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: !settings.hour24,
+            timeZone: settings.zone,
+          })
+        lcd.requestPaint()
+        titleTimer = window.setTimeout(showTime, 60000 - (settings.now().getTime() % 60000))
+      }
+      titleTimer = window.setTimeout(showTime, 1800)
+    }
     const onClock = menu === clock
     list.classList.toggle('lcd-clocks', onClock)
     const visibleRows = onClock ? 4 : 9
     window.clearTimeout(clockTimer)
-    const now = new Date()
+    const now = settings.now()
     if (onClock) clockTimer = window.setTimeout(refresh, 60000 - (now.getTime() % 60000))
     state.dataset.state = player.active ? (player.paused ? 'paused' : 'playing') : 'idle'
     player.panel.hidden = !(menu === nowPlaying && player.active)
@@ -241,6 +298,27 @@ export function addDisplay(
       return
     }
     list.replaceChildren()
+    if (menu.notice) {
+      track.hidden = true
+      const note = document.createElement('li')
+      note.className = 'lcd-legal'
+      note.textContent = menu.notice
+      list.append(note)
+      announce.textContent = menu.notice
+      lcd.requestPaint(direction)
+      return
+    }
+    if (menu.level) {
+      track.hidden = true
+      const meter = document.createElement('li')
+      meter.className = 'lcd-setting-meter'
+      meter.innerHTML = '<div class="lcd-level"><div></div></div>'
+      meter.querySelector<HTMLElement>('.lcd-level > div')!.style.width = menu.level() + '%'
+      list.append(meter)
+      announce.textContent = menu.name + ' ' + menu.level() + '%'
+      lcd.requestPaint(direction)
+      return
+    }
     const items =
       menu.songs?.map((song) => song.title) ?? menu.children?.map((child) => child.name) ?? []
     // Keep the window still until the highlight crosses its top or bottom edge.
@@ -251,18 +329,24 @@ export function addDisplay(
       thumb.style.top = `${(page.first / items.length) * 100}%`
     }
     for (let i = page.first; i < Math.min(items.length, page.first + visibleRows); i++) {
-      const label = items[i]
+      const label = menu.songs ? items[i] : settings.label(items[i])
       const row = document.createElement('li')
       row.textContent = label
-      if (menu.children?.[i] === calendar.alarms) {
+      const settingValue = menu.children?.[i]?.value?.()
+      if (menu.children?.[i] === calendar.alarms || settingValue) {
         const value = document.createElement('span')
         value.className = 'lcd-setting-value'
-        value.textContent = calendar.alarmMode
+        value.textContent = settings.label(settingValue ?? calendar.alarmMode)
         row.append(value)
       }
-      if (onClock) drawClockRow(row, menu.children![i], now)
+      if (onClock) drawClockRow(row, menu.children![i], now, settings.hour24)
       row.classList.toggle('selected', i === index)
-      if (menu.children?.[i] === about || menu.children?.[i].children || menu.children?.[i].songs) {
+      if (
+        menu.children?.[i] === about ||
+        menu.children?.[i].notice ||
+        menu.children?.[i].children ||
+        menu.children?.[i].songs
+      ) {
         const arrow = document.createElement('span')
         arrow.className = 'lcd-menu-arrow'
         arrow.setAttribute('aria-hidden', 'true')
@@ -279,6 +363,9 @@ export function addDisplay(
     announce.textContent = [name, items[index]].filter(Boolean).join(', ')
     lcd.requestPaint(direction)
   }
+  let screenInitialized = false
+  wake()
+  screenInitialized = true
   refresh()
   void loadLibrary().then((songs) => {
     setLibrary(songs)
@@ -290,22 +377,32 @@ export function addDisplay(
     () => {},
   )
   function step(delta: number) {
+    wake()
+    const activeMenu = current().menu
+    if (activeMenu.adjust) {
+      activeMenu.adjust(delta)
+      player.applySettings()
+      wake()
+      tick()
+      refresh()
+      return
+    }
     if (lock.active) {
       lock.turn(delta)
-      playWheelTick()
+      tick()
       refresh()
       return
     }
     if (current().menu === stopwatch.timer) {
       if (stopwatch.step(delta)) {
-        playWheelTick()
+        tick()
         refresh()
       }
       return
     }
     if (current().menu === calendar.month) {
       calendar.step(delta)
-      playWheelTick()
+      tick()
       refresh()
       return
     }
@@ -319,15 +416,17 @@ export function addDisplay(
     const next = T.MathUtils.clamp(page.index + delta, 0, count - 1)
     if (next === page.index) return
     page.index = next
-    playWheelTick()
+    tick()
     refresh()
   }
   return {
     step,
     togglePlayback() {
+      wake()
       if (!lock.active) player.toggle()
     },
     skip(delta: number) {
+      wake()
       if (lock.active) {
         lock.move(delta)
         refresh()
@@ -337,14 +436,15 @@ export function addDisplay(
       else step(delta)
     },
     select() {
+      wake()
       if (lock.active) {
-        playWheelTick()
+        tick()
         lock.select()
         refresh(lock.active ? undefined : 'back')
         return
       }
       if (current().menu === stopwatch.timer) {
-        playWheelTick()
+        tick()
         if (stopwatch.press()) {
           history.pop()
           refresh('back')
@@ -357,28 +457,62 @@ export function addDisplay(
       }
       const page = current()
       const child = page.menu.children?.[page.index]
+      child?.prepare?.()
+      if (child === settings.volume && settings.volumeCode) {
+        lock.requestCode(settings.volumeCode, () => {
+          history.push({ menu: settings.volume, index: 0, first: 0 })
+        })
+        refresh('forward')
+        return
+      }
+      if (page.menu === settings.volume) {
+        settings.volumeOptions.prepare?.()
+        page.menu = settings.volumeOptions
+        page.index = page.first = 0
+        tick()
+        refresh('forward')
+        return
+      }
+      if (child === settings.setVolumeCode) {
+        lock.requestCode('', (code) => {
+          settings.saveVolumeCode(code)
+          history.pop()
+        })
+        refresh('forward')
+        return
+      }
+      if (page.menu.level || child?.action) {
+        const leave = page.menu.level || child?.action?.() === 'back'
+        if (leave) history.pop()
+        player.applySettings()
+        applyMenuSettings()
+        wake()
+        tick()
+        refresh(leave ? 'back' : undefined)
+        return
+      }
       if (lock.open(child)) {
-        playWheelTick()
+        tick()
         refresh('forward')
         return
       }
       if (child && stopwatch.remove(child)) {
         history.pop()
         current().index = current().first = 0
-        playWheelTick()
+        tick()
         refresh('back')
         return
       }
       if (history.at(-2)?.menu === stopwatch.menu && page.menu !== stopwatch.timer) return
       const tracks = child === shuffleSongs ? songMenu.songs : page.menu.songs
       if (!tracks?.length && !child) return
-      playWheelTick()
+      tick()
       if (child === calendar.alarms) {
         calendar.cycleAlarm()
         refresh()
         return
       }
-      if (child === calendar.month) calendar.open()
+      if (child === calendar.month) calendar.open(settings.now(), settings.zone)
       if (child?.clockAction) {
         const index = child.clockAction()
         const depth = history.findIndex((entry) => entry.menu === clock)
@@ -389,10 +523,15 @@ export function addDisplay(
       }
       if (tracks?.length)
         player.start(tracks, child === shuffleSongs ? 0 : page.index, child === shuffleSongs)
-      history.push({ menu: tracks?.length ? nowPlaying : child!, index: 0, first: 0 })
+      history.push({
+        menu: tracks?.length ? nowPlaying : child!,
+        index: child?.initialIndex?.() ?? 0,
+        first: 0,
+      })
       refresh('forward')
     },
     back() {
+      wake()
       if (lock.active) {
         lock.back()
         refresh(lock.active ? undefined : 'back')
@@ -400,7 +539,7 @@ export function addDisplay(
       }
       if (history.length > 1) {
         if (current().menu === nowPlaying) player.resetBar()
-        playWheelTick()
+        tick()
         history.pop()
         refresh('back')
       }

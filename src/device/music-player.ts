@@ -1,9 +1,23 @@
 import type { Song } from './library'
 import { bindSpectrum } from './music-spectrum'
+import type { Settings } from './settings'
 
-export function makeMusicPlayer(onChange: () => void, waveColor: (layer: number) => string) {
+function shuffled<T>(items: T[]) {
+  const result = items.slice()
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[result[i], result[j]] = [result[j], result[i]]
+  }
+  return result
+}
+
+export function makeMusicPlayer(
+  onChange: () => void,
+  waveColor: (layer: number) => string,
+  settings: Settings,
+) {
   const audio = new Audio()
-  const enableSpectrum = bindSpectrum(
+  const spectrum = bindSpectrum(
     audio,
     document.querySelector<HTMLCanvasElement>('#music-spectrum')!,
     waveColor,
@@ -11,6 +25,38 @@ export function makeMusicPlayer(onChange: () => void, waveColor: (layer: number)
   audio.preload = 'none'
   audio.volume = 0.5
   let queue: Song[] = []
+  let original: Song[] = [],
+    shuffleMode = settings.shuffle
+  function order(mode: string) {
+    if (mode === 'Songs') return shuffled(original)
+    if (mode !== 'Albums') return original.slice()
+    const groups = new Map<string, Song[]>()
+    for (const song of original) {
+      const key = JSON.stringify([song.artist, song.album])
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key)!.push(song)
+    }
+    return shuffled([...groups.values()]).flatMap((group) =>
+      group.sort((a, b) => a.track - b.track),
+    )
+  }
+  function applySettings() {
+    const song = queue[position]
+    if (song && settings.shuffle !== shuffleMode) {
+      queue = order(settings.shuffle)
+      position = queue.indexOf(song)
+    }
+    shuffleMode = settings.shuffle
+    audio.volume = Math.min(audio.volume, settings.volumeLimit)
+    audio.playbackRate = song?.kind === 'audiobook' ? settings.audiobookRate : 1
+    const gain = song?.gainDb
+    spectrum.configure(
+      settings.eq,
+      settings.soundCheck && typeof gain === 'number' && Number.isFinite(gain)
+        ? Math.max(-24, Math.min(12, gain))
+        : 0,
+    )
+  }
   let position = -1
   let error = ''
   let mode: 'progress' | 'volume' | 'seek' = 'progress'
@@ -40,7 +86,7 @@ export function makeMusicPlayer(onChange: () => void, waveColor: (layer: number)
   }
   function adjustVolume(delta: number) {
     mode = 'volume'
-    audio.volume = Math.max(0, Math.min(1, audio.volume + delta / 20))
+    audio.volume = Math.max(0, Math.min(settings.volumeLimit, audio.volume + delta / 20))
     clearTimeout(restoreTimer)
     restoreTimer = window.setTimeout(() => {
       resetBar()
@@ -51,7 +97,7 @@ export function makeMusicPlayer(onChange: () => void, waveColor: (layer: number)
 
   function play() {
     error = ''
-    void enableSpectrum()
+    void spectrum.enable()
     void audio.play().catch((cause: Error) => {
       if (cause.name === 'AbortError') return
       error = 'Unable to play'
@@ -64,6 +110,7 @@ export function makeMusicPlayer(onChange: () => void, waveColor: (layer: number)
     const song = queue[index]
     const base = import.meta.env.BASE_URL
     audio.src = base + song.file
+    applySettings()
     if (cover.getAttribute('src') !== base + song.cover) cover.src = base + song.cover
     performer.textContent = song.artist
     record.textContent = song.album
@@ -86,10 +133,13 @@ export function makeMusicPlayer(onChange: () => void, waveColor: (layer: number)
     onChange()
   }
   audio.onended = () => {
-    if (position + 1 < queue.length) load(position + 1)
+    if (settings.repeat === 'One') load(position)
+    else if (position + 1 < queue.length) load(position + 1)
+    else if (settings.repeat === 'All' && queue.length) load(0)
     else onChange()
   }
   return {
+    applySettings,
     panel,
     get active() {
       return position >= 0
@@ -113,14 +163,13 @@ export function makeMusicPlayer(onChange: () => void, waveColor: (layer: number)
       level.style.width = `${100 * Math.min(1, fraction)}%`
     },
     start(songs: Song[], index: number, shuffle: boolean) {
-      queue = songs.slice()
-      if (shuffle) {
-        for (let i = queue.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1))
-          ;[queue[i], queue[j]] = [queue[j], queue[i]]
-        }
-      }
-      load(index)
+      original = songs.slice()
+      shuffleMode = settings.shuffle
+      queue = order(shuffle ? 'Songs' : shuffleMode)
+      const first = shuffle ? 0 : queue.indexOf(songs[index])
+      if (!shuffle && shuffleMode !== 'Off')
+        queue = [...queue.slice(first), ...queue.slice(0, first)]
+      load(shuffle || shuffleMode !== 'Off' ? 0 : first)
     },
     toggle() {
       if (position < 0) return

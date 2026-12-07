@@ -395,3 +395,11 @@
   width: 216px;
   height: 216px;
 }
+.ipod-lcd li.lcd-setting-meter {
+  padding: 150px 38px 0;
+}
+.ipod-lcd li.lcd-legal {
+  padding: 26px;
+  line-height: 1.25;
+  height: auto;
+}

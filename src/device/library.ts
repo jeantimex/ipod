@@ -6,6 +6,9 @@ export interface Song {
   file: string
   cover: string
   language?: string
+  kind?: 'audiobook'
+  gainDb?: number
+  compilation?: boolean
 }
 
 function isSong(value: unknown): value is Song {

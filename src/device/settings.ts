@@ -1,0 +1,282 @@
+import type { Menu } from './display'
+import { chineseLabels, makeDateSettings } from './settings-format'
+
+export const equalizers: Record<string, readonly number[]> = {
+  Off: [0, 0, 0],
+  Acoustic: [3, 1, 2],
+  'Bass Booster': [5, 0, 0],
+  'Bass Reducer': [-5, 0, 0],
+  Classical: [2, -1, 2],
+  Dance: [4, 1, 3],
+  Deep: [4, -1, -2],
+  Electronic: [3, -2, 3],
+  Flat: [0, 0, 0],
+  'Hip Hop': [4, 0, 1],
+  Jazz: [2, 1, 2],
+  Latin: [2, 0, 3],
+  Loudness: [4, 0, 4],
+  Lounge: [1, 2, 0],
+  Piano: [0, 2, 2],
+  Pop: [-1, 3, 1],
+  'R&B': [3, 2, 0],
+  Rock: [3, -1, 3],
+  'Small Speakers': [2, 2, -1],
+  'Spoken Word': [-3, 4, -2],
+  'Treble Booster': [0, 0, 5],
+  'Treble Reducer': [0, 0, -5],
+  'Vocal Booster': [-1, 4, 1],
+}
+export function makeSettings(root: Menu, menu: Menu, about: Menu) {
+  const key = 'ipod.settings.v1'
+  let saved: Record<string, string> = {}
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) ?? '{}')
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) saved = parsed
+  } catch {
+    /* Use defaults when storage is unavailable. */
+  }
+  function persist() {
+    try {
+      localStorage.setItem(key, JSON.stringify(saved))
+    } catch {
+      /* Keep changes in memory. */
+    }
+  }
+  function pref(name: string, options: string[], initial = options[0]) {
+    const get = () => (options.includes(saved[name]) ? saved[name] : initial)
+    const set = (value: string) => {
+      saved[name] = value
+      persist()
+    }
+    return { get, set, cycle: () => set(options[(options.indexOf(get()) + 1) % options.length]) }
+  }
+  function toggle(name: string, options = ['Off', 'On'], initial = options[0], id = name): Menu {
+    const p = pref(id, options, initial)
+    return {
+      name,
+      value: p.get,
+      action() {
+        p.cycle()
+        return 'stay'
+      },
+    }
+  }
+  function choices(name: string, options: string[], initial = options[0]): Menu {
+    const p = pref(name, options, initial)
+    return {
+      name,
+      initialIndex: () => options.indexOf(p.get()),
+      children: options.map((value) => ({
+        name: value,
+        value: () => (p.get() === value ? '✓' : ''),
+        action() {
+          p.set(value)
+          return 'back'
+        },
+      })),
+    }
+  }
+  const base = root.children!.slice()
+  const shortcuts = [
+    ...base,
+    ...base.filter((x) => ['Music', 'Extras'].includes(x.name)).flatMap((x) => x.children ?? []),
+  ]
+  const mainRows = shortcuts
+    .filter((x) => x !== menu)
+    .map((x) => toggle(x.name, ['Off', 'On'], base.includes(x) ? 'On' : 'Off', 'menu.' + x.name))
+  function rebuild() {
+    root.children = shortcuts.filter(
+      (x) => x === menu || (saved['menu.' + x.name] ?? (base.includes(x) ? 'On' : 'Off')) === 'On',
+    )
+  }
+  for (const row of mainRows) {
+    const action = row.action!
+    row.action = () => {
+      action()
+      rebuild()
+      return 'stay'
+    }
+  }
+  const main: Menu = {
+    name: 'Main Menu',
+    children: [
+      ...mainRows,
+      {
+        name: 'Reset Main Menu',
+        action() {
+          for (const k of Object.keys(saved)) if (k.startsWith('menu.')) delete saved[k]
+          rebuild()
+          persist()
+          return 'back'
+        },
+      },
+    ],
+  }
+  function level(name: string, initial: number): Menu {
+    return {
+      name,
+      children: [],
+      level: () => Math.max(0, Math.min(100, Number(saved[name] ?? initial) || 0)),
+      adjust(delta) {
+        saved[name] = String(Math.max(0, Math.min(100, this.level!() + delta * 5)))
+        persist()
+      },
+    }
+  }
+  const brightness = level('Brightness', 75),
+    volume = level('Volume Limit', 100)
+  const setVolumeCode: Menu = { name: 'Set Combination', children: [] }
+  const volumeOptions: Menu = {
+    name: 'Volume Limit',
+    children: [setVolumeCode, { name: 'Done', action: () => 'back' }],
+    prepare() {
+      const rows: Menu[] = [setVolumeCode]
+      if (saved.volumeCode)
+        rows.push({
+          name: 'Remove Combination',
+          action() {
+            delete saved.volumeCode
+            persist()
+            return 'back'
+          },
+        })
+      this.children = [...rows, { name: 'Done', action: () => 'back' }]
+    },
+  }
+  const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const zones = [
+    ...new Set([
+      localZone,
+      'UTC',
+      'America/Los_Angeles',
+      'America/Chicago',
+      'America/New_York',
+      'Europe/London',
+      'Europe/Paris',
+      'Asia/Shanghai',
+      'Asia/Tokyo',
+      'Australia/Sydney',
+    ]),
+  ]
+  const zone = () => (zones.includes(saved['Set Time Zone']) ? saved['Set Time Zone'] : localZone)
+  const offset = () => Number(saved.clockOffset) || 0
+  const now = () => new Date(Date.now() + offset())
+  const dateMenu = makeDateSettings(now, zone, (delta) => {
+    saved.clockOffset = String(offset() + delta)
+    persist()
+  })
+  const reset: Menu = {
+    name: 'Reset All Settings',
+    children: [
+      { name: 'Cancel', action: () => 'back' },
+      {
+        name: 'Reset',
+        action() {
+          // Keep a combination-protected cap until its owner unlocks it.
+          saved = saved.volumeCode
+            ? { volumeCode: saved.volumeCode, 'Volume Limit': String(volume.level!()) }
+            : {}
+          rebuild()
+          persist()
+          return 'back'
+        },
+      },
+    ],
+  }
+  menu.children = [
+    about,
+    main,
+    toggle('Shuffle', ['Off', 'Songs', 'Albums']),
+    toggle('Repeat', ['Off', 'One', 'All']),
+    volume,
+    choices(
+      'Backlight Timer',
+      ['Off', '2 Seconds', '5 Seconds', '10 Seconds', '15 Seconds', '20 Seconds', 'Always On'],
+      'Always On',
+    ),
+    brightness,
+    choices('Audiobooks', ['Slower', 'Normal', 'Faster'], 'Normal'),
+    choices('EQ', Object.keys(equalizers)),
+    toggle('Compilations'),
+    toggle('Sound Check'),
+    toggle('Clicker', ['Off', 'On'], 'On'),
+    {
+      name: 'Date & Time',
+      children: [
+        choices('Set Time Zone', zones, localZone),
+        dateMenu,
+        toggle('Time', ['12-hour', '24-hour']),
+        toggle('Time in Title'),
+      ],
+    },
+    {
+      name: 'Contacts',
+      children: [
+        toggle('Sort', ['First Last', 'Last, First']),
+        toggle('Display', ['First Last', 'Last, First']),
+      ],
+    },
+    choices('Language', ['English', '简体中文']),
+    {
+      name: 'Legal',
+      notice:
+        'iPod is a trademark of Apple Inc. This independent recreation is built with Three.js, licensed under the MIT License.',
+    },
+    reset,
+  ]
+  rebuild()
+  return {
+    volume,
+    volumeOptions,
+    setVolumeCode,
+    get volumeCode() {
+      return saved.volumeCode ?? ''
+    },
+    saveVolumeCode(code: string) {
+      saved.volumeCode = code
+      persist()
+    },
+    get compilations() {
+      return saved.Compilations === 'On'
+    },
+    get shuffle() {
+      return saved.Shuffle ?? 'Off'
+    },
+    get repeat() {
+      return saved.Repeat ?? 'Off'
+    },
+    get volumeLimit() {
+      return volume.level!() / 100
+    },
+    get brightness() {
+      return brightness.level!() / 100
+    },
+    get light() {
+      return saved['Backlight Timer'] ?? 'Always On'
+    },
+    get clicker() {
+      return saved.Clicker !== 'Off'
+    },
+    get eq() {
+      return equalizers[saved.EQ] ?? equalizers.Off
+    },
+    get soundCheck() {
+      return saved['Sound Check'] === 'On'
+    },
+    get audiobookRate() {
+      return saved.Audiobooks === 'Faster' ? 1.25 : saved.Audiobooks === 'Slower' ? 0.75 : 1
+    },
+    get titleClock() {
+      return saved['Time in Title'] === 'On'
+    },
+    get hour24() {
+      return saved.Time === '24-hour'
+    },
+    get zone() {
+      return zone()
+    },
+    now,
+    label: (s: string) => (saved.Language === '简体中文' ? (chineseLabels.get(s) ?? s) : s),
+  }
+}
+export type Settings = ReturnType<typeof makeSettings>

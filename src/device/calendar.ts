@@ -38,8 +38,18 @@ export function makeCalendar() {
     cycleAlarm() {
       mode = (mode + 1) % modes.length
     },
-    open() {
-      selected = new Date()
+    open(now = new Date(), timeZone?: string) {
+      const parts = Object.fromEntries(
+        new Intl.DateTimeFormat('en-US', {
+          timeZone,
+          year: 'numeric',
+          month: 'numeric',
+          day: 'numeric',
+        })
+          .formatToParts(now)
+          .map((p) => [p.type, Number(p.value)]),
+      )
+      selected = new Date(parts.year, parts.month - 1, parts.day, 12)
     },
     step(delta: number) {
       selected.setDate(selected.getDate() + delta)

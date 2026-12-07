@@ -10,6 +10,18 @@ export function bindSpectrum(
   const edges = new Uint16Array(bands + 1)
   let context: AudioContext | undefined
   let analyser: AnalyserNode | undefined
+  let filters: BiquadFilterNode[] = []
+  let gain: GainNode | undefined
+  let levels: readonly number[] = [0, 0, 0],
+    gainDb = 0
+  function configure(eq: readonly number[], db: number) {
+    levels = eq
+    gainDb = db
+    filters.forEach((filter, i) => {
+      filter.gain.value = eq[i]
+    })
+    if (gain) gain.gain.value = 10 ** (db / 20)
+  }
   const bins = new Uint8Array(1024)
   let previousLeft = ''
   let previousRight = ''
@@ -69,7 +81,7 @@ export function bindSpectrum(
 
   // Start from the Play gesture. Attach the media element only after the context
   // runs, so browsers that block Web Audio can still use ordinary MP3 playback.
-  return async function enable() {
+  async function enable() {
     if (!ctx || !window.AudioContext) return
     try {
       context ??= new AudioContext()
@@ -86,11 +98,23 @@ export function bindSpectrum(
         )
       }
       node.connect(context.destination)
-      context.createMediaElementSource(audio).connect(node)
+      let output: AudioNode = context.createMediaElementSource(audio)
+      filters = [160, 1100, 4500].map((frequency, i) => {
+        const filter = context!.createBiquadFilter()
+        filter.type = (['lowshelf', 'peaking', 'highshelf'] as const)[i]
+        filter.frequency.value = frequency
+        output.connect(filter)
+        output = filter
+        return filter
+      })
+      gain = context.createGain()
+      configure(levels, gainDb)
+      output.connect(gain).connect(node)
       analyser = node
       sync()
     } catch {
       canvas.hidden = true
     }
   }
+  return { enable, configure }
 }

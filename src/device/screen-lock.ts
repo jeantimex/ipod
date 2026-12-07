@@ -33,6 +33,7 @@ export function makeScreenLock(repaint: () => void) {
   const enable: Menu = { name: 'Turn Screen Lock On', children: [] }
   const menu: Menu = { name: 'Screen Lock', children: [setup, enable] }
   let mode: Mode = locked ? 'unlock' : 'closed'
+  let prompt: { expected: string; done: (input: string) => void } | undefined
   let digits = [0, 0, 0, 0],
     cursor = 0,
     cancel = false,
@@ -68,6 +69,10 @@ export function makeScreenLock(repaint: () => void) {
   return {
     menu,
     panel,
+    requestCode(expected: string, done: (input: string) => void) {
+      prompt = { expected, done }
+      enter(expected ? 'old' : 'new')
+    },
     get active() {
       return mode !== 'closed'
     },
@@ -87,7 +92,10 @@ export function makeScreenLock(repaint: () => void) {
         cursor = Math.max(0, Math.min(3, cursor + delta))
     },
     back() {
-      if (!locked) enter('closed')
+      if (!locked) {
+        prompt = undefined
+        enter('closed')
+      }
     },
     select() {
       if (retryTimer !== undefined) return
@@ -104,12 +112,17 @@ export function makeScreenLock(repaint: () => void) {
         return
       }
       const input = digits.join('')
-      if (mode === 'new') {
+      if (prompt && (!prompt.expected || prompt.expected === input)) {
+        const { done } = prompt
+        prompt = undefined
+        enter('closed')
+        done(input)
+      } else if (!prompt && mode === 'new') {
         code = input
         setup.name = 'Change Combination'
         save()
         enter('closed')
-      } else if (input !== code) {
+      } else if (prompt || input !== code) {
         const retryMode = mode
         retryTimer = window.setTimeout(() => {
           enter(retryMode)

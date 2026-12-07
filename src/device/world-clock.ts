@@ -102,7 +102,7 @@ function clockFace(hourAngle: number, minuteAngle: number, night: boolean, place
   return face
 }
 
-export function drawClockRow(row: HTMLElement, item: Menu, now: Date) {
+export function drawClockRow(row: HTMLElement, item: Menu, now: Date, hour24 = false) {
   const zone = item.zone
   if (!zone) {
     row.replaceChildren(clockFace(46, 314, false, true), item.name)
@@ -127,7 +127,10 @@ export function drawClockRow(row: HTMLElement, item: Menu, now: Date) {
   const minute = Number(parts.minute)
   row.replaceChildren(clockFace(hour * 30 + minute / 2, minute * 6, hour < 6 || hour >= 18))
   const city = document.createElement('span')
-  city.textContent = `${parts.hour}:${parts.minute} ${parts.dayPeriod}\n${item.name}`
+  const time = hour24
+    ? `${String(hour).padStart(2, '0')}:${parts.minute}`
+    : `${parts.hour}:${parts.minute} ${parts.dayPeriod}`
+  city.textContent = `${time}\n${item.name}`
   const date = document.createElement('span')
   date.className = 'lcd-clock-date'
   date.textContent = `${parts.weekday}\n${parts.month} ${parts.day} ${parts.year}`
