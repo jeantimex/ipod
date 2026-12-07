@@ -1,4 +1,5 @@
-﻿import type { Song } from './library'
+import type { MusicSpectrum } from './music-spectrum'
+import type { Song } from './library'
 
 function mix<T>(items: T[]) {
   const copy = items.slice()
@@ -9,7 +10,7 @@ function mix<T>(items: T[]) {
   return copy
 }
 
-export function makeMusicQuiz(repaint: () => void) {
+export function makeMusicQuiz(repaint: () => void, spectrum: MusicSpectrum) {
   const panel = document.createElement('section')
   panel.className = 'lcd-quiz'
   const prompt = document.createElement('div')
@@ -17,6 +18,7 @@ export function makeMusicQuiz(repaint: () => void) {
   const footer = document.createElement('footer')
   panel.append(prompt, answers, footer)
   const audio = new Audio()
+  const enableSpectrum = spectrum.connect(audio)
   let library: Song[] = [],
     deck: Song[] = [],
     choices: Song[] = []
@@ -67,6 +69,7 @@ export function makeMusicQuiz(repaint: () => void) {
     repaint()
   }
   function play() {
+    void enableSpectrum()
     const token = generation
     void audio.play().catch((error: Error) => {
       if (token === generation && error.name !== 'AbortError') fail()

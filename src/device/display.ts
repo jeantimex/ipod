@@ -1,3 +1,4 @@
+import { bindSpectrum } from './music-spectrum'
 import * as T from 'three'
 import type { PlaceMesh } from './materials'
 import { makeLcdSurface } from './lcd-surface'
@@ -173,7 +174,11 @@ export function addDisplay(
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
   const lock = makeScreenLock(() => refresh())
   const quizMenu: Menu = { name: 'Music Quiz', children: [] }
-  const quiz = makeMusicQuiz(() => refresh())
+  const spectrum = bindSpectrum(
+    document.querySelector<HTMLCanvasElement>('#music-spectrum')!,
+    waveColor,
+  )
+  const quiz = makeMusicQuiz(() => refresh(), spectrum)
   let resumeMusic = false
   const {
     search,
@@ -195,7 +200,7 @@ export function addDisplay(
   announce.className = 'lcd-announcement'
   announce.setAttribute('role', 'status')
   document.body.append(announce)
-  const player = makeMusicPlayer(() => refresh(), waveColor, settings)
+  const player = makeMusicPlayer(() => refresh(), spectrum, settings)
   const tick = () => {
     if (settings.clicker) playWheelTick()
   }

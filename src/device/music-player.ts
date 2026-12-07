@@ -1,5 +1,5 @@
 import type { Song } from './library'
-import { bindSpectrum } from './music-spectrum'
+import type { MusicSpectrum } from './music-spectrum'
 import type { Settings } from './settings'
 
 function shuffled<T>(items: T[]) {
@@ -11,17 +11,9 @@ function shuffled<T>(items: T[]) {
   return result
 }
 
-export function makeMusicPlayer(
-  onChange: () => void,
-  waveColor: (layer: number) => string,
-  settings: Settings,
-) {
+export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, settings: Settings) {
   const audio = new Audio()
-  const spectrum = bindSpectrum(
-    audio,
-    document.querySelector<HTMLCanvasElement>('#music-spectrum')!,
-    waveColor,
-  )
+  const enableSpectrum = spectrum.connect(audio, true)
   audio.preload = 'none'
   audio.volume = 0.5
   let queue: Song[] = []
@@ -97,7 +89,7 @@ export function makeMusicPlayer(
 
   function play() {
     error = ''
-    void spectrum.enable()
+    void enableSpectrum()
     void audio.play().catch((cause: Error) => {
       if (cause.name === 'AbortError') return
       error = 'Unable to play'

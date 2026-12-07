@@ -1,10 +1,6 @@
 // Live counterpart to the music project's mirrored spectrum: bass at the centre,
 // logarithmic bands towards the edges and a short reflection below each bar.
-export function bindSpectrum(
-  audio: HTMLAudioElement,
-  canvas: HTMLCanvasElement,
-  waveColor: (layer: number) => string,
-) {
+export function bindSpectrum(canvas: HTMLCanvasElement, waveColor: (layer: number) => string) {
   const ctx = canvas.getContext('2d')
   const bands = 48
   const edges = new Uint16Array(bands + 1)
@@ -23,18 +19,30 @@ export function bindSpectrum(
     if (gain) gain.gain.value = 10 ** (db / 20)
   }
   const bins = new Uint8Array(1024)
+  const heights = new Float32Array(bands)
+  const dropMs = 320,
+    fadeMs = 220
+  let releaseStart: number | undefined
   let previousLeft = ''
   let previousRight = ''
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
-  let playing = false
+  const playing = new Set<HTMLAudioElement>()
   let frame = 0
   let lastDraw = -Infinity
 
   function draw(now: number) {
+    const elapsed = releaseStart === undefined ? 0 : Math.max(0, now - releaseStart)
+    if (releaseStart !== undefined && elapsed >= dropMs + fadeMs) {
+      canvas.hidden = true
+      releaseStart = undefined
+      return
+    }
     frame = requestAnimationFrame(draw)
     if (!analyser || !ctx || now - lastDraw < (reducedMotion.matches ? 200 : 32)) return
     lastDraw = now
-    analyser.getByteFrequencyData(bins)
+    if (releaseStart === undefined) analyser.getByteFrequencyData(bins)
+    const lift = (1 - Math.min(1, elapsed / dropMs)) ** 2
+    const alpha = 1 - Math.max(0, elapsed - dropMs) / fadeMs
     const half = canvas.width / 2
     const slot = half / bands
     const baseline = canvas.height * 0.8
@@ -50,10 +58,13 @@ export function bindSpectrum(
       previousRight = right
     }
     for (let i = 0; i < bands; i++) {
-      let peak = 0
-      for (let j = edges[i]; j < edges[i + 1]; j++) peak = Math.max(peak, bins[j])
-      const height = 2 + (peak / 255) ** 2 * (baseline - 3)
-      const opacity = Math.min(1, (bands - i) / 6)
+      if (releaseStart === undefined) {
+        let peak = 0
+        for (let j = edges[i]; j < edges[i + 1]; j++) peak = Math.max(peak, bins[j])
+        heights[i] = (peak / 255) ** 2 * (baseline - 3)
+      }
+      const height = 2 + heights[i] * lift
+      const opacity = alpha * Math.min(1, (bands - i) / 6)
       for (const x of [half + i * slot, half - (i + 1) * slot]) {
         ctx.globalAlpha = opacity
         ctx.fillRect(x + 1, baseline - height, slot - 2, height)
@@ -64,57 +75,87 @@ export function bindSpectrum(
   }
   function sync() {
     cancelAnimationFrame(frame)
-    canvas.hidden = !playing || !analyser || document.hidden
-    if (!canvas.hidden) frame = requestAnimationFrame(draw)
-  }
-  audio.addEventListener('playing', () => {
-    playing = true
-    sync()
-  })
-  for (const event of ['pause', 'waiting', 'ended', 'emptied', 'error']) {
-    audio.addEventListener(event, () => {
-      playing = false
-      sync()
-    })
+    if (
+      !analyser ||
+      document.hidden ||
+      (!playing.size && (canvas.hidden || reducedMotion.matches))
+    ) {
+      releaseStart = undefined
+      canvas.hidden = true
+      return
+    }
+    if (playing.size) {
+      releaseStart = undefined
+      canvas.hidden = false
+    } else {
+      // Pause and ended can arrive together. Release once from the last audible frame.
+      releaseStart ??= performance.now()
+    }
+    frame = requestAnimationFrame(draw)
   }
   document.addEventListener('visibilitychange', sync)
 
   // Start from the Play gesture. Attach the media element only after the context
   // runs, so browsers that block Web Audio can still use ordinary MP3 playback.
-  async function enable() {
-    if (!ctx || !window.AudioContext) return
-    try {
-      context ??= new AudioContext()
-      if (context.state !== 'running') await context.resume()
-      if (analyser) return
-      const node = context.createAnalyser()
-      node.fftSize = bins.length * 2
-      node.smoothingTimeConstant = 0.78
-      for (let i = 0; i <= bands; i++) {
-        const hz = 40 * (14000 / 40) ** (i / bands)
-        edges[i] = Math.min(
-          bins.length,
-          Math.max(i ? edges[i - 1] + 1 : 1, Math.round((hz * node.fftSize) / context.sampleRate)),
-        )
-      }
-      node.connect(context.destination)
-      let output: AudioNode = context.createMediaElementSource(audio)
-      filters = [160, 1100, 4500].map((frequency, i) => {
-        const filter = context!.createBiquadFilter()
-        filter.type = (['lowshelf', 'peaking', 'highshelf'] as const)[i]
-        filter.frequency.value = frequency
-        output.connect(filter)
-        output = filter
-        return filter
-      })
-      gain = context.createGain()
-      configure(levels, gainDb)
-      output.connect(gain).connect(node)
-      analyser = node
+  function connect(audio: HTMLAudioElement, equalize = false) {
+    let connected = false
+    audio.addEventListener('playing', () => {
+      playing.add(audio)
       sync()
-    } catch {
-      canvas.hidden = true
+    })
+    for (const event of ['pause', 'waiting', 'ended', 'emptied', 'error']) {
+      audio.addEventListener(event, () => {
+        playing.delete(audio)
+        sync()
+      })
+    }
+    return async function enable() {
+      if (!ctx || !window.AudioContext) return
+      try {
+        context ??= new AudioContext()
+        if (context.state !== 'running') await context.resume()
+        if (connected) return
+        if (!analyser) {
+          const node = context.createAnalyser()
+          node.fftSize = bins.length * 2
+          node.smoothingTimeConstant = 0.78
+          for (let i = 0; i <= bands; i++) {
+            const hz = 40 * (14000 / 40) ** (i / bands)
+            edges[i] = Math.min(
+              bins.length,
+              Math.max(
+                i ? edges[i - 1] + 1 : 1,
+                Math.round((hz * node.fftSize) / context.sampleRate),
+              ),
+            )
+          }
+          node.connect(context.destination)
+          analyser = node
+        }
+        let output: AudioNode = context.createMediaElementSource(audio)
+        if (equalize) {
+          filters = [160, 1100, 4500].map((frequency, i) => {
+            const filter = context!.createBiquadFilter()
+            filter.type = (['lowshelf', 'peaking', 'highshelf'] as const)[i]
+            filter.frequency.value = frequency
+            output.connect(filter)
+            output = filter
+            return filter
+          })
+          gain = context.createGain()
+          configure(levels, gainDb)
+          output.connect(gain)
+          output = gain
+        }
+        output.connect(analyser)
+        connected = true
+        sync()
+      } catch {
+        sync()
+      }
     }
   }
-  return { enable, configure }
+  return { connect, configure }
 }
+
+export type MusicSpectrum = ReturnType<typeof bindSpectrum>
