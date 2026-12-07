@@ -140,6 +140,22 @@ export function makeWaves(onAtlasSettled: () => void) {
     particles.frustumCulled = false
     particles.renderOrder = -100 + layer
     group.add(particles)
+    // Sample the same wave patch as the particles, with a feathered water surface beneath them.
+    const waterGeometry = new T.PlaneGeometry(1, 1, 160, 32).translate(0.5, 0.5, 0)
+    const waterMaterial = new T.ShaderMaterial({
+      uniforms: material.uniforms,
+      defines: { WATER_SURFACE: 1 },
+      vertexShader,
+      fragmentShader,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+      transparent: true,
+      depthWrite: false,
+    })
+    const water = new T.Mesh(waterGeometry, waterMaterial)
+    water.frustumCulled = false
+    water.renderOrder = -102 + layer
+    group.add(water)
     // Screen-facing triangles retain subpixel positioning during drift and tilt.
     // Draw glyphs after both streams so bright particles cannot flash over them.
     const centers: number[] = [],
@@ -166,8 +182,13 @@ export function makeWaves(onAtlasSettled: () => void) {
     quads.setAttribute('corner', new T.Float32BufferAttribute(corners, 2))
     quads.setAttribute('glyph', new T.Float32BufferAttribute(symbols, 1))
     quads.setIndex(indices)
+    const noteColors = colors[1 - layer]
     const noteMaterial = new T.ShaderMaterial({
-      uniforms: material.uniforms,
+      uniforms: {
+        ...material.uniforms,
+        lightHue: noteColors.lightHue,
+        darkHue: noteColors.darkHue,
+      },
       defines: { NOTE_QUAD: 1 },
       vertexShader: material.vertexShader,
       fragmentShader: material.fragmentShader,
@@ -179,5 +200,27 @@ export function makeWaves(onAtlasSettled: () => void) {
     notes.renderOrder = -90 + layer
     group.add(notes)
   }
-  return { group, time, aspect, viewportHeight, pixelRatio, theme, rotation, advance, ripple }
+  const mixedHue = new T.Color()
+  function displayHue(layer: number) {
+    const { lightHue, darkHue } = colors[layer]
+    // The wave uniforms already contain display RGB. Pack those channels without another gamma conversion.
+    return (
+      '#' +
+      mixedHue
+        .lerpColors(lightHue.value, darkHue.value, theme.value)
+        .getHexString(T.LinearSRGBColorSpace)
+    )
+  }
+  return {
+    group,
+    time,
+    aspect,
+    viewportHeight,
+    pixelRatio,
+    theme,
+    rotation,
+    advance,
+    ripple,
+    displayHue,
+  }
 }

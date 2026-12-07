@@ -97,8 +97,9 @@ export function bindClickWheel(
       if (moved || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) return
       if (startLocal.length() < wheel.centerRadius) device.select()
       else if (startLocal.y > Math.abs(startLocal.x)) device.back()
-      else if (startLocal.x < -Math.abs(startLocal.y)) device.step(-1)
-      else if (startLocal.x >= Math.abs(startLocal.y)) device.step(1)
+      else if (startLocal.x < -Math.abs(startLocal.y)) device.skip(-1)
+      else if (startLocal.x >= Math.abs(startLocal.y)) device.skip(1)
+      else device.togglePlayback()
     },
     true,
   )

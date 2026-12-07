@@ -19,11 +19,13 @@ An interactive 3D recreation of the 2005 fifth-generation iPod, built with Three
 
 With the viewer focused, use the Up and Down arrow keys to browse, Enter to select, and Escape to go back. The menu uses HTML rendered onto the LCD texture, with a DOM snapshot fallback for browsers without native HTML-in-canvas support.
 
-## Run locally
+## Developer quick start
 
-Use Node.js 20.19+ on the 20.x line, or 22.12 and later, and a browser with WebGL 2 support. From the repository root, run
+Use Node.js 20.19+ on the 20.x line, or 22.12 and later, and a browser with WebGL 2 support.
 
 ```sh
+git clone https://github.com/jeantimex/ipod.git
+cd ipod
 npm ci
 npm run dev
 ```
@@ -34,6 +36,44 @@ Open the local URL printed by Vite. To type-check the project, build it into `di
 npm run build
 npm run preview
 ```
+
+## Add your first album
+
+A fresh checkout includes an empty `public/music/` directory with a tracked `.gitkeep`. You can run the viewer immediately. To play a song, create `public/music/my-album/` and copy your MP3 and cover image into it. This example uses the following filenames.
+
+```text
+public/music/
+  .gitkeep
+  library.json
+  my-album/
+    01-opening.mp3
+    cover.jpg
+```
+
+Create `public/music/library.json` with the following contents, substituting your own metadata and filenames.
+
+```json
+[
+  {
+    "title": "Opening",
+    "artist": "Your Artist",
+    "album": "My Album",
+    "track": 1,
+    "file": "music/my-album/01-opening.mp3",
+    "cover": "music/my-album/cover.jpg"
+  }
+]
+```
+
+Save the file, reload the viewer, and open **Music → Artists → Your Artist → My Album → Opening**. Press the center button to play. On **Now Playing**, turn the wheel to change volume and press the bottom button to pause or resume.
+
+To expand the library, append one JSON object per track. All six fields are required. Use nonempty strings for the text fields and a positive integer for `track`. Write `file` and `cover` relative to `public/`, starting with `music/`. Tracks on the same album can share a cover.
+
+**Songs** follows the JSON array order. **Artists** groups by artist name. **Albums** follows each album’s first appearance in the array and sorts its songs by track number. The viewer reads the catalog on page load, so refreshing picks up edits during development.
+
+To include a track in **Music → Playlists**, add the optional field `"language": "en"` for **English Songs** or `"language": "zh"` for **Chinese Songs**. Both playlists follow catalog order.
+
+If **Songs** stays empty, open `music/library.json` relative to the viewer URL and check the browser console for a catalog warning. If a song appears but fails to play, open its `file` path relative to the same URL and check that the filename and capitalization match.
 
 ## Project layout
 
@@ -46,7 +86,9 @@ Run `npm run format` to format the project or `npm run format:check` to check it
 
 ## Deploy to GitHub Pages
 
-Run `npm run deploy` from a checkout with push access to this repository. It builds the viewer for the `/ipod/` project path and publishes the contents of `dist/` to the `gh-pages` branch. GitHub Pages serves the root of that branch.
+From the checkout containing the library you want to publish, run `npm run deploy` with push access to its GitHub remote. The script builds for the `/ipod/` project path and publishes `dist/` to the `gh-pages` branch. For a fork with a different repository name, update the deploy script’s `--base=/ipod/` to match its Pages path. In the repository’s Pages settings, select the root of `gh-pages` as the publishing source.
+
+Git ignores the local catalog, music and artwork on source branches. Vite copies them into the build, so deploying from a populated checkout publishes those files to the public site **and to the history of the `gh-pages` branch**. Deploying from an empty checkout publishes an empty library.
 
 ## License
 

@@ -2,43 +2,85 @@ import * as T from 'three'
 import type { PlaceMesh } from './materials'
 import { makeLcdSurface } from './lcd-surface'
 import { playWheelTick } from './wheel-audio'
+import { makeMusicPlayer } from './music-player'
+import { loadLibrary, type Song } from './library'
 import './lcd.css'
+import '@fontsource/source-sans-3/latin-600.css'
 
 // The reference LCD fits nine menu rows below the title bar.
 const visibleRows = 9
-const sections: Record<string, string[]> = {
-  iPod: ['Music', 'Photos', 'Videos', 'Extras', 'Settings', 'Shuffle Songs', 'Now Playing'],
-  Music: ['Playlists', 'Artists', 'Albums', 'Songs', 'Genres', 'Composers'],
-  Artists: [
-    'Air',
-    'Alicia Keys',
-    'Beck',
-    'Björk',
-    'Boards of Canada',
-    'Cat Power',
-    'Daft Punk',
-    'David Bowie',
-    'De La Soul',
-    'Elliott Smith',
-    'Feist',
-    'Gorillaz',
-    'Interpol',
-    'J Dilla',
-    'Kate Bush',
-    'Lauryn Hill',
-    'Massive Attack',
-    'Miles Davis',
-    'Nina Simone',
-    'OutKast',
-    'Portishead',
-    'Radiohead',
-    'Sade',
-    'Zero 7',
-  ],
-  Photos: ['Photo Library'],
-  Videos: ['Movies', 'Music Videos', 'TV Shows', 'Video Podcasts'],
-  Extras: ['Clock', 'Calendars', 'Contacts', 'Notes', 'Games'],
-  Settings: ['About'],
+interface Menu {
+  name: string
+  children?: Menu[]
+  songs?: Song[]
+}
+
+function albums(tracks: Song[]): Menu[] {
+  return Array.from(new Set(tracks.map((song) => song.album)), (name) => ({
+    name,
+    songs: tracks.filter((song) => song.album === name).sort((a, b) => a.track - b.track),
+  }))
+}
+
+function createMenus() {
+  const artistMenu: Menu = { name: 'Artists', children: [] }
+  const albumMenu: Menu = { name: 'Albums', children: [] }
+  const songMenu: Menu = { name: 'Songs', songs: [] }
+  const english: Menu = { name: 'English Songs', songs: [] }
+  const chinese: Menu = { name: 'Chinese Songs', songs: [] }
+  const music: Menu = {
+    name: 'Music',
+    children: [
+      { name: 'Playlists', children: [english, chinese] },
+      artistMenu,
+      albumMenu,
+      songMenu,
+      { name: 'Genres' },
+      { name: 'Composers' },
+    ],
+  }
+  const shuffleSongs: Menu = { name: 'Shuffle Songs' }
+  const nowPlaying: Menu = { name: 'Now Playing' }
+  const rootMenu: Menu = {
+    name: 'iPod',
+    children: [
+      music,
+      { name: 'Photos', children: [{ name: 'Photo Library' }] },
+      {
+        name: 'Videos',
+        children: ['Movies', 'Music Videos', 'TV Shows', 'Video Podcasts'].map((name) => ({
+          name,
+        })),
+      },
+      {
+        name: 'Extras',
+        children: ['Clock', 'Calendars', 'Contacts', 'Notes', 'Games'].map((name) => ({ name })),
+      },
+      { name: 'Settings', children: [{ name: 'About' }] },
+      shuffleSongs,
+      nowPlaying,
+    ],
+  }
+
+  return {
+    rootMenu,
+    nowPlaying,
+    shuffleSongs,
+    songMenu,
+    setLibrary(songs: Song[]) {
+      songMenu.songs = songs
+      english.songs = songs.filter((song) => song.language === 'en')
+      chinese.songs = songs.filter((song) => song.language === 'zh')
+      albumMenu.children = albums(songs)
+      const artists = Array.from(new Set(songs.map((song) => song.artist))).sort((a, b) =>
+        a.localeCompare(b),
+      )
+      artistMenu.children = artists.map((name) => ({
+        name,
+        children: albums(songs.filter((song) => song.artist === name)),
+      }))
+    },
+  }
 }
 
 export function addDisplay(
@@ -47,13 +89,17 @@ export function addDisplay(
   faceZ: number,
   faceplate: T.MeshPhysicalMaterial,
   onPaint: () => void,
+  waveColor: (layer: number) => string,
 ) {
   const root = document.createElement('div')
   root.className = 'ipod-lcd'
   const header = document.createElement('header')
   const title = document.createElement('span'),
     battery = document.createElement('i')
-  header.append(title, battery)
+  const state = document.createElement('span')
+  state.className = 'lcd-play-state'
+  state.setAttribute('aria-hidden', 'true')
+  header.append(state, title, battery)
   const list = document.createElement('ul')
   const body = document.createElement('div')
   body.className = 'lcd-menu-body'
@@ -74,18 +120,32 @@ export function addDisplay(
     roughness: faceplate.roughness,
   })
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
-  const history = [{ name: 'iPod', index: 0, first: 0 }]
+  const { rootMenu, nowPlaying, shuffleSongs, songMenu, setLibrary } = createMenus()
+  const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
   const announce = document.createElement('span')
   announce.className = 'lcd-announcement'
   announce.setAttribute('role', 'status')
   document.body.append(announce)
+  const player = makeMusicPlayer(() => refresh(), waveColor)
+  root.append(player.panel)
   function refresh(direction?: 'forward' | 'back') {
     const page = current()
-    const { name, index } = page
+    const { menu, index } = page
+    const { name } = menu
     title.textContent = name
+    state.dataset.state = player.active ? (player.paused ? 'paused' : 'playing') : 'idle'
+    body.hidden = menu === nowPlaying && player.active
+    player.panel.hidden = !body.hidden
+    if (body.hidden) {
+      player.render()
+      announce.textContent = player.panel.textContent
+      lcd.requestPaint(direction)
+      return
+    }
     list.replaceChildren()
-    const items = sections[name] ?? []
+    const items =
+      menu.songs?.map((song) => song.title) ?? menu.children?.map((child) => child.name) ?? []
     // Keep the window still until the highlight crosses its top or bottom edge.
     page.first = T.MathUtils.clamp(page.first, Math.max(0, index - visibleRows + 1), index)
     track.hidden = items.length <= visibleRows
@@ -98,7 +158,7 @@ export function addDisplay(
       const row = document.createElement('li')
       row.textContent = label
       row.classList.toggle('selected', i === index)
-      if (sections[label] || name === 'Artists') {
+      if (menu.children?.[i].children || menu.children?.[i].songs) {
         const arrow = document.createElement('span')
         arrow.className = 'lcd-menu-arrow'
         arrow.setAttribute('aria-hidden', 'true')
@@ -110,7 +170,7 @@ export function addDisplay(
       const message = document.createElement('li')
       message.textContent =
         name === 'Now Playing' || name === 'Shuffle Songs'
-          ? 'No songs loaded'
+          ? 'No song selected'
           : name === 'About'
             ? 'iPod · 5th generation'
             : 'No items'
@@ -120,28 +180,54 @@ export function addDisplay(
     lcd.requestPaint(direction)
   }
   refresh()
+  void loadLibrary().then((songs) => {
+    setLibrary(songs)
+    refresh()
+  })
+  // Redraw the cached LCD texture once the display font is available.
+  void document.fonts.load('600 34px "Source Sans 3"').then(
+    () => lcd.requestPaint(),
+    () => {},
+  )
+  function step(delta: number) {
+    if (current().menu === nowPlaying && player.active) {
+      player.turn(delta)
+      return
+    }
+    const page = current(),
+      count = page.menu.songs?.length ?? page.menu.children?.length
+    if (!count) return
+    const next = T.MathUtils.clamp(page.index + delta, 0, count - 1)
+    if (next === page.index) return
+    page.index = next
+    playWheelTick()
+    refresh()
+  }
   return {
-    step(delta: number) {
-      const page = current(),
-        count = sections[page.name]?.length
-      if (!count) return
-      const next = T.MathUtils.clamp(page.index + delta, 0, count - 1)
-      if (next === page.index) return
-      page.index = next
-      playWheelTick()
-      refresh()
+    step,
+    togglePlayback: player.toggle,
+    skip(delta: number) {
+      if (player.active) player.skip(delta)
+      else step(delta)
     },
     select() {
-      const page = current(),
-        name = sections[page.name]?.[page.index]
-      if (name) {
-        playWheelTick()
-        history.push({ name, index: 0, first: 0 })
-        refresh('forward')
+      if (current().menu === nowPlaying && player.active) {
+        player.toggleSeek()
+        return
       }
+      const page = current()
+      const child = page.menu.children?.[page.index]
+      const tracks = child === shuffleSongs ? songMenu.songs : page.menu.songs
+      if (!tracks?.length && !child) return
+      playWheelTick()
+      if (tracks?.length)
+        player.start(tracks, child === shuffleSongs ? 0 : page.index, child === shuffleSongs)
+      history.push({ menu: tracks?.length ? nowPlaying : child!, index: 0, first: 0 })
+      refresh('forward')
     },
     back() {
       if (history.length > 1) {
+        if (current().menu === nowPlaying) player.resetBar()
         playWheelTick()
         history.pop()
         refresh('back')

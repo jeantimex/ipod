@@ -31,11 +31,14 @@ export function startViewer(
       viewDirty = true
     })
   let displayReady = false
-  const device = makeIpod(() => {
-    displayReady = true
-    reflection.invalidate()
-    viewDirty = true
-  })
+  const device = makeIpod(
+    () => {
+      displayReady = true
+      reflection.invalidate()
+      viewDirty = true
+    },
+    (layer) => waves.displayHue(layer),
+  )
   scene.add(device.model)
   device.model.traverse((part) => {
     if (
@@ -132,6 +135,10 @@ export function startViewer(
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       device.step(e.key === 'ArrowDown' ? 1 : -1)
+    } else if (e.key === ' ' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault()
+      if (e.key === ' ') device.togglePlayback()
+      else device.skip(e.key === 'ArrowLeft' ? -1 : 1)
     } else if (e.key === 'Enter' || e.key === 'Escape' || e.key === 'Backspace') {
       e.preventDefault()
       if (e.key === 'Enter') device.select()
@@ -168,19 +175,24 @@ export function startViewer(
     const margin = T.MathUtils.clamp(Math.min(w, h) * 0.045, 12, 40)
     const stageRect = stage.getBoundingClientRect()
     const footerTop = document.getElementById('reset-view')!.getBoundingClientRect().top
-    const footerSpace = matchMedia('(max-aspect-ratio: 1/1)').matches
-      ? stageRect.bottom - footerTop
+    // The canvas fills the viewport. Frame the device between the portrait overlays.
+    const portrait = h >= w
+    const topSpace = portrait
+      ? document.querySelector<HTMLElement>('.caption')!.getBoundingClientRect().bottom -
+        stageRect.top
       : 0
-    const scale = Math.min(
+    const footerSpace = portrait ? stageRect.bottom - footerTop : 0
+    const fittedScale = Math.min(
       Math.max(1, w - 2 * margin) / bodySize.x,
-      Math.max(1, h - footerSpace - 2 * margin) / bodySize.y,
+      Math.max(1, h - topSpace - footerSpace - 2 * margin) / bodySize.y,
     )
+    const scale = fittedScale * 0.855
     const frontDistance = homeDistance - homeBounds.max.z
     waves.viewportHeight.value = h
     waves.aspect.value = aspect
     camera.aspect = aspect
     camera.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * scale * frontDistance)))
-    camera.setViewOffset(w, h, 0, footerSpace / 2, w, h)
+    camera.updateProjectionMatrix()
     const { gestureCamera } = orbit
     gestureCamera.aspect = aspect
     gestureCamera.fov = camera.fov

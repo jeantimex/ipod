@@ -11,6 +11,18 @@ uniform mat4 rotation;
   varying float entryFade;
 #endif
 varying float energy,seed,note,tilt;
+varying float glint;
+#ifdef WATER_SURFACE
+  varying vec2 surfaceCoord;
+#endif
+// Sum directional swells and their height gradients for coherent lighting.
+void swell(vec2 p, vec2 direction, float frequency, float amplitude, float offset,
+           inout vec3 displacement, inout vec2 slope) {
+  float angle=dot(p,direction)*frequency-time*sqrt(1.8*frequency)+offset;
+  displacement.xz+=direction*(.55*amplitude*cos(angle));
+  displacement.y+=amplitude*sin(angle);
+  slope+=direction*(amplitude*frequency*cos(angle));
+}
 void main(){
   seed=position.z;
   note=0.;
@@ -24,15 +36,28 @@ void main(){
     entryFade=smoothstep(0.,.045,min(fract(progress),1.-fract(progress)));
   #endif
   float x=(fract(progress)-.5)*2.8;
+  #ifdef WATER_SURFACE
+    // The continuous mesh stays in place while the particles drift over it.
+    x=(position.x-.5)*2.8;
+    surfaceCoord=position.xy;
+  #endif
   float u=x*clamp(aspect,.8,2.2);
   float v=position.y*2.-1.;
   float phase=u*bend.z+t+bend.x+.32*sin(u*.79+time*.087+bend.y);
-  float twist=phase+.64*sin(.9*u-.6*t)+v*.40;
-  float width=1.2*(.19+.065*cos(u*1.25+t*.5));
-  float y=1.2*(.18*sin(phase)+.09*sin(bend.w*u-.6*t+bend.y))-.12+layer*.09
-    +v*width*cos(twist)+.047*v*v*sin(phase+.6);
-  float z=v*width*sin(twist)+.12*cos(phase)+layer*.12;
-  tilt=.20*sin(phase+v);
+  vec2 patchCoord=vec2(x*aspect,v*.55);
+  vec3 displacement=vec3(0.);
+  vec2 slope=vec2(0.);
+  swell(patchCoord,vec2(.94,.342),3.3,.082,bend.x,displacement,slope);
+  swell(patchCoord,vec2(-.6,.8),6.4,.044,bend.y,displacement,slope);
+  swell(patchCoord,vec2(.42,-.908),14.,.015,bend.x+bend.y,displacement,slope);
+  swell(patchCoord,vec2(.8,.6),28.,.005,bend.y,displacement,slope);
+  x+=displacement.x/aspect;
+  float y=.14*sin(phase)+.06*sin(bend.w*u-.6*t+bend.y)-.12+layer*.09
+    -patchCoord.y*.23+displacement.y;
+  float z=patchCoord.y+displacement.z+layer*.12;
+  vec3 normal=normalize(mat3(rotation)*vec3(-slope.x,1.,.23-slope.y));
+  glint=pow(max(dot(normal,normalize(vec3(-.24,.88,.41))),0.),24.);
+  tilt=.35*atan(slope.x);
   if(note>.5){
     float bob=time*mix(1.55,2.35,seed)+6.283*position.x;
     float sway=time*mix(.85,1.4,seed)+6.283*seed;

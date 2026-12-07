@@ -12,6 +12,7 @@
     "deploy": "npm run build -- --base=/ipod/ && gh-pages -d dist --nojekyll"
   },
   "dependencies": {
+    "@fontsource/source-sans-3": "^5.3.2",
     "html2canvas": "^1.4.1",
     "three": "^0.182.0"
   },
