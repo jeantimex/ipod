@@ -1,0 +1,11 @@
+﻿[
+  {
+    "firstName": "Yong",
+    "lastName": "Su",
+    "fields": [
+      { "label": "Email", "value": "jean.timex@gmail.com" },
+      { "label": "GitHub", "value": "https://github.com/jeantimex" },
+      { "label": "Twitter", "value": "@jeantimex" }
+    ]
+  }
+]
