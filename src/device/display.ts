@@ -1,3 +1,5 @@
+import { letterToSteve } from './letter-to-steve'
+import { readPreference, savePreference } from '../preferences'
 import { bindSpectrum } from './music-spectrum'
 import * as T from 'three'
 import type { PlaceMesh } from './materials'
@@ -26,6 +28,7 @@ import '@fontsource/source-sans-3/latin-600.css'
 export interface Menu {
   name: string
   value?: () => string
+  pages?: string[]
   notice?: string
   prepare?: () => void
   action?: () => 'stay' | 'back'
@@ -54,6 +57,7 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
   const artistMenu: Menu = { name: 'Artists', children: [] }
   const albumMenu: Menu = { name: 'Albums', children: [] }
   const songMenu: Menu = { name: 'Songs', songs: [] }
+  const onTheGo: Menu = { name: 'On-The-Go', songs: [] }
   const english: Menu = { name: 'English Songs', songs: [] }
   const books: Menu = { name: 'Audiobooks', songs: [] },
     compilations: Menu = { name: 'Compilations', children: [] }
@@ -61,7 +65,7 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
   const music: Menu = {
     name: 'Music',
     children: [
-      { name: 'Playlists', children: [english, chinese] },
+      { name: 'Playlists', children: [english, chinese, onTheGo] },
       artistMenu,
       albumMenu,
       songMenu,
@@ -91,7 +95,7 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
           { name: 'Games', children: games },
           contacts.menu,
           calendar.menu,
-          { name: 'Notes', children: [] },
+          { name: 'Notes', children: [{ name: 'A Letter to Steve', pages: letterToSteve }] },
           stopwatch.menu,
           lockMenu,
         ],
@@ -123,7 +127,15 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
     stopwatch,
     shuffleSongs,
     songMenu,
+    onTheGo,
     setLibrary(songs: Song[]) {
+      try {
+        const files: unknown = JSON.parse(readPreference('onTheGo') ?? '[]')
+        const byFile = new Map(songs.map((song) => [song.file, song]))
+        if (Array.isArray(files)) onTheGo.songs = files.flatMap((file) => byFile.get(file) ?? [])
+      } catch {
+        // A damaged saved playlist must not prevent loading the music library.
+      }
       books.songs = songs.filter((song) => song.kind === 'audiobook')
       compilations.children = albums(songs.filter((song) => song.compilation))
       songMenu.songs = songs
@@ -206,6 +218,7 @@ export function addDisplay(
     shuffleSongs,
     songMenu,
     setLibrary,
+    onTheGo,
   } = createMenus(
     lock.menu,
     [brickMenu, quizMenu, parachuteMenu, solitaireMenu],
@@ -214,6 +227,7 @@ export function addDisplay(
   )
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
+  let flashed: { menu: Menu; index: number } | undefined
   const announce = document.createElement('span')
   announce.className = 'lcd-announcement'
   announce.setAttribute('role', 'status')
@@ -406,6 +420,19 @@ export function addDisplay(
       lcd.requestPaint(direction)
       return
     }
+    if (menu.pages) {
+      track.hidden = true
+      const text = document.createElement('li')
+      text.className = 'lcd-letter'
+      text.textContent = menu.pages[index]
+      const count = document.createElement('li')
+      count.className = 'lcd-letter-page'
+      count.textContent = index + 1 + ' / ' + menu.pages.length
+      list.append(text, count)
+      announce.textContent = text.textContent + ' ' + count.textContent
+      lcd.requestPaint(direction)
+      return
+    }
     if (menu.notice) {
       track.hidden = true
       const note = document.createElement('li')
@@ -448,10 +475,14 @@ export function addDisplay(
         row.append(value)
       }
       if (onClock) drawClockRow(row, menu.children![i], now, settings.hour24)
-      row.classList.toggle('selected', i === index)
+      row.classList.toggle(
+        'selected',
+        i === index && !(flashed?.menu === menu && flashed.index === i),
+      )
       if (
         menu.children?.[i] === about ||
         menu.children?.[i].notice ||
+        menu.children?.[i].pages ||
         menu.children?.[i].contact ||
         menu.children?.[i].children ||
         menu.children?.[i].songs
@@ -580,7 +611,7 @@ export function addDisplay(
       return
     }
     const page = current(),
-      count = page.menu.songs?.length ?? page.menu.children?.length
+      count = page.menu.pages?.length ?? page.menu.songs?.length ?? page.menu.children?.length
     if (!count) return
     const next = T.MathUtils.clamp(page.index + delta, 0, count - 1)
     if (next === page.index) return
@@ -590,6 +621,35 @@ export function addDisplay(
   }
   return {
     step,
+    centerHoldAction() {
+      const page = current()
+      const { menu, index } = page
+      const song = menu.songs?.[index] ?? search.song(menu.children?.[index])
+      if (lock.active || !song) return
+      return () => {
+        if (lock.active || current() !== page || page.index !== index) return
+        const songs = onTheGo.songs!
+        if (menu === onTheGo) {
+          songs.splice(index, 1)
+          page.index = Math.max(0, Math.min(index, songs.length - 1))
+        } else {
+          songs.push(song)
+          const flash = (flashed = { menu, index })
+          window.setTimeout(() => {
+            if (flashed === flash) {
+              flashed = undefined
+              refresh()
+            }
+          }, 240)
+        }
+        savePreference('onTheGo', JSON.stringify(songs.map((entry) => entry.file)))
+        wake()
+        tick()
+        refresh()
+        announce.textContent =
+          song.title + (menu === onTheGo ? ' removed from' : ' added to') + ' On-The-Go'
+      }
+    },
     turnGameWheel(radians: number, crossedDetent: boolean) {
       const game = activeGame()
       if (!game) return false

@@ -140,10 +140,9 @@ export function startViewer(
       e.preventDefault()
       if (e.key === ' ') device.togglePlayback()
       else device.skip(e.key === 'ArrowLeft' ? -1 : 1)
-    } else if (e.key === 'Enter' || e.key === 'Escape' || e.key === 'Backspace') {
+    } else if (e.key === 'Escape' || e.key === 'Backspace') {
       e.preventDefault()
-      if (e.key === 'Enter') device.select()
-      else device.back()
+      device.back()
     }
   }
   function render() {

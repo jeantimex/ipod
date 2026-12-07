@@ -176,6 +176,13 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     toggleHold,
     updateHold,
     wheel: { y: wy, z: 0.614, radius: 2.1, centerRadius: 0.763 },
+    centerHoldAction() {
+      const action = !isLocked() && menu.centerHoldAction()
+      if (action)
+        return () => {
+          if (!isLocked()) action()
+        }
+    },
     select() {
       if (!isLocked()) menu.select()
     },

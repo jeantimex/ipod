@@ -34,13 +34,50 @@ export function bindClickWheel(
     remainder = 0
   const start = new T.Vector2(),
     startLocal = new T.Vector2()
+  let timer: number | undefined
+  let held = false
+  let enterDown = false
+  function cancelHold() {
+    clearTimeout(timer)
+    held = false
+  }
+  function beginHold() {
+    cancelHold()
+    const action = device.centerHoldAction()
+    if (!action) return false
+    timer = window.setTimeout(() => {
+      held = true
+      action()
+    }, 650)
+    return true
+  }
+  canvas.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    if (e.repeat || enterDown || owner !== null) return
+    if (beginHold()) enterDown = true
+    else device.select()
+  })
+  canvas.addEventListener('keyup', (e) => {
+    if (e.key !== 'Enter' || !enterDown) return
+    enterDown = false
+    if (!held) device.select()
+    cancelHold()
+  })
+  function cancelPress() {
+    owner = null
+    enterDown = false
+    cancelHold()
+  }
+  canvas.addEventListener('blur', cancelPress)
+  window.addEventListener('blur', cancelPress)
   const anglePerItem = Math.PI / 6
   // Claim the initial press in capture phase, before OrbitControls sees it.
   // The model-space plane stays valid while the captured pointer moves outside the ring.
   canvas.addEventListener(
     'pointerdown',
     (e) => {
-      if (owner !== null) {
+      if (owner !== null || enterDown) {
         e.stopImmediatePropagation()
         return
       }
@@ -56,6 +93,7 @@ export function bindClickWheel(
       start.set(e.clientX, e.clientY)
       startLocal.set(point.x, point.y)
       lastAngle = startLocal.length() >= wheel.centerRadius ? Math.atan2(-point.y, point.x) : null
+      if (startLocal.length() < wheel.centerRadius) beginHold()
       moved = false
       remainder = 0
     },
@@ -66,7 +104,10 @@ export function bindClickWheel(
     (e) => {
       if (e.pointerId !== owner) return
       e.stopImmediatePropagation()
-      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) moved = true
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) {
+        moved = true
+        clearTimeout(timer)
+      }
       if (!locate(e) || Math.hypot(point.x, point.y) < wheel.centerRadius) {
         lastAngle = null
         return
@@ -98,7 +139,9 @@ export function bindClickWheel(
       if (e.pointerId !== owner) return
       e.stopImmediatePropagation()
       owner = null
-      if (moved || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) return
+      const consumed = held
+      cancelHold()
+      if (consumed || moved || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) return
       if (startLocal.length() < wheel.centerRadius) device.select()
       else if (startLocal.y > Math.abs(startLocal.x)) device.back()
       else if (startLocal.x < -Math.abs(startLocal.y)) device.skip(-1)
@@ -108,7 +151,7 @@ export function bindClickWheel(
     true,
   )
   function cancel(e: PointerEvent) {
-    if (e.pointerId === owner) owner = null
+    if (e.pointerId === owner) cancelPress()
   }
   canvas.addEventListener('lostpointercapture', cancel)
   canvas.addEventListener('pointercancel', cancel, true)
