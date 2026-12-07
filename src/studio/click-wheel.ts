@@ -75,7 +75,7 @@ export function bindClickWheel(
       if (lastAngle !== null) {
         const delta = angle - lastAngle
         const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
-        if (moved && device.turnPaddle(turn)) {
+        if (moved && device.turnGameWheel(turn)) {
           lastAngle = angle
           remainder = 0
           return

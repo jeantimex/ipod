@@ -1,16 +1,9 @@
-﻿import * as T from 'three'
+import { makeArcadeScreen } from './arcade-screen'
 
 // Game coordinates are the original 320 × 240 LCD pixels. Render at twice that
 // resolution so the chrome edges stay clean when the device is zoomed in.
 export function makeBrick(onPaint: () => void, playback: () => boolean) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 640
-  canvas.height = 480
-  const ctx = canvas.getContext('2d')!
-  ctx.scale(2, 2)
-  const texture = new T.CanvasTexture(canvas)
-  texture.colorSpace = T.SRGBColorSpace
-  texture.anisotropy = 8
+  const { ctx, texture } = makeArcadeScreen()
   const radius = 4,
     paddleHalf = 27,
     paddleY = 230,

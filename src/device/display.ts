@@ -5,6 +5,7 @@ import { makeLcdSurface } from './lcd-surface'
 import { playWheelTick } from './wheel-audio'
 import { makeMusicPlayer } from './music-player'
 import { makeMusicQuiz } from './music-quiz'
+import { makeParachute } from './parachute'
 import { makeBrick } from './brick'
 import { makeMusicSearch } from './music-search'
 import { makeClockMenu, drawClockRow } from './world-clock'
@@ -41,7 +42,7 @@ function albums(tracks: Song[]): Menu[] {
   }))
 }
 
-function createMenus(lockMenu: Menu, quizMenu: Menu, brickMenu: Menu) {
+function createMenus(lockMenu: Menu, quizMenu: Menu, brickMenu: Menu, parachuteMenu: Menu) {
   const search = makeMusicSearch()
   const artistMenu: Menu = { name: 'Artists', children: [] }
   const albumMenu: Menu = { name: 'Albums', children: [] }
@@ -85,7 +86,7 @@ function createMenus(lockMenu: Menu, quizMenu: Menu, brickMenu: Menu) {
         name: 'Extras',
         children: [
           clock,
-          { name: 'Games', children: [brickMenu, quizMenu] },
+          { name: 'Games', children: [brickMenu, quizMenu, parachuteMenu] },
           { name: 'Contacts', children: [] },
           calendar.menu,
           { name: 'Notes', children: [] },
@@ -175,6 +176,7 @@ export function addDisplay(
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
   const lock = makeScreenLock(() => refresh())
   const quizMenu: Menu = { name: 'Music Quiz', children: [] }
+  const parachuteMenu: Menu = { name: 'Parachute', children: [] }
   const brickMenu: Menu = { name: 'Brick', children: [] }
   const spectrum = bindSpectrum(
     document.querySelector<HTMLCanvasElement>('#music-spectrum')!,
@@ -195,7 +197,7 @@ export function addDisplay(
     shuffleSongs,
     songMenu,
     setLibrary,
-  } = createMenus(lock.menu, quizMenu, brickMenu)
+  } = createMenus(lock.menu, quizMenu, brickMenu, parachuteMenu)
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
   const announce = document.createElement('span')
@@ -204,6 +206,23 @@ export function addDisplay(
   document.body.append(announce)
   const player = makeMusicPlayer(() => refresh(), spectrum, settings)
   const brick = makeBrick(onPaint, () => player.active && !player.paused)
+  const parachute = makeParachute(onPaint, () => player.active && !player.paused)
+  const arcade = new Map([
+    [
+      brickMenu,
+      {
+        ...brick,
+        move: (radians: number) => brick.move(radians * 74),
+        pause: brick.press,
+        hint: 'Turn the wheel to move the paddle.',
+      },
+    ],
+    [
+      parachuteMenu,
+      { ...parachute, hint: 'Turn the wheel to aim. Press Center to start or fire.' },
+    ],
+  ])
+  const activeGame = () => (lock.active ? undefined : arcade.get(current().menu))
   const tick = () => {
     if (settings.clicker) playWheelTick()
   }
@@ -257,8 +276,9 @@ export function addDisplay(
     const { menu, index } = page
     const { name } = menu
     clearTimeout(titleTimer)
-    if (menu === brickMenu && !lock.active) {
-      announce.textContent = 'Brick. Turn the wheel to move the paddle.'
+    const game = activeGame()
+    if (game) {
+      announce.textContent = menu.name + '. ' + game.hint
       return
     }
     lock.panel.hidden = !lock.active
@@ -425,8 +445,9 @@ export function addDisplay(
   function step(delta: number) {
     wake()
     const activeMenu = current().menu
-    if (activeMenu === brickMenu && !lock.active) {
-      brick.move(delta * 16)
+    const game = activeGame()
+    if (game) {
+      game.move((delta * 16) / 74)
       return
     }
     if (activeMenu === quizMenu && !lock.active) {
@@ -482,16 +503,18 @@ export function addDisplay(
   }
   return {
     step,
-    turnPaddle(radians: number) {
-      if (current().menu !== brickMenu || lock.active) return false
+    turnGameWheel(radians: number) {
+      const game = activeGame()
+      if (!game) return false
       wake()
-      brick.move(radians * 74)
+      game.move(radians)
       return true
     },
     togglePlayback() {
       wake()
-      if (current().menu === brickMenu && !lock.active) {
-        brick.press()
+      const game = activeGame()
+      if (game) {
+        game.pause()
         return
       }
       if (current().menu === quizMenu && !lock.active) {
@@ -502,8 +525,9 @@ export function addDisplay(
     },
     skip(delta: number) {
       wake()
-      if (current().menu === brickMenu && !lock.active) {
-        brick.move(delta * 16)
+      const game = activeGame()
+      if (game) {
+        game.move((delta * 16) / 74)
         return
       }
       if (current().menu === quizMenu && !lock.active) {
@@ -546,15 +570,17 @@ export function addDisplay(
       }
       const page = current()
       const child = page.menu.children?.[page.index]
-      if (page.menu === brickMenu) {
-        brick.press()
+      const game = activeGame()
+      if (game) {
+        game.press()
         return
       }
-      if (child === brickMenu) {
+      const nextGame = child && arcade.get(child)
+      if (child && nextGame) {
         tick()
-        history.push({ menu: brickMenu, index: 0, first: 0 })
-        display.emissiveMap = brick.texture
-        brick.open()
+        history.push({ menu: child, index: 0, first: 0 })
+        display.emissiveMap = nextGame.texture
+        nextGame.open()
         refresh()
         return
       }
@@ -668,8 +694,9 @@ export function addDisplay(
         return
       }
       if (history.length > 1) {
-        if (current().menu === brickMenu) {
-          brick.close()
+        const game = activeGame()
+        if (game) {
+          game.close()
           display.emissiveMap = lcd.texture
         }
         if (current().menu === quizMenu) {
