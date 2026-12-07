@@ -61,7 +61,12 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
       },
     }
   }
-  function choices(name: string, options: string[], initial = options[0]): Menu {
+  function choices(
+    name: string,
+    options: string[],
+    initial = options[0],
+    afterSelect: 'back' | 'stay' = 'back',
+  ): Menu {
     const p = pref(name, options, initial)
     return {
       name,
@@ -71,7 +76,7 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
         value: () => (p.get() === value ? '✓' : ''),
         action() {
           p.set(value)
-          return 'back'
+          return afterSelect
         },
       })),
     }
@@ -196,7 +201,7 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
     ),
     brightness,
     choices('Audiobooks', ['Slower', 'Normal', 'Faster'], 'Normal'),
-    choices('EQ', Object.keys(equalizers)),
+    choices('EQ', Object.keys(equalizers), 'Off', 'stay'),
     toggle('Compilations'),
     toggle('Sound Check'),
     toggle('Clicker', ['Off', 'On'], 'On'),

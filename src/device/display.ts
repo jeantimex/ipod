@@ -4,6 +4,7 @@ import type { PlaceMesh } from './materials'
 import { makeLcdSurface } from './lcd-surface'
 import { playWheelTick } from './wheel-audio'
 import { makeMusicPlayer } from './music-player'
+import { makePhotoLibrary } from './photo-library'
 import { makeMusicQuiz } from './music-quiz'
 import { makeSolitaire } from './solitaire'
 import { makeParachute } from './parachute'
@@ -43,7 +44,7 @@ function albums(tracks: Song[]): Menu[] {
   }))
 }
 
-function createMenus(lockMenu: Menu, games: Menu[]) {
+function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu) {
   const search = makeMusicSearch()
   const artistMenu: Menu = { name: 'Artists', children: [] }
   const albumMenu: Menu = { name: 'Albums', children: [] }
@@ -76,7 +77,7 @@ function createMenus(lockMenu: Menu, games: Menu[]) {
     name: 'iPod',
     children: [
       music,
-      { name: 'Photos', children: [{ name: 'Photo Library' }] },
+      { name: 'Photos', children: [photoLibrary] },
       {
         name: 'Videos',
         children: ['Movies', 'Music Videos', 'TV Shows', 'Video Podcasts'].map((name) => ({
@@ -175,6 +176,7 @@ export function addDisplay(
     roughness: faceplate.roughness,
   })
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
+  const photos = makePhotoLibrary(() => lcd.requestPaint())
   const lock = makeScreenLock(() => refresh())
   const quizMenu: Menu = { name: 'Music Quiz', children: [] }
   const solitaireMenu: Menu = { name: 'Solitaire', children: [] }
@@ -199,7 +201,7 @@ export function addDisplay(
     shuffleSongs,
     songMenu,
     setLibrary,
-  } = createMenus(lock.menu, [brickMenu, quizMenu, parachuteMenu, solitaireMenu])
+  } = createMenus(lock.menu, [brickMenu, quizMenu, parachuteMenu, solitaireMenu], photos.library)
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
   const announce = document.createElement('span')
@@ -258,6 +260,7 @@ export function addDisplay(
   avatar.src = avatarUrl
   root.append(
     player.panel,
+    photos.panel,
     credits,
     calendar.panel,
     stopwatch.panel,
@@ -284,6 +287,8 @@ export function addDisplay(
       announce.textContent = menu.name + '. ' + game.hint
       return
     }
+    const photoLabel = lock.active ? '' : photos.render(menu, index)
+    if (lock.active) photos.panel.hidden = true
     lock.panel.hidden = !lock.active
     quiz.panel.hidden = lock.active || menu !== quizMenu
     search.panel.hidden = lock.active || menu !== search.menu
@@ -326,6 +331,7 @@ export function addDisplay(
     calendar.panel.hidden = menu !== calendar.month
     stopwatch.panel.hidden = menu !== stopwatch.timer
     body.hidden =
+      !photos.panel.hidden ||
       !credits.hidden ||
       !player.panel.hidden ||
       !calendar.panel.hidden ||
@@ -340,6 +346,11 @@ export function addDisplay(
       announce.textContent = stopwatch.render()
       if (stopwatch.running && stopwatchInterval === undefined)
         stopwatchInterval = window.setInterval(tickStopwatch, 66)
+      lcd.requestPaint(direction)
+      return
+    }
+    if (photoLabel) {
+      announce.textContent = photoLabel
       lcd.requestPaint(direction)
       return
     }
@@ -454,6 +465,17 @@ export function addDisplay(
       tick()
       return
     }
+    const photoIndex = photos.entries.indexOf(activeMenu)
+    if (photoIndex >= 0 && !lock.active) {
+      const next = T.MathUtils.clamp(photoIndex + delta, 0, photos.entries.length - 1)
+      if (next !== photoIndex) {
+        current().menu = photos.entries[next]
+        history[history.length - 2].index = next
+        tick()
+        refresh()
+      }
+      return
+    }
     if (activeMenu === quizMenu && !lock.active) {
       quiz.turn(delta)
       tick()
@@ -529,6 +551,13 @@ export function addDisplay(
       if (!lock.active) player.toggle()
     },
     skip(delta: number) {
+      if (
+        !lock.active &&
+        (current().menu === photos.library || photos.entries.includes(current().menu))
+      ) {
+        step(delta)
+        return
+      }
       wake()
       const game = activeGame()
       if (game) {

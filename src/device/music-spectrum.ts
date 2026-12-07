@@ -11,12 +11,14 @@ export function bindSpectrum(canvas: HTMLCanvasElement, waveColor: (layer: numbe
   let levels: readonly number[] = [0, 0, 0],
     gainDb = 0
   function configure(eq: readonly number[], db: number) {
+    // A short time constant smooths live preset changes on the playing track.
+    filters.forEach((filter, i) => {
+      if (eq[i] !== levels[i]) filter.gain.setTargetAtTime(eq[i], filter.context.currentTime, 0.012)
+    })
+    if (gain && db !== gainDb)
+      gain.gain.setTargetAtTime(10 ** (db / 20), gain.context.currentTime, 0.012)
     levels = eq
     gainDb = db
-    filters.forEach((filter, i) => {
-      filter.gain.value = eq[i]
-    })
-    if (gain) gain.gain.value = 10 ** (db / 20)
   }
   const bins = new Uint8Array(1024)
   const heights = new Float32Array(bands)
@@ -138,12 +140,13 @@ export function bindSpectrum(canvas: HTMLCanvasElement, waveColor: (layer: numbe
             const filter = context!.createBiquadFilter()
             filter.type = (['lowshelf', 'peaking', 'highshelf'] as const)[i]
             filter.frequency.value = frequency
+            filter.gain.value = levels[i]
             output.connect(filter)
             output = filter
             return filter
           })
           gain = context.createGain()
-          configure(levels, gainDb)
+          gain.gain.value = 10 ** (gainDb / 20)
           output.connect(gain)
           output = gain
         }
