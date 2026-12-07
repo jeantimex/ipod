@@ -52,7 +52,8 @@ export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, s
   }
   let position = -1
   let error = ''
-  let mode: 'progress' | 'volume' | 'seek' = 'progress'
+  let rating = 0
+  let mode: 'progress' | 'volume' | 'seek' | 'rating' = 'progress'
   let restoreTimer: number | undefined
   let paintedSecond = -1
   const panel = document.createElement('section')
@@ -60,7 +61,10 @@ export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, s
   panel.innerHTML = `<div class="lcd-counter"></div>
     <div class="lcd-record"><img alt=""><div class="lcd-credits"><strong></strong><span></span><span></span></div></div>
     <div class="lcd-level"><div></div></div>
+    <div class="lcd-rating" role="img"></div>
     <div class="lcd-times"><span></span><span></span></div>`
+  const stars = panel.querySelector<HTMLElement>('.lcd-rating')!
+  for (let i = 0; i < 5; i++) stars.append(document.createElement('span'))
   const cover = panel.querySelector('img')!
 
   cover.onload = onChange
@@ -128,6 +132,8 @@ export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, s
     resetBar()
     position = index
     const song = queue[index]
+    const savedRating = Number(readPreference('rating.' + song.file))
+    rating = Number.isInteger(savedRating) && savedRating >= 0 && savedRating <= 5 ? savedRating : 0
     const base = import.meta.env.BASE_URL
     audio.src = base + song.file
     applySettings()
@@ -208,6 +214,12 @@ export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, s
       paintedSecond = Math.floor(audio.currentTime)
       panel.dataset.duration = String(audio.duration)
       panel.dataset.mode = mode
+      if (mode === 'rating') {
+        Array.from(stars.children).forEach((star, i) => {
+          star.textContent = i < rating ? '★' : '·'
+        })
+        stars.setAttribute('aria-label', rating + ' of 5 stars')
+      }
       elapsed.textContent = clock(paintedSecond)
       remaining.textContent = duration
         ? '−' + clock(Math.ceil(Math.max(0, duration - audio.currentTime)))
@@ -234,15 +246,21 @@ export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, s
       if (delta < 0 && (audio.currentTime > 3 || position === 0)) audio.currentTime = 0
       else if (position + delta >= 0 && position + delta < queue.length) load(position + delta)
     },
-    toggleSeek() {
-      const enter = mode !== 'seek'
-      resetBar()
-      if (enter) mode = 'seek'
+    nextDisplayMode() {
+      clearTimeout(restoreTimer)
+      mode = mode === 'seek' ? 'rating' : mode === 'rating' ? 'progress' : 'seek'
       onChange()
     },
     resetBar,
     turn(delta: number) {
-      if (mode === 'seek') {
+      if (mode === 'rating') {
+        const next = Math.max(0, Math.min(5, rating + delta))
+        if (next !== rating) {
+          rating = next
+          savePreference('rating.' + queue[position].file, String(rating))
+          onChange()
+        }
+      } else if (mode === 'seek') {
         if (Number.isFinite(audio.duration))
           audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + delta * 5))
         onChange()

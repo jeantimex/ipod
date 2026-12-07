@@ -93,6 +93,8 @@ To expand the library, append one JSON object per track. All six fields are requ
 
 **Songs** follows the JSON array order. **Artists** groups by artist name. **Albums** follows each album’s first appearance in the array and sorts its songs by track number. The viewer reads the catalog on page load, so refreshing picks up edits during development.
 
+Add optional `genre` and `composer` strings to enable browsing by those credits. Untagged tracks appear under **Unknown Genre** or **Unknown Composer**. In **Now Playing**, press Center twice from the progress bar to rate the song. Turn the wheel to set zero to five stars, then press Center to return to progress. Ratings are saved in this browser by track file path.
+
 To include a track in **Music → Playlists**, add the optional field `"language": "en"` for **English Songs** or `"language": "zh"` for **Chinese Songs**. Both playlists follow catalog order.
 
 If **Songs** stays empty, open `music/library.json` relative to the viewer URL and check the browser console for a catalog warning. If a song appears but fails to play, open its `file` path relative to the same URL and check that the filename and capitalization match.

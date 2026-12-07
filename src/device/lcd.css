@@ -144,6 +144,19 @@
   gap: 14px;
   margin-left: 28px;
 }
+.lcd-playing[data-mode='rating'] .lcd-rating {
+  display: flex;
+  justify-content: center;
+  margin-top: 32px;
+}
+.lcd-rating span {
+  width: 52px;
+  text-align: center;
+  font-size: 40px;
+}
+.lcd-rating,
+.lcd-playing[data-mode='rating'] .lcd-level,
+.lcd-playing[data-mode='rating'] .lcd-times,
 .lcd-playing[data-mode='volume'] .lcd-times {
   display: none;
 }

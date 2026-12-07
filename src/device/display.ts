@@ -51,12 +51,37 @@ function albums(tracks: Song[]): Menu[] {
   }))
 }
 
+function browseBy(
+  tracks: Song[],
+  field: 'artist' | 'genre' | 'composer',
+  children: (songs: Song[]) => Menu[],
+): Menu[] {
+  const groups = new Map<string, Song[]>()
+  for (const song of tracks) {
+    const raw = song[field]
+    const name =
+      (typeof raw === 'string' && raw.trim()) ||
+      (field === 'genre'
+        ? 'Unknown Genre'
+        : field === 'composer'
+          ? 'Unknown Composer'
+          : 'Unknown Artist')
+    if (!groups.has(name)) groups.set(name, [])
+    groups.get(name)!.push(song)
+  }
+  return [...groups]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, songs]) => ({ name, children: children(songs) }))
+}
+
 function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMenu: Menu) {
   const contacts = makeContacts()
   const search = makeMusicSearch()
   const artistMenu: Menu = { name: 'Artists', children: [] }
   const albumMenu: Menu = { name: 'Albums', children: [] }
   const songMenu: Menu = { name: 'Songs', songs: [] }
+  const genres: Menu = { name: 'Genres', children: [] }
+  const composers: Menu = { name: 'Composers', children: [] }
   const onTheGo: Menu = { name: 'On-The-Go', songs: [] }
   const english: Menu = { name: 'English Songs', songs: [] }
   const books: Menu = { name: 'Audiobooks', songs: [] },
@@ -69,8 +94,8 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
       artistMenu,
       albumMenu,
       songMenu,
-      { name: 'Genres' },
-      { name: 'Composers' },
+      genres,
+      composers,
       books,
       search.menu,
     ],
@@ -142,13 +167,9 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
       english.songs = songs.filter((song) => song.language === 'en')
       chinese.songs = songs.filter((song) => song.language === 'zh')
       albumMenu.children = albums(songs)
-      const artists = Array.from(new Set(songs.map((song) => song.artist))).sort((a, b) =>
-        a.localeCompare(b),
-      )
-      artistMenu.children = artists.map((name) => ({
-        name,
-        children: albums(songs.filter((song) => song.artist === name)),
-      }))
+      artistMenu.children = browseBy(songs, 'artist', albums)
+      genres.children = browseBy(songs, 'genre', (tracks) => browseBy(tracks, 'artist', albums))
+      composers.children = browseBy(songs, 'composer', albums)
       search.setLibrary(songs, artistMenu.children, albumMenu.children)
     },
   }
@@ -725,7 +746,7 @@ export function addDisplay(
         return
       }
       if (current().menu === nowPlaying && player.active) {
-        player.toggleSeek()
+        player.nextDisplayMode()
         return
       }
       const page = current()

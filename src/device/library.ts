@@ -5,6 +5,8 @@ export interface Song {
   track: number
   file: string
   cover: string
+  genre?: string
+  composer?: string
   language?: string
   kind?: 'audiobook'
   gainDb?: number
