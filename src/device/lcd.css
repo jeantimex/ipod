@@ -257,6 +257,9 @@
 .lcd-setting-value {
   float: right;
 }
+.ipod-lcd li.lcd-value-with-arrow {
+  padding-right: 48px;
+}
 .lcd-calendar {
   display: grid;
   height: 432px;

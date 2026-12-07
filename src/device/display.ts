@@ -78,7 +78,7 @@ function browseBy(
 function createMenus(
   lockMenu: Menu,
   games: Menu[],
-  photoLibrary: Menu,
+  photosMenu: Menu,
   videosMenu: Menu,
   voiceMemosMenu: Menu,
 ) {
@@ -136,7 +136,7 @@ function createMenus(
     name: 'iPod',
     children: [
       music,
-      { name: 'Photos', children: [photoLibrary] },
+      photosMenu,
       videosMenu,
       {
         name: 'Extras',
@@ -245,7 +245,22 @@ export function addDisplay(
   })
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
   const videos = makeVideos(onPaint)
-  const photos = makePhotoLibrary(() => lcd.requestPaint())
+  const photos = makePhotoLibrary(
+    () => lcd.requestPaint(),
+    (direction) => refresh(direction),
+    () => {
+      if (current().menu === photos.slideshow) {
+        history.pop()
+        refresh('back')
+      }
+    },
+  )
+  function startSlideshow(index: number) {
+    photos.start(index)
+    history.push({ menu: photos.slideshow, index: 0, first: 0 })
+    tick()
+    refresh('forward')
+  }
   const lock = makeScreenLock(() => refresh())
   const quizMenu: Menu = { name: 'Music Quiz', children: [] }
   const solitaireMenu: Menu = { name: 'Solitaire', children: [] }
@@ -289,7 +304,7 @@ export function addDisplay(
   } = createMenus(
     lock.menu,
     [brickMenu, quizMenu, parachuteMenu, solitaireMenu],
-    photos.library,
+    photos.menu,
     videos.menu,
     voiceMemos.menu,
   )
@@ -563,6 +578,7 @@ export function addDisplay(
         arrow.className = 'lcd-menu-arrow'
         arrow.setAttribute('aria-hidden', 'true')
         row.append(arrow)
+        if (settingValue) row.classList.add('lcd-value-with-arrow')
       }
       list.append(row)
     }
@@ -633,6 +649,7 @@ export function addDisplay(
       tick()
       return
     }
+    if (activeMenu === photos.slideshow && !lock.active) return photos.move(delta)
     const photoIndex = photos.entries.indexOf(activeMenu)
     if (photoIndex >= 0 && !lock.active) {
       const next = T.MathUtils.clamp(photoIndex + delta, 0, photos.entries.length - 1)
@@ -759,6 +776,11 @@ export function addDisplay(
       if (lock.active) return
       const { menu, index } = current()
       const selected = menu.children?.[index]
+      if (menu === photos.slideshow) return photos.toggle()
+      if (selected === photos.library) return startSlideshow(0)
+      if (menu === photos.library) return startSlideshow(index)
+      const photo = photos.entries.indexOf(menu)
+      if (photo >= 0) return startSlideshow(photo)
       if (selected?.songs) selected.prepare?.()
       const tracks = selected?.songs ?? menu.songs
       if (tracks) {
@@ -773,6 +795,7 @@ export function addDisplay(
       player.toggle()
     },
     skip(delta: number) {
+      if (!lock.active && current().menu === photos.slideshow) return photos.move(delta)
       if (current().menu.video && !lock.active) {
         wake()
         return videos.seek(delta * 10)
@@ -831,6 +854,9 @@ export function addDisplay(
       }
       const page = current()
       const child = page.menu.children?.[page.index]
+      if (page.menu === photos.slideshow) return photos.toggle()
+      const photo = photos.entries.indexOf(page.menu)
+      if (photo >= 0) return startSlideshow(photo)
       if (page.menu.video) return videos.toggle()
       if (child?.video) {
         tick()
@@ -960,6 +986,7 @@ export function addDisplay(
         return
       }
       if (history.length > 1) {
+        if (current().menu === photos.slideshow) photos.stop()
         if (current().menu === voiceMemos.menu) voiceMemos.close()
         if (current().menu.video) {
           videos.close()
