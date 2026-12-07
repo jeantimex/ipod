@@ -19,7 +19,21 @@ We’re recreating the whole iPod OS experience in the browser. The click wheel 
 | Send a ripple through the waves | Click or tap the particle backdrop to create a ripple and shift its colors.                                                                                                              |
 | Switch the lighting theme       | Use the sun and moon control in the upper-right corner.                                                                                                                                  |
 
-With the viewer focused, use the Up and Down arrow keys to browse, Enter to select, and Escape to go back. The menu uses HTML rendered onto the LCD texture, with a DOM snapshot fallback for browsers without native HTML-in-canvas support.
+With the viewer focused, use the Up and Down arrow keys to browse, Enter to select, and Escape to go back.
+
+## How it works
+
+### Building the iPod in code
+
+The iPod model is pure TypeScript and Three.js. Every piece of its geometry is generated at runtime, without Blender, Sketch, or imported 3D models. The case starts with a rounded outline measured in centimetres. The geometry builder joins rings of vertices around that outline to form the curved edges, then cuts openings for the screen, headphone jack, hold switch, and dock connector. The dock has its own recessed housing, tongue, and individual contacts, so looking into the port from an angle reveals its depth. [Case geometry](src/device/case-geometry.ts) · [Dock connector](src/device/dock.ts)
+
+Separate materials give the polished steel back, glossy polycarbonate faceplate, and matte click wheel their different reflections. The wheel and center button are thin discs. Narrow shaded rings around them suggest contact shadows, and a canvas-drawn mask supplies the white MENU lettering and playback symbols. [Model assembly](src/device/ipod.ts) · [Rear shell](src/device/rear-shell.ts)
+
+### Rendering the iPod OS with HTML-in-canvas
+
+1. **Turn the wheel.** A ray from the camera locates the pointer on the wheel, even when the iPod is tilted. The change in angle moves the menu highlight. Pressing Center opens a submenu, and MENU returns to the previous screen with its selection and scroll position. [Click-wheel input](src/studio/click-wheel.ts) · [Menu navigation](src/device/display.ts)
+2. **Paint the interface.** TypeScript updates HTML elements for the title bar, battery, menu rows, and app panels. CSS gives them the iPod layout. The LCD renderer checks for `requestPaint()` and `drawElementImage()` and uses them to paint that HTML into a 640 × 480 canvas. When the native path is unavailable, it loads `html2canvas` to capture the same DOM. [LCD renderer](src/device/lcd-surface.ts) · [LCD styles](src/device/lcd.css)
+3. **Put the pixels on the device.** Three.js uses the finished frame as a `CanvasTexture` on the screen material’s `emissiveMap`. That makes the menu luminous and keeps it in perspective as the iPod rotates. Submenu transitions slide the outgoing and incoming frames beneath the stationary header. Video playback and the arcade games supply their own canvas frames to the same screen. [Display material](src/device/display.ts) · [Video player](src/device/video-player.ts)
 
 ## Developer quick start
 
