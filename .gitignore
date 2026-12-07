@@ -8,3 +8,4 @@ dist/
 !/public/videos/.gitkeep
 /public/contacts/*
 !/public/contacts/.gitkeep
+/public/calendars/library.ics

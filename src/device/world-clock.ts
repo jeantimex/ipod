@@ -28,6 +28,7 @@ export function makeClockMenu(
   playlists: string[],
   hour24: () => boolean,
   onScheduleChange: () => void,
+  sleepMenu: Menu,
 ) {
   const supported = new Set(Object.values(regions).flat())
   let clocks = [sanJose, 'Australia/Sydney', 'Asia/Tokyo'].map((zone) => ({
@@ -208,6 +209,7 @@ export function makeClockMenu(
       alarmEnabled: () => alarm.enabled,
       children: [
         alarmMenu(alarm),
+        sleepMenu,
         picker('Change City', index),
         {
           name: 'Delete This Clock',

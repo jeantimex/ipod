@@ -1,3 +1,4 @@
+import type { AgendaEvent } from './calendar-events'
 import type { Menu } from './display'
 
 const monthTitle = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' })
@@ -12,6 +13,73 @@ export function makeCalendar() {
     children: [month, { name: 'To Do', children: [] }, alarms],
   }
   let selected = new Date()
+  let events: AgendaEvent[] = []
+  let source: Promise<string> | undefined
+  let revision = 0
+  let status = ''
+  const agenda: Menu = { name: '', children: [] }
+  const dayKey = (date: Date) =>
+    [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, '0'),
+      String(date.getDate()).padStart(2, '0'),
+    ].join('-')
+  function eventsOn(date: Date) {
+    const key = dayKey(date)
+    return events.filter((event) => event.first <= key && event.last >= key)
+  }
+  function prepareAgenda() {
+    const day = selected.toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    })
+    agenda.name = day
+    agenda.children = eventsOn(selected).map((event) => {
+      const dates =
+        event.first === event.last ? fullDate.format(selected) : event.first + ' – ' + event.last
+      const lines = [event.title, dates, event.time, event.location, event.notes].filter(Boolean)
+      const pages: string[] = []
+      let page = ''
+      // Keep longer descriptions readable with the same wheel paging as Notes.
+      for (const line of lines) {
+        for (const chunk of line.match(/.{1,95}(?:\s|$)|.{1,95}/gu) ?? []) {
+          if (page.length + chunk.length > 128) {
+            pages.push(page)
+            page = ''
+          }
+          page += (page ? '\n' : '') + chunk.trim()
+        }
+      }
+      if (page) pages.push(page)
+      return { name: event.title, pages }
+    })
+    agenda.notice = agenda.children.length ? undefined : status || 'No events'
+    return agenda
+  }
+  async function load(zone: string | undefined, hour24: boolean, repaint: () => void) {
+    const version = ++revision
+    status = 'Loading events…'
+    source ??= fetch(import.meta.env.BASE_URL + 'calendars/library.ics').then(async (response) => {
+      if (response.status === 404 || response.headers.get('content-type')?.includes('text/html'))
+        response = await fetch(import.meta.env.BASE_URL + 'calendars/us-holidays.ics')
+      if (!response.ok) throw new Error('Calendar unavailable')
+      return response.text()
+    })
+    try {
+      const [text, parser] = await Promise.all([source, import('./calendar-events')])
+      if (version !== revision) return
+      events = parser.readEvents(text, zone, hour24)
+      status = ''
+    } catch {
+      if (version !== revision) return
+      source = undefined
+      events = []
+      status = 'Calendar unavailable'
+    }
+    prepareAgenda()
+    repaint()
+  }
   const panel = document.createElement('section')
   panel.className = 'lcd-calendar'
   for (const weekday of ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']) {
@@ -30,6 +98,8 @@ export function makeCalendar() {
     month,
     alarms,
     panel,
+    prepareAgenda,
+    load,
     open(now = new Date(), timeZone?: string) {
       const parts = Object.fromEntries(
         new Intl.DateTimeFormat('en-US', {
@@ -59,6 +129,7 @@ export function makeCalendar() {
         const inMonth = date.getMonth() === monthIndex
         cell.classList.toggle('outside', !inMonth)
         cell.classList.toggle('chosen', inMonth && date.getDate() === selected.getDate())
+        cell.classList.toggle('has-events', eventsOn(date).length > 0)
         cell.textContent = String(date.getDate())
         date.setDate(date.getDate() + 1)
       }

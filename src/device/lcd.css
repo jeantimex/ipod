@@ -643,3 +643,37 @@
   height: 100%;
   object-fit: contain;
 }
+
+.lcd-sleep-indicator {
+  position: absolute;
+  left: 58px;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 24px;
+}
+.lcd-sleep-indicator::before {
+  content: '';
+  width: 19px;
+  height: 19px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background:
+    linear-gradient(currentColor, currentColor) 50% 28% / 2px 7px no-repeat,
+    linear-gradient(currentColor, currentColor) 65% 53% / 6px 2px no-repeat;
+}
+
+.lcd-calendar .has-events {
+  position: relative;
+}
+.lcd-calendar .has-events::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}

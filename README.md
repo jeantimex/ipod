@@ -158,3 +158,11 @@ On source branches, Git tracks only the `.gitkeep` file in each of `public/music
 ## License
 
 The code is licensed under [MIT](LICENSE).
+
+## Calendar events
+
+Open **Extras → Calendar → All**. A dot marks dates with events. Turn the wheel to a date, press Center for its agenda, then select an event for the time, location, and notes.
+
+The bundled calendar includes U.S. federal holidays observed in 2026 and 2027. For example, July 3, 2026 shows Independence Day (observed). [U.S. Office of Personnel Management holiday schedules](https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/)
+
+To replace the sample, place an iCalendar file at `public/calendars/library.ics`. Use one `VEVENT` per occurrence, with `DTSTART`, an optional exclusive `DTEND`, `SUMMARY`, `LOCATION`, and `DESCRIPTION`. Use UTC or include a `VTIMEZONE` for zoned times. Export recurring events as individual occurrences. Git ignores the override, but deploying publishes it with the site.

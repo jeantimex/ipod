@@ -1,3 +1,4 @@
+import { makeSleepTimer } from './sleep-timer'
 import { makeAlarmBanner } from './alarm-banner'
 import { makeVoiceMemos } from './voice-memos'
 import { letterToSteve } from './letter-to-steve'
@@ -83,6 +84,7 @@ function createMenus(
   photosMenu: Menu,
   videosMenu: Menu,
   voiceMemosMenu: Menu,
+  sleepMenu: Menu,
   onAlarmChange: () => void,
 ) {
   const contacts = makeContacts()
@@ -136,6 +138,7 @@ function createMenus(
     alarmPlaylists.map((p) => p.name),
     () => settings.hour24,
     onAlarmChange,
+    sleepMenu,
   )
   const calendar = makeCalendar()
   const stopwatch = makeStopwatch()
@@ -233,7 +236,9 @@ export function addDisplay(
   const state = document.createElement('span')
   state.className = 'lcd-play-state'
   state.setAttribute('aria-hidden', 'true')
-  header.append(state, title, battery)
+  const sleepIndicator = document.createElement('span')
+  sleepIndicator.className = 'lcd-sleep-indicator'
+  header.append(state, sleepIndicator, title, battery)
   const list = document.createElement('ul')
   const body = document.createElement('div')
   body.className = 'lcd-menu-body'
@@ -271,6 +276,16 @@ export function addDisplay(
     tick()
     refresh('forward')
   }
+  const sleepTimer = makeSleepTimer(
+    () => {
+      if (player.active && !player.paused) player.toggle()
+      if (current().menu === photos.slideshow) {
+        photos.stop()
+        history.pop()
+      }
+    },
+    () => refresh(),
+  )
   const lock = makeScreenLock(() => refresh())
   const quizMenu: Menu = { name: 'Music Quiz', children: [] }
   const solitaireMenu: Menu = { name: 'Solitaire', children: [] }
@@ -319,6 +334,7 @@ export function addDisplay(
     photos.menu,
     videos.menu,
     voiceMemos.menu,
+    sleepTimer.menu,
     () => checkClock(true),
   )
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
@@ -405,6 +421,15 @@ export function addDisplay(
     if (page.menu.children?.length) page.index = Math.min(page.index, page.menu.children.length - 1)
     const { menu, index } = page
     const { name } = menu
+    const minutesLeft = sleepTimer.remaining()
+    sleepIndicator.hidden = lock.active || !minutesLeft || (menu !== clock && menu !== nowPlaying)
+    if (!sleepIndicator.hidden) {
+      sleepIndicator.textContent = String(minutesLeft)
+      sleepIndicator.setAttribute(
+        'aria-label',
+        'Sleep timer: ' + minutesLeft + ' minutes remaining',
+      )
+    }
     clearTimeout(titleTimer)
     if (menu.video && !lock.active) {
       announce.textContent = menu.name
@@ -611,6 +636,7 @@ export function addDisplay(
   let screenInitialized = false
   wake()
   screenInitialized = true
+  sleepTimer.update()
   refresh()
   void contacts
     .load()
@@ -899,6 +925,12 @@ export function addDisplay(
       }
       const page = current()
       const child = page.menu.children?.[page.index]
+      if (page.menu === calendar.month) {
+        history.push({ menu: calendar.prepareAgenda(), index: 0, first: 0 })
+        tick()
+        refresh('forward')
+        return
+      }
       if (page.menu === photos.slideshow) return photos.toggle()
       const photo = photos.entries.indexOf(page.menu)
       if (photo >= 0) return startSlideshow(photo)
@@ -1005,7 +1037,10 @@ export function addDisplay(
       const tracks = child === shuffleSongs ? songMenu.songs : page.menu.songs
       if (!tracks?.length && !child) return
       tick()
-      if (child === calendar.month) calendar.open(settings.now(), settings.zone)
+      if (child === calendar.month) {
+        calendar.open(settings.now(), settings.zone)
+        void calendar.load(settings.zone, settings.hour24, refresh)
+      }
       if (child?.clockAction) {
         const index = child.clockAction()
         const depth = history.findIndex((entry) => entry.menu === clock)
