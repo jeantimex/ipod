@@ -226,7 +226,9 @@ export function startViewer(
   function animate(now: number) {
     const elapsed = Math.min((now - lastFrame) / 1000, 0.05)
     lastFrame = now
-    if (device.updateHold(elapsed, motion.matches)) {
+    const buttonMoved = device.updateCenterPress(elapsed, motion.matches)
+    const wheelMoved = device.updateWheelPress(elapsed, motion.matches)
+    if (device.updateHold(elapsed, motion.matches) || buttonMoved || wheelMoved) {
       reflection.invalidate()
       renderer.shadowMap.needsUpdate = true
       viewDirty = true

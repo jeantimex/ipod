@@ -3,6 +3,11 @@ import type { Song } from './library'
 import type { MusicSpectrum } from './music-spectrum'
 import type { Settings } from './settings'
 
+export function songRating(song: Song) {
+  const value = Number(readPreference('rating.' + song.file))
+  return Number.isInteger(value) && value >= 0 && value <= 5 ? value : 0
+}
+
 function shuffled<T>(items: T[]) {
   const result = items.slice()
   for (let i = result.length - 1; i > 0; i--) {
@@ -12,7 +17,12 @@ function shuffled<T>(items: T[]) {
   return result
 }
 
-export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, settings: Settings) {
+export function makeMusicPlayer(
+  onChange: () => void,
+  spectrum: MusicSpectrum,
+  settings: Settings,
+  onRatingChange: () => void,
+) {
   const audio = new Audio()
   const enableSpectrum = spectrum.connect(audio, true)
   audio.preload = 'none'
@@ -132,8 +142,7 @@ export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, s
     resetBar()
     position = index
     const song = queue[index]
-    const savedRating = Number(readPreference('rating.' + song.file))
-    rating = Number.isInteger(savedRating) && savedRating >= 0 && savedRating <= 5 ? savedRating : 0
+    rating = songRating(song)
     const base = import.meta.env.BASE_URL
     audio.src = base + song.file
     applySettings()
@@ -258,6 +267,7 @@ export function makeMusicPlayer(onChange: () => void, spectrum: MusicSpectrum, s
         if (next !== rating) {
           rating = next
           savePreference('rating.' + queue[position].file, String(rating))
+          onRatingChange()
           onChange()
         }
       } else if (mode === 'seek') {

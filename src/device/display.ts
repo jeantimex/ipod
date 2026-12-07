@@ -5,7 +5,7 @@ import * as T from 'three'
 import type { PlaceMesh } from './materials'
 import { makeLcdSurface } from './lcd-surface'
 import { playWheelTick } from './wheel-audio'
-import { makeMusicPlayer } from './music-player'
+import { makeMusicPlayer, songRating } from './music-player'
 import { makeContacts, drawContact, fieldsPerScreen, type Contact } from './contacts'
 import { makeVideos } from './video-player'
 import { makePhotoLibrary } from './photo-library'
@@ -82,6 +82,17 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
   const songMenu: Menu = { name: 'Songs', songs: [] }
   const genres: Menu = { name: 'Genres', children: [] }
   const composers: Menu = { name: 'Composers', children: [] }
+  const topRated: Menu = {
+    name: 'Top Rated',
+    songs: [],
+    prepare() {
+      const ranked = songMenu.songs!.map((song) => ({ song, rating: songRating(song) }))
+      this.songs = ranked
+        .filter(({ rating }) => rating >= 4)
+        .sort((a, b) => b.rating - a.rating)
+        .map(({ song }) => song)
+    },
+  }
   const onTheGo: Menu = { name: 'On-The-Go', songs: [] }
   const english: Menu = { name: 'English Songs', songs: [] }
   const books: Menu = { name: 'Audiobooks', songs: [] },
@@ -90,7 +101,7 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
   const music: Menu = {
     name: 'Music',
     children: [
-      { name: 'Playlists', children: [english, chinese, onTheGo] },
+      { name: 'Playlists', children: [english, chinese, onTheGo, topRated] },
       artistMenu,
       albumMenu,
       songMenu,
@@ -99,6 +110,13 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
       books,
       search.menu,
     ],
+  }
+  function storePlaylist(key: string, playlist: Menu) {
+    savePreference(key, JSON.stringify(playlist.songs!.map((song) => song.file)))
+  }
+  function updateTopRated() {
+    topRated.prepare!()
+    storePlaylist('playlist.topRated', topRated)
   }
   const shuffleSongs: Menu = { name: 'Shuffle Songs' }
   const nowPlaying: Menu = { name: 'Now Playing' }
@@ -153,7 +171,10 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
     shuffleSongs,
     songMenu,
     onTheGo,
+    topRated,
+    updateTopRated,
     setLibrary(songs: Song[]) {
+      if (!songs.length) return
       try {
         const files: unknown = JSON.parse(readPreference('onTheGo') ?? '[]')
         const byFile = new Map(songs.map((song) => [song.file, song]))
@@ -164,8 +185,11 @@ function createMenus(lockMenu: Menu, games: Menu[], photoLibrary: Menu, videosMe
       books.songs = songs.filter((song) => song.kind === 'audiobook')
       compilations.children = albums(songs.filter((song) => song.compilation))
       songMenu.songs = songs
+      updateTopRated()
       english.songs = songs.filter((song) => song.language === 'en')
       chinese.songs = songs.filter((song) => song.language === 'zh')
+      storePlaylist('playlist.english', english)
+      storePlaylist('playlist.chinese', chinese)
       albumMenu.children = albums(songs)
       artistMenu.children = browseBy(songs, 'artist', albums)
       genres.children = browseBy(songs, 'genre', (tracks) => browseBy(tracks, 'artist', albums))
@@ -239,7 +263,9 @@ export function addDisplay(
     shuffleSongs,
     songMenu,
     setLibrary,
+    updateTopRated,
     onTheGo,
+    topRated,
   } = createMenus(
     lock.menu,
     [brickMenu, quizMenu, parachuteMenu, solitaireMenu],
@@ -253,7 +279,7 @@ export function addDisplay(
   announce.className = 'lcd-announcement'
   announce.setAttribute('role', 'status')
   document.body.append(announce)
-  const player = makeMusicPlayer(() => refresh(), spectrum, settings)
+  const player = makeMusicPlayer(() => refresh(), spectrum, settings, updateTopRated)
   const brick = makeBrick(onPaint, () => player.active && !player.paused)
   const parachute = makeParachute(onPaint, () => player.active && !player.paused)
   const arcade = new Map([
@@ -323,6 +349,10 @@ export function addDisplay(
   let titleTimer: number | undefined
   function refresh(direction?: 'forward' | 'back') {
     const page = current()
+    if (page.menu === topRated) {
+      if (direction === 'back') topRated.prepare!()
+      page.index = Math.min(page.index, Math.max(0, topRated.songs!.length - 1))
+    }
     if (page.menu.children?.length) page.index = Math.min(page.index, page.menu.children.length - 1)
     const { menu, index } = page
     const { name } = menu
@@ -518,7 +548,11 @@ export function addDisplay(
     if (!items.length) {
       const message = document.createElement('li')
       message.textContent =
-        name === 'Now Playing' || name === 'Shuffle Songs' ? 'No song selected' : 'No items'
+        menu === topRated
+          ? 'Rate songs 4 or 5 stars to add them.'
+          : name === 'Now Playing' || name === 'Shuffle Songs'
+            ? 'No song selected'
+            : 'No items'
       list.append(message)
     }
     announce.textContent = [name, items[index]].filter(Boolean).join(', ')

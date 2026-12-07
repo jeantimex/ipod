@@ -35,6 +35,19 @@ export function bindClickWheel(
   const start = new T.Vector2(),
     startLocal = new T.Vector2()
   let timer: number | undefined
+  let wheelTimer: number | undefined
+  let wheelPressed = false
+  function pressQuadrant() {
+    wheelPressed = true
+    if (Math.abs(startLocal.x) >= Math.abs(startLocal.y))
+      device.pressWheel(Math.sign(startLocal.x), 0)
+    else device.pressWheel(0, Math.sign(startLocal.y))
+  }
+  function releaseQuadrant(cancel: boolean) {
+    clearTimeout(wheelTimer)
+    device.releaseWheel(cancel)
+    wheelPressed = false
+  }
   let held = false
   let enterDown = false
   function cancelHold() {
@@ -43,6 +56,7 @@ export function bindClickWheel(
   }
   function beginHold() {
     cancelHold()
+    device.setCenterPressed(true)
     const action = device.centerHoldAction()
     if (!action) return false
     timer = window.setTimeout(() => {
@@ -59,12 +73,16 @@ export function bindClickWheel(
     else device.select()
   })
   canvas.addEventListener('keyup', (e) => {
-    if (e.key !== 'Enter' || !enterDown) return
+    if (e.key !== 'Enter' || owner !== null) return
+    device.setCenterPressed(false)
+    if (!enterDown) return
     enterDown = false
     if (!held) device.select()
     cancelHold()
   })
   function cancelPress() {
+    releaseQuadrant(true)
+    device.setCenterPressed(false)
     owner = null
     enterDown = false
     cancelHold()
@@ -94,6 +112,8 @@ export function bindClickWheel(
       startLocal.set(point.x, point.y)
       lastAngle = startLocal.length() >= wheel.centerRadius ? Math.atan2(-point.y, point.x) : null
       if (startLocal.length() < wheel.centerRadius) beginHold()
+      // Give a wheel swipe a chance to cross the drag threshold before tilting.
+      else wheelTimer = window.setTimeout(pressQuadrant, 65)
       moved = false
       remainder = 0
     },
@@ -105,6 +125,8 @@ export function bindClickWheel(
       if (e.pointerId !== owner) return
       e.stopImmediatePropagation()
       if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) {
+        device.setCenterPressed(false)
+        releaseQuadrant(true)
         moved = true
         clearTimeout(timer)
       }
@@ -139,9 +161,15 @@ export function bindClickWheel(
       if (e.pointerId !== owner) return
       e.stopImmediatePropagation()
       owner = null
+      device.setCenterPressed(false)
       const consumed = held
       cancelHold()
-      if (consumed || moved || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) return
+      if (consumed || moved || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) {
+        releaseQuadrant(true)
+        return
+      }
+      if (startLocal.length() >= wheel.centerRadius && !wheelPressed) pressQuadrant()
+      releaseQuadrant(false)
       if (startLocal.length() < wheel.centerRadius) device.select()
       else if (startLocal.y > Math.abs(startLocal.x)) device.back()
       else if (startLocal.x < -Math.abs(startLocal.y)) device.skip(-1)

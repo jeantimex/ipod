@@ -103,14 +103,14 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
       transparent: true,
       depthWrite: false,
     })
-    place(new T.Mesh(geometry, shade), 0, y, z)
+    return place(new T.Mesh(geometry, shade), 0, y, z)
   }
   const wy = -2.12
-  contactEdge(2.09, 0.045, wy, 0.599)
+  const outerShadow = contactEdge(2.09, 0.045, wy, 0.599)
   const wheelEdge = surface(initial.wheelEdge, 0.14),
     wheel = surface(initial.wheel, 0, 0.56)
   disc(2.1, wy, 0.596, wheelEdge)
-  disc(2.074, wy, 0.607, wheel)
+  const wheelFace = disc(2.074, wy, 0.607, wheel)
   const printMask = artwork(768, 768, (c) => {
     c.fillStyle = '#000'
     c.fillRect(0, 0, 768, 768)
@@ -150,11 +150,50 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     toneMapped: false,
     fog: false,
   })
-  place(new T.Mesh(new T.PlaneGeometry(4.12, 4.12), whiteInk), 0, wy, 0.618)
+  const labels = place(new T.Mesh(new T.PlaneGeometry(4.12, 4.12), whiteInk), 0, wy, 0.618)
+  const rocker = new T.Group()
+  rocker.position.set(0, wy, 0.607)
+  model.add(rocker)
+  rocker.attach(wheelFace)
+  rocker.attach(labels)
+  const tilt = new T.Vector2(),
+    tiltTarget = new T.Vector2()
+  const shadeColors = outerShadow.geometry.getAttribute('color')
+  const shadePositions = outerShadow.geometry.getAttribute('position')
+  const restingShade = new Float32Array(shadeColors.array)
+  let wheelDown = false,
+    holdTiltUntil = 0
+  function updateWheelPress(seconds: number, reducedMotion: boolean) {
+    if (!wheelDown && performance.now() >= holdTiltUntil) tiltTarget.set(0, 0)
+    if (tilt.equals(tiltTarget)) return false
+    const step = reducedMotion ? 1 : Math.min(1, seconds / (wheelDown ? 0.04 : 0.075))
+    tilt.x += T.MathUtils.clamp(tiltTarget.x - tilt.x, -step, step)
+    tilt.y += T.MathUtils.clamp(tiltTarget.y - tilt.y, -step, step)
+    rocker.rotation.set(-tilt.y * 0.004, tilt.x * 0.004, 0)
+    // Deepen only the part of the existing seam under the pressed quadrant.
+    for (let i = 0; i < shadeColors.count; i++) {
+      const facing = (tilt.x * shadePositions.getX(i) + tilt.y * shadePositions.getY(i)) / 2.1
+      shadeColors.setW(i, restingShade[4 * i + 3] * (1 + 2 * Math.max(0, facing)))
+    }
+    shadeColors.needsUpdate = true
+    return true
+  }
   contactEdge(0.757, 0.038, wy, 0.615)
   const centerEdge = surface(initial.centerEdge)
-  disc(0.763, wy, 0.623, centerEdge)
-  disc(0.737, wy, 0.635, plastic)
+  const centerRim = disc(0.763, wy, 0.623, centerEdge)
+  const centerCap = disc(0.737, wy, 0.635, plastic)
+  let centerDown = false,
+    pressDepth = 0,
+    releaseAfter = 0
+  function updateCenterPress(seconds: number, reducedMotion: boolean) {
+    const target = centerDown || performance.now() < releaseAfter ? 1 : 0
+    if (target === pressDepth) return false
+    const step = reducedMotion ? 1 : seconds / (target ? 0.045 : 0.085)
+    pressDepth += T.MathUtils.clamp(target - pressDepth, -step, step)
+    centerCap.position.z = 0.635 - 0.019 * pressDepth
+    centerRim.position.z = 0.623 - 0.009 * pressDepth
+    return true
+  }
   const finishMaterials = { face: faceplateMaterial, wheel, wheelEdge, center: plastic, centerEdge }
   const finishColors = (Object.keys(finishMaterials) as (keyof typeof initial)[]).map((key) => ({
     color: finishMaterials[key].color,
@@ -175,6 +214,22 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     holdParts,
     toggleHold,
     updateHold,
+    updateCenterPress,
+    updateWheelPress,
+    pressWheel(x: number, y: number) {
+      tiltTarget.set(x, y).normalize()
+      wheelDown = true
+      holdTiltUntil = performance.now() + 65
+    },
+    releaseWheel(cancel = false) {
+      wheelDown = false
+      if (cancel) holdTiltUntil = 0
+    },
+    setCenterPressed(down: boolean) {
+      centerDown = down
+      // Even a tap completed between frames gets a visible downstroke.
+      if (down) releaseAfter = performance.now() + 65
+    },
     wheel: { y: wy, z: 0.614, radius: 2.1, centerRadius: 0.763 },
     centerHoldAction() {
       const action = !isLocked() && menu.centerHoldAction()
