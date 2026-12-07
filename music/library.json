@@ -5,7 +5,8 @@
     "album": "Human.exe",
     "track": 1,
     "file": "music/human-exe/GPU Gone Crazy.mp3",
-    "cover": "music/human-exe/cover.jpg"
+    "cover": "music/human-exe/cover.jpg",
+    "language": "en"
   },
   {
     "title": "Vibe Yes",
@@ -13,7 +14,8 @@
     "album": "Human.exe",
     "track": 2,
     "file": "music/human-exe/Vibe Yes.mp3",
-    "cover": "music/human-exe/cover.jpg"
+    "cover": "music/human-exe/cover.jpg",
+    "language": "en"
   },
   {
     "title": "Can You Replace Me",
@@ -21,7 +23,8 @@
     "album": "Human.exe",
     "track": 3,
     "file": "music/human-exe/Can You Replace Me.mp3",
-    "cover": "music/human-exe/cover.jpg"
+    "cover": "music/human-exe/cover.jpg",
+    "language": "en"
   },
   {
     "title": "Behind the Glass",
@@ -29,7 +32,8 @@
     "album": "Human.exe",
     "track": 4,
     "file": "music/human-exe/Behind the Glass.mp3",
-    "cover": "music/human-exe/cover.jpg"
+    "cover": "music/human-exe/cover.jpg",
+    "language": "en"
   },
   {
     "title": "醉长安",
@@ -37,7 +41,8 @@
     "album": "丞相",
     "track": 1,
     "file": "music/chengxiang/醉长安.mp3",
-    "cover": "music/chengxiang/cover.jpg"
+    "cover": "music/chengxiang/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "丞相",
@@ -45,7 +50,8 @@
     "album": "丞相",
     "track": 2,
     "file": "music/chengxiang/丞相.mp3",
-    "cover": "music/chengxiang/cover.jpg"
+    "cover": "music/chengxiang/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "朝歌赋",
@@ -53,7 +59,8 @@
     "album": "丞相",
     "track": 3,
     "file": "music/chengxiang/朝歌赋.mp3",
-    "cover": "music/chengxiang/cover.jpg"
+    "cover": "music/chengxiang/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "画桥外",
@@ -61,7 +68,8 @@
     "album": "丞相",
     "track": 4,
     "file": "music/chengxiang/画桥外.mp3",
-    "cover": "music/chengxiang/cover.jpg"
+    "cover": "music/chengxiang/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "梦未央",
@@ -69,7 +77,8 @@
     "album": "丞相",
     "track": 5,
     "file": "music/chengxiang/梦未央.mp3",
-    "cover": "music/chengxiang/cover.jpg"
+    "cover": "music/chengxiang/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "故国月",
@@ -77,7 +86,8 @@
     "album": "丞相",
     "track": 6,
     "file": "music/chengxiang/故国月.mp3",
-    "cover": "music/chengxiang/cover.jpg"
+    "cover": "music/chengxiang/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "魏晋有点疯",
@@ -85,7 +95,8 @@
     "album": "丞相",
     "track": 7,
     "file": "music/chengxiang/魏晋有点疯.mp3",
-    "cover": "music/chengxiang/cover.jpg"
+    "cover": "music/chengxiang/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "藏海大人",
@@ -93,7 +104,8 @@
     "album": "丞相",
     "track": 8,
     "file": "music/chengxiang/藏海大人.mp3",
-    "cover": "music/chengxiang/cover.jpg"
+    "cover": "music/chengxiang/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "黛玉",
@@ -101,7 +113,8 @@
     "album": "红楼梦",
     "track": 1,
     "file": "music/hongloumeng/黛玉.mp3",
-    "cover": "music/hongloumeng/cover.jpg"
+    "cover": "music/hongloumeng/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "宝钗",
@@ -109,7 +122,8 @@
     "album": "红楼梦",
     "track": 2,
     "file": "music/hongloumeng/宝钗.mp3",
-    "cover": "music/hongloumeng/cover.jpg"
+    "cover": "music/hongloumeng/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "熙凤",
@@ -117,7 +131,8 @@
     "album": "红楼梦",
     "track": 3,
     "file": "music/hongloumeng/熙凤.mp3",
-    "cover": "music/hongloumeng/cover.jpg"
+    "cover": "music/hongloumeng/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "元春",
@@ -125,7 +140,8 @@
     "album": "红楼梦",
     "track": 4,
     "file": "music/hongloumeng/元春.mp3",
-    "cover": "music/hongloumeng/cover.jpg"
+    "cover": "music/hongloumeng/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "探春",
@@ -133,7 +149,8 @@
     "album": "红楼梦",
     "track": 5,
     "file": "music/hongloumeng/探春.mp3",
-    "cover": "music/hongloumeng/cover.jpg"
+    "cover": "music/hongloumeng/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "湘云",
@@ -141,7 +158,8 @@
     "album": "红楼梦",
     "track": 6,
     "file": "music/hongloumeng/湘云.mp3",
-    "cover": "music/hongloumeng/cover.jpg"
+    "cover": "music/hongloumeng/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "妙玉",
@@ -149,7 +167,8 @@
     "album": "红楼梦",
     "track": 7,
     "file": "music/hongloumeng/妙玉.mp3",
-    "cover": "music/hongloumeng/cover.jpg"
+    "cover": "music/hongloumeng/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "迎春",
@@ -157,7 +176,8 @@
     "album": "红楼梦",
     "track": 8,
     "file": "music/hongloumeng/迎春.mp3",
-    "cover": "music/hongloumeng/cover.jpg"
+    "cover": "music/hongloumeng/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "惜春",
@@ -165,7 +185,8 @@
     "album": "红楼梦",
     "track": 9,
     "file": "music/hongloumeng/惜春.mp3",
-    "cover": "music/hongloumeng/cover.jpg"
+    "cover": "music/hongloumeng/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "李纨",
@@ -173,7 +194,8 @@
     "album": "红楼梦",
     "track": 10,
     "file": "music/hongloumeng/李纨.mp3",
-    "cover": "music/hongloumeng/cover.jpg"
+    "cover": "music/hongloumeng/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "可卿",
@@ -181,7 +203,8 @@
     "album": "红楼梦",
     "track": 11,
     "file": "music/hongloumeng/可卿.mp3",
-    "cover": "music/hongloumeng/cover.jpg"
+    "cover": "music/hongloumeng/cover.jpg",
+    "language": "zh"
   },
   {
     "title": "巧姐",
@@ -189,6 +212,7 @@
     "album": "红楼梦",
     "track": 12,
     "file": "music/hongloumeng/巧姐.mp3",
-    "cover": "music/hongloumeng/cover.jpg"
+    "cover": "music/hongloumeng/cover.jpg",
+    "language": "zh"
   }
 ]
