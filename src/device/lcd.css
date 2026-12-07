@@ -224,3 +224,55 @@
   clip-path: inset(50%);
   overflow: hidden;
 }
+.ipod-lcd .lcd-clocks li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 40px 0 18px;
+  height: 108px;
+  line-height: 1.04;
+  white-space: pre-line;
+}
+.lcd-clock-date {
+  margin-left: auto;
+  text-align: right;
+}
+.lcd-clock-face {
+  flex: 0 0 auto;
+  display: block;
+}
+.lcd-setting-value {
+  float: right;
+}
+.lcd-calendar {
+  display: grid;
+  height: 432px;
+  box-sizing: border-box;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: 34px repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  padding: 0 3px 3px;
+  font-size: 29px;
+  line-height: 1.05;
+}
+.lcd-calendar span {
+  align-self: center;
+  text-align: center;
+}
+.lcd-calendar div {
+  padding: 3px 6px;
+  border: 2px solid #86a4c7;
+  border-radius: 7px;
+  color: #29476c;
+  background: linear-gradient(#c3dbf5, #95bceb);
+}
+.lcd-calendar .outside {
+  border-color: #b0b2b6;
+  color: #71747a;
+  background: linear-gradient(#e6e6e7, #cdced1);
+}
+.lcd-calendar .chosen {
+  border-color: #517ab7;
+  color: white;
+  background: linear-gradient(#759ee3, #3769c4);
+}

@@ -3,15 +3,19 @@ import type { PlaceMesh } from './materials'
 import { makeLcdSurface } from './lcd-surface'
 import { playWheelTick } from './wheel-audio'
 import { makeMusicPlayer } from './music-player'
+import { makeClockMenu, drawClockRow } from './world-clock'
+import { makeCalendar } from './calendar'
 import { loadLibrary, type Song } from './library'
 import avatarUrl from '../assets/jeantimex-avatar.png'
 import './lcd.css'
 import '@fontsource/source-sans-3/latin-600.css'
 
 // The reference LCD fits nine menu rows below the title bar.
-const visibleRows = 9
-interface Menu {
+export interface Menu {
   name: string
+  heading?: string
+  zone?: string
+  clockAction?: () => number
   children?: Menu[]
   songs?: Song[]
 }
@@ -43,6 +47,8 @@ function createMenus() {
   const shuffleSongs: Menu = { name: 'Shuffle Songs' }
   const nowPlaying: Menu = { name: 'Now Playing' }
   const about: Menu = { name: 'About' }
+  const clock = makeClockMenu()
+  const calendar = makeCalendar()
   const rootMenu: Menu = {
     name: 'iPod',
     children: [
@@ -56,7 +62,13 @@ function createMenus() {
       },
       {
         name: 'Extras',
-        children: ['Clock', 'Calendars', 'Contacts', 'Notes', 'Games'].map((name) => ({ name })),
+        children: [
+          clock,
+          { name: 'Games', children: [] },
+          { name: 'Contacts', children: [] },
+          calendar.menu,
+          ...['Notes', 'Stopwatch', 'Screen Lock'].map((name) => ({ name, children: [] })),
+        ],
       },
       { name: 'Settings', children: [about] },
       shuffleSongs,
@@ -68,6 +80,8 @@ function createMenus() {
     rootMenu,
     nowPlaying,
     about,
+    clock,
+    calendar,
     shuffleSongs,
     songMenu,
     setLibrary(songs: Song[]) {
@@ -123,7 +137,8 @@ export function addDisplay(
     roughness: faceplate.roughness,
   })
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
-  const { rootMenu, nowPlaying, about, shuffleSongs, songMenu, setLibrary } = createMenus()
+  const { rootMenu, nowPlaying, about, clock, calendar, shuffleSongs, songMenu, setLibrary } =
+    createMenus()
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
   const announce = document.createElement('span')
@@ -146,16 +161,30 @@ export function addDisplay(
     if (current().menu === about) lcd.requestPaint()
   }
   avatar.src = avatarUrl
-  root.append(player.panel, credits)
+  root.append(player.panel, credits, calendar.panel)
+  let clockTimer: number | undefined
   function refresh(direction?: 'forward' | 'back') {
     const page = current()
     const { menu, index } = page
     const { name } = menu
-    title.textContent = name
+    title.textContent = menu.heading ?? name
+    const onClock = menu === clock
+    list.classList.toggle('lcd-clocks', onClock)
+    const visibleRows = onClock ? 4 : 9
+    window.clearTimeout(clockTimer)
+    const now = new Date()
+    if (onClock) clockTimer = window.setTimeout(refresh, 60000 - (now.getTime() % 60000))
     state.dataset.state = player.active ? (player.paused ? 'paused' : 'playing') : 'idle'
     player.panel.hidden = !(menu === nowPlaying && player.active)
     credits.hidden = menu !== about
-    body.hidden = !credits.hidden || !player.panel.hidden
+    calendar.panel.hidden = menu !== calendar.month
+    body.hidden = !credits.hidden || !player.panel.hidden || !calendar.panel.hidden
+    if (!calendar.panel.hidden) {
+      title.textContent = calendar.render()
+      announce.textContent = calendar.dateLabel
+      lcd.requestPaint(direction)
+      return
+    }
     if (body.hidden) {
       if (!player.panel.hidden) player.render()
       announce.textContent = (credits.hidden ? player.panel : credits).textContent
@@ -176,6 +205,13 @@ export function addDisplay(
       const label = items[i]
       const row = document.createElement('li')
       row.textContent = label
+      if (menu.children?.[i] === calendar.alarms) {
+        const value = document.createElement('span')
+        value.className = 'lcd-setting-value'
+        value.textContent = calendar.alarmMode
+        row.append(value)
+      }
+      if (onClock) drawClockRow(row, menu.children![i], now)
       row.classList.toggle('selected', i === index)
       if (menu.children?.[i] === about || menu.children?.[i].children || menu.children?.[i].songs) {
         const arrow = document.createElement('span')
@@ -205,6 +241,12 @@ export function addDisplay(
     () => {},
   )
   function step(delta: number) {
+    if (current().menu === calendar.month) {
+      calendar.step(delta)
+      playWheelTick()
+      refresh()
+      return
+    }
     if (current().menu === nowPlaying && player.active) {
       player.turn(delta)
       return
@@ -235,6 +277,20 @@ export function addDisplay(
       const tracks = child === shuffleSongs ? songMenu.songs : page.menu.songs
       if (!tracks?.length && !child) return
       playWheelTick()
+      if (child === calendar.alarms) {
+        calendar.cycleAlarm()
+        refresh()
+        return
+      }
+      if (child === calendar.month) calendar.open()
+      if (child?.clockAction) {
+        const index = child.clockAction()
+        const depth = history.findIndex((entry) => entry.menu === clock)
+        history.splice(depth + 1)
+        current().index = index
+        refresh('back')
+        return
+      }
       if (tracks?.length)
         player.start(tracks, child === shuffleSongs ? 0 : page.index, child === shuffleSongs)
       history.push({ menu: tracks?.length ? nowPlaying : child!, index: 0, first: 0 })
