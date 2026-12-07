@@ -1,4 +1,4 @@
-import { readPreference, savePreference } from '../preferences'
+import { hasSavedIpodState, readPreference, savePreference } from '../preferences'
 import { makeFloorReflection } from './floor-reflection'
 import { makeWaves } from '../waves/waves'
 import * as T from 'three'
@@ -15,6 +15,8 @@ export function startViewer(
   isDark: () => boolean,
   onReady: () => void,
 ) {
+  // Library initialization can save preferences before the first frame is ready.
+  const coldLaunch = !hasSavedIpodState()
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setClearColor(0, 0)
   renderer.shadowMap.enabled = true
@@ -152,7 +154,10 @@ export function startViewer(
     // An atlas callback can arrive before layout. Reveal only after a correctly sized frame.
     if (viewportReady && atlasSettled && displayReady && audioSettled && !revealed) {
       revealed = true
-      device.showBootScreen()
+      if (coldLaunch) {
+        device.showBootScreen()
+        savePreference('launched', '1')
+      }
       onReady()
     }
   }

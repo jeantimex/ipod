@@ -1,3 +1,4 @@
+import { makeBullsAndCows } from './bulls-and-cows'
 import { makeSleepTimer } from './sleep-timer'
 import { makeAlarmBanner } from './alarm-banner'
 import { makeVoiceMemos } from './voice-memos'
@@ -312,6 +313,7 @@ export function addDisplay(
   const quizMenu: Menu = { name: 'Music Quiz', children: [] }
   const solitaireMenu: Menu = { name: 'Solitaire', children: [] }
   const parachuteMenu: Menu = { name: 'Parachute', children: [] }
+  const bullsMenu: Menu = { name: '1A2B', children: [] }
   const brickMenu: Menu = { name: 'Brick', children: [] }
   const spectrum = bindSpectrum(
     document.querySelector<HTMLCanvasElement>('#music-spectrum')!,
@@ -352,7 +354,7 @@ export function addDisplay(
     topRated,
   } = createMenus(
     lock.menu,
-    [brickMenu, quizMenu, parachuteMenu, solitaireMenu],
+    [brickMenu, quizMenu, parachuteMenu, solitaireMenu, bullsMenu],
     photos.menu,
     videos.menu,
     voiceMemos.menu,
@@ -369,7 +371,9 @@ export function addDisplay(
   const player = makeMusicPlayer(() => refresh(), spectrum, settings, updateTopRated)
   const brick = makeBrick(onPaint, () => player.active && !player.paused)
   const parachute = makeParachute(onPaint, () => player.active && !player.paused)
+  const bulls = makeBullsAndCows(onPaint)
   const arcade = new Map([
+    [bullsMenu, bulls],
     [solitaireMenu, makeSolitaire(onPaint)],
     [
       brickMenu,
@@ -1126,6 +1130,10 @@ export function addDisplay(
       if (lock.active) {
         lock.back()
         refresh(lock.active ? undefined : 'back')
+        return
+      }
+      if (current().menu === bullsMenu && bulls.back()) {
+        tick()
         return
       }
       if (history.length > 1) {
