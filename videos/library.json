@@ -1,170 +1,65 @@
 [
   {
-    "title": "Behind the Glass",
-    "file": "videos/behind-the-glass.mp4",
+    "title": "iPod + iTunes: Rock",
+    "file": "videos/silhouette-rock.mp4",
     "categories": [
-      "Movies",
-      "Music Videos"
+      "Movies"
     ]
   },
   {
-    "title": "Drunk on Chang'an",
-    "file": "videos/chengxiang-01.mp4",
+    "title": "iPod + iTunes: Hip-Hop",
+    "file": "videos/silhouette-hip-hop.mp4",
     "categories": [
-      "Movies",
-      "Music Videos"
+      "Movies"
     ]
   },
   {
-    "title": "Winds of Longing",
-    "file": "videos/chengxiang-02.mp4",
+    "title": "iPod + iTunes: Breakdance",
+    "file": "videos/silhouette-breakdance.mp4",
     "categories": [
-      "Movies",
-      "Music Videos"
+      "Movies"
     ]
   },
   {
-    "title": "A Love Song for Chaoge",
-    "file": "videos/chengxiang-03.mp4",
+    "title": "iPod + iTunes: U2 - Vertigo",
+    "file": "videos/silhouette-vertigo.mp4",
     "categories": [
-      "Movies",
-      "Music Videos"
+      "Movies"
     ]
   },
   {
-    "title": "Beyond the Painted Bridge",
-    "file": "videos/chengxiang-04.mp4",
+    "title": "iPod + iTunes: Saturday Hip-Hop",
+    "file": "videos/silhouette-saturday.mp4",
     "categories": [
-      "Movies",
-      "Music Videos"
+      "Movies"
     ]
   },
   {
-    "title": "A Dream Without End",
-    "file": "videos/meng-wei-yang.mp4",
+    "title": "iPod + iTunes: Island",
+    "file": "videos/silhouette-island.mp4",
     "categories": [
-      "Movies",
-      "Music Videos"
+      "Movies"
     ]
   },
   {
-    "title": "Moon Over a Lost Kingdom",
-    "file": "videos/chengxiang-06.mp4",
+    "title": "iPod + iTunes: Stereo Rock",
+    "file": "videos/silhouette-stereo-rock.mp4",
     "categories": [
-      "Movies",
-      "Music Videos"
+      "Movies"
     ]
   },
   {
-    "title": "A Little Wild in Wei-Jin",
-    "file": "videos/chengxiang-07.mp4",
+    "title": "iPod + iTunes: Party",
+    "file": "videos/apple-ad-party.mp4",
     "categories": [
-      "Movies",
-      "Music Videos"
+      "Movies"
     ]
   },
   {
-    "title": "Beyond Eternity",
-    "file": "videos/chengxiang-08.mp4",
+    "title": "iPod shuffle",
+    "file": "videos/apple-ad-shuffle.mp4",
     "categories": [
-      "Movies",
-      "Music Videos"
-    ]
-  },
-  {
-    "title": "Moonlit Romance",
-    "file": "videos/dai-yu.mp4",
-    "categories": [
-      "Movies",
-      "Music Videos"
-    ]
-  },
-  {
-    "title": "A Golden Promise",
-    "file": "videos/hongloumeng-02.mp4",
-    "categories": [
-      "Movies",
-      "Music Videos"
-    ]
-  },
-  {
-    "title": "Twelve Months",
-    "file": "videos/hongloumeng-03.mp4",
-    "categories": [
-      "Movies",
-      "Music Videos"
-    ]
-  },
-  {
-    "title": "The Palace Walls",
-    "file": "videos/hongloumeng-04.mp4",
-    "categories": [
-      "Movies",
-      "Music Videos"
-    ]
-  },
-  {
-    "title": "Winds of Destiny",
-    "file": "videos/hongloumeng-05.mp4",
-    "categories": [
-      "Movies",
-      "Music Videos"
-    ]
-  },
-  {
-    "title": "Asleep Among Blossoms",
-    "file": "videos/hongloumeng-06.mp4",
-    "categories": [
-      "Movies",
-      "Music Videos"
-    ]
-  },
-  {
-    "title": "A Heart Apart",
-    "file": "videos/hongloumeng-07.mp4",
-    "categories": [
-      "Movies",
-      "Music Videos"
-    ]
-  },
-  {
-    "title": "A Life on the Board",
-    "file": "videos/hongloumeng-08.mp4",
-    "categories": [
-      "Movies",
-      "Music Videos"
-    ]
-  },
-  {
-    "title": "Into the Painting",
-    "file": "videos/hongloumeng-09.mp4",
-    "categories": [
-      "Movies",
-      "Music Videos"
-    ]
-  },
-  {
-    "title": "The Fragrance of Home",
-    "file": "videos/hongloumeng-10.mp4",
-    "categories": [
-      "Movies",
-      "Music Videos"
-    ]
-  },
-  {
-    "title": "The Illusory Dream",
-    "file": "videos/hongloumeng-11.mp4",
-    "categories": [
-      "Movies",
-      "Music Videos"
-    ]
-  },
-  {
-    "title": "Seeds of Kindness",
-    "file": "videos/hongloumeng-12.mp4",
-    "categories": [
-      "Movies",
-      "Music Videos"
+      "Movies"
     ]
   }
 ]
