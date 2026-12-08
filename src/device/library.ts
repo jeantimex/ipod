@@ -10,8 +10,33 @@ export interface Song {
   composer?: string
   language?: string
   kind?: 'audiobook'
+  chapters?: { title: string; start: number }[]
   gainDb?: number
   compilation?: boolean
+}
+
+export const aliceInWonderland: Song = {
+  title: "Alice's Adventures in Wonderland",
+  artist: 'Lewis Carroll',
+  album: 'Read by Kara Shallenberg',
+  kind: 'audiobook',
+  track: 1,
+  file: 'audiobooks/alice/alice.m4a',
+  cover: 'audiobooks/alice/cover.jpg',
+  chapters: [
+    { title: 'Down the Rabbit-Hole', start: 0 },
+    { title: 'The Pool of Tears', start: 796.009 },
+    { title: 'A Caucus-Race and a Long Tale', start: 1571.014 },
+    { title: 'The Rabbit Sends in a Little Bill', start: 2204.004 },
+    { title: 'Advice from a Caterpillar', start: 3140.01 },
+    { title: 'Pig and Pepper', start: 3971.018 },
+    { title: 'A Mad Tea-Party', start: 4958.021 },
+    { title: "The Queen's Croquet-Ground", start: 5853.005 },
+    { title: "The Mock Turtle's Story", start: 6770.009 },
+    { title: 'The Lobster Quadrille', start: 7681.005 },
+    { title: 'Who Stole the Tarts?', start: 8511.022 },
+    { title: "Alice's Evidence", start: 9244.019 },
+  ],
 }
 
 function isSong(value: unknown): value is Song {
@@ -23,7 +48,16 @@ function isSong(value: unknown): value is Song {
     ) &&
     typeof row.track === 'number' &&
     Number.isInteger(row.track) &&
-    row.track > 0
+    row.track > 0 &&
+    (row.chapters === undefined ||
+      (Array.isArray(row.chapters) &&
+        row.chapters.every(
+          (chapter, index, chapters) =>
+            chapter &&
+            typeof chapter.title === 'string' &&
+            Number.isFinite(chapter.start) &&
+            (index === 0 ? chapter.start === 0 : chapter.start > chapters[index - 1].start),
+        )))
   )
 }
 

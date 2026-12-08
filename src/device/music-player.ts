@@ -23,6 +23,7 @@ export function makeMusicPlayer(
   spectrum: MusicSpectrum,
   settings: Settings,
   onRatingChange: () => void,
+  onSongFinished: (song: Song) => void,
 ) {
   const audio = new Audio()
   const enableSpectrum = spectrum.connect(audio, true)
@@ -125,14 +126,31 @@ export function makeMusicPlayer(
     })
   }
   let pendingSeek: number | undefined
+  // The queue can change before load() runs. Keep the bookmark tied to the
+  // audio source currently on the element, even when switching playlists.
+  let loadedSong: Song | undefined
+  function bookmarkBook() {
+    if (loadedSong?.kind === 'audiobook') {
+      const seconds = audio.ended ? 0 : (pendingSeek ?? audio.currentTime)
+      savePreference('book.' + loadedSong.file, String(seconds))
+    }
+  }
+  function chapterIndex(song: Song) {
+    const chapters = song.chapters
+    if (!chapters?.length) return -1
+    const next = chapters.findIndex((chapter) => chapter.start > (pendingSeek ?? audio.currentTime))
+    return next < 0 ? chapters.length - 1 : next - 1
+  }
   let lastSave = 0
   function savePlayback() {
     if (!queue[position]) return
+    bookmarkBook()
     savePreference(
       'playback',
       JSON.stringify({
         file: queue[position].file,
-        seconds: pendingSeek ?? audio.currentTime,
+        seconds:
+          audio.ended && loadedSong?.kind === 'audiobook' ? 0 : (pendingSeek ?? audio.currentTime),
         queue: queue.map((song) => song.file),
         original: original.map((song) => song.file),
       }),
@@ -150,12 +168,16 @@ export function makeMusicPlayer(
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) savePlayback()
   })
-  function load(index: number, resumeAt?: number) {
+  function load(index: number, resumeAt?: number, chapterStart?: number) {
     const keepLyrics = mode === 'lyrics'
-    pendingSeek = resumeAt
+    bookmarkBook()
     resetBar()
     position = index
     const song = queue[index]
+    loadedSong = song
+    const bookmark = song.kind === 'audiobook' ? Number(readPreference('book.' + song.file)) : 0
+    pendingSeek =
+      chapterStart ?? resumeAt ?? (Number.isFinite(bookmark) && bookmark > 0 ? bookmark : undefined)
     rating = songRating(song)
     const base = import.meta.env.BASE_URL
     audio.src = base + song.file
@@ -201,6 +223,9 @@ export function makeMusicPlayer(
     onChange()
   }
   audio.onended = () => {
+    if (!audio.ended || !queue[position]) return
+    if (loadedSong?.kind === 'audiobook') savePlayback()
+    else onSongFinished(queue[position])
     if (settings.repeat === 'One') load(position)
     else if (position + 1 < queue.length) load(position + 1)
     else if (settings.repeat === 'All' && queue.length) load(0)
@@ -239,8 +264,15 @@ export function makeMusicPlayer(
       return audio.paused
     },
     render() {
-      track.textContent = queue[position].title
-      counter.textContent = error || `${position + 1} of ${queue.length}`
+      const song = queue[position]
+      const chapter = chapterIndex(song)
+      track.textContent = song.chapters?.[chapter]?.title ?? song.title
+      performer.textContent = chapter >= 0 ? song.title : song.artist
+      counter.textContent =
+        error ||
+        (chapter >= 0
+          ? `Chapter ${chapter + 1} of ${song.chapters!.length}`
+          : `${position + 1} of ${queue.length}`)
       const duration = Number.isFinite(audio.duration) ? audio.duration : 0
       paintedSecond = Math.floor(audio.currentTime)
       panel.dataset.duration = String(audio.duration)
@@ -260,7 +292,7 @@ export function makeMusicPlayer(
         mode === 'volume' ? audio.volume : duration ? audio.currentTime / duration : 0
       level.style.width = `${100 * Math.min(1, fraction)}%`
     },
-    start(songs: Song[], index: number, shuffle: boolean) {
+    start(songs: Song[], index: number, shuffle: boolean, chapterStart?: number) {
       original = songs.slice()
       shuffleMode = settings.shuffle
       queue = order(shuffle ? 'Songs' : shuffleMode)
@@ -268,7 +300,7 @@ export function makeMusicPlayer(
       if (!shuffle && shuffleMode !== 'Off')
         queue = [...queue.slice(first), ...queue.slice(0, first)]
       const startedQueue = original
-      load(shuffle || shuffleMode !== 'Off' ? 0 : first)
+      load(shuffle || shuffleMode !== 'Off' ? 0 : first, undefined, chapterStart)
       // A slideshow may control its own playlist until another source (such as an alarm) takes over.
       return (paused: boolean) => {
         if (original !== startedQueue || audio.ended || audio.error) return
@@ -282,6 +314,24 @@ export function makeMusicPlayer(
       else audio.pause()
     },
     skip(delta: number) {
+      const chapters = loadedSong?.chapters
+      if (loadedSong && chapters?.length) {
+        const index = chapterIndex(loadedSong)
+        const target =
+          delta < 0 && (pendingSeek ?? audio.currentTime) - chapters[index].start > 3
+            ? index
+            : Math.max(0, index + delta)
+        if (target < chapters.length) {
+          if (audio.readyState === 0) pendingSeek = chapters[target].start
+          else {
+            pendingSeek = undefined
+            audio.currentTime = chapters[target].start
+          }
+          savePlayback()
+          onChange()
+          return
+        }
+      }
       if (delta < 0 && (audio.currentTime > 3 || position === 0)) audio.currentTime = 0
       else if (position + delta >= 0 && position + delta < queue.length) load(position + delta)
     },

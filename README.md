@@ -101,6 +101,12 @@ To include a track in **Music → Playlists**, add the optional field `"language
 
 If **Songs** stays empty, open `music/library.json` relative to the viewer URL and check the browser console for a catalog warning. If a song appears but fails to play, open its `file` path relative to the same URL and check that the filename and capitalization match.
 
+## Audiobooks
+
+Open **Music → Audiobooks → Alice's Adventures in Wonderland** for the complete 12-chapter recording read by Kara Shallenberg. Turn the Click Wheel to a chapter and press Center to play it, or choose **Resume** to continue from your bookmark. Next jumps to the next chapter. Previous restarts the current chapter, or goes back one chapter if pressed in its first three seconds. Each book remembers your place in this browser, including after playing music or refreshing. The bundled audio and cover come from the [LibriVox edition](https://librivox.org/alices-adventures-in-wonderland-by-lewis-carroll-4/).
+
+To add your own book, add a record to the music catalog with the usual track fields and `"kind": "audiobook"`. For chapter navigation, include a `chapters` array with a `title` and a `start` time in seconds for each chapter, starting at zero in ascending order.
+
 ## Add a video
 
 Copy an MP4 into `public/videos/` and create `public/videos/library.json`. The demo uses H.264 video and AAC audio at 640×360. The player preserves the video's aspect ratio on the 4:3 LCD.

@@ -11,6 +11,7 @@ import { artwork, type PlaceMesh } from './materials'
 import { makeLcdSurface } from './lcd-surface'
 import { playAlarmBeep, playWheelTick, unlockAlarmAudio } from './wheel-audio'
 import { makeMusicPlayer, songRating } from './music-player'
+import { makePlayHistory } from './play-history'
 import { makeContacts, drawContact, fieldsPerScreen, type Contact } from './contacts'
 import { makeVideos } from './video-player'
 import { makePhotoLibrary } from './photo-library'
@@ -24,7 +25,7 @@ import { makeCalendar } from './calendar'
 import { makeStopwatch } from './stopwatch'
 import { makeScreenLock } from './screen-lock'
 import { makeSettings } from './settings'
-import { loadLibrary, type Song } from './library'
+import { aliceInWonderland, loadLibrary, type Song } from './library'
 import avatarUrl from '../assets/jeantimex-avatar.png'
 import './lcd.css'
 import '@fontsource/source-sans-3/latin-600.css'
@@ -48,6 +49,8 @@ export interface Menu {
   contact?: Contact
   video?: string
   songs?: Song[]
+  book?: Song
+  chapterStart?: number
 }
 
 function albums(tracks: Song[]): Menu[] {
@@ -109,10 +112,18 @@ function createMenus(
   }
   const onTheGo: Menu = { name: 'On-The-Go', songs: [] }
   const english: Menu = { name: 'English Songs', songs: [] }
-  const books: Menu = { name: 'Audiobooks', songs: [] },
+  const books: Menu = { name: 'Audiobooks', children: [] },
     compilations: Menu = { name: 'Compilations', children: [] }
   const chinese: Menu = { name: 'Chinese Songs', songs: [] }
-  const playlists = [english, chinese, onTheGo, topRated]
+  const playHistory = makePlayHistory()
+  const recentlyPlayed: Menu = { name: 'Recently Played', songs: [] }
+  const mostPlayed: Menu = { name: 'Top 25 Most Played', songs: [] }
+  const playlists = [english, chinese, onTheGo, topRated, recentlyPlayed, mostPlayed]
+  function updatePlayHistory() {
+    const { recent, most } = playHistory.playlists(songMenu.songs!)
+    recentlyPlayed.songs = recent
+    mostPlayed.songs = most
+  }
   const music: Menu = {
     name: 'Music',
     children: [
@@ -196,18 +207,38 @@ function createMenus(
     onTheGo,
     topRated,
     updateTopRated,
-    setLibrary(songs: Song[]) {
-      if (!songs.length) return
+    onSongFinished(song: Song) {
+      playHistory.finish(song)
+      updatePlayHistory()
+    },
+    setLibrary(catalog: Song[]) {
+      books.children = catalog
+        .filter((song) => song.kind === 'audiobook')
+        .map((book) => ({
+          name: book.title,
+          book,
+          children: book.chapters?.length
+            ? [
+                { name: 'Resume', book },
+                ...book.chapters.map((chapter, index) => ({
+                  name: `${index + 1}. ${chapter.title}`,
+                  book,
+                  chapterStart: chapter.start,
+                })),
+              ]
+            : undefined,
+        }))
+      const songs = catalog.filter((song) => song.kind !== 'audiobook')
       try {
         const files: unknown = JSON.parse(readPreference('onTheGo') ?? '[]')
-        const byFile = new Map(songs.map((song) => [song.file, song]))
+        const byFile = new Map(catalog.map((song) => [song.file, song]))
         if (Array.isArray(files)) onTheGo.songs = files.flatMap((file) => byFile.get(file) ?? [])
       } catch {
         // A damaged saved playlist must not prevent loading the music library.
       }
-      books.songs = songs.filter((song) => song.kind === 'audiobook')
       compilations.children = albums(songs.filter((song) => song.compilation))
       songMenu.songs = songs
+      updatePlayHistory()
       updateTopRated()
       english.songs = songs.filter((song) => song.language === 'en')
       chinese.songs = songs.filter((song) => song.language === 'zh')
@@ -359,6 +390,7 @@ export function addDisplay(
     shuffleSongs,
     songMenu,
     setLibrary,
+    onSongFinished,
     updateTopRated,
     onTheGo,
     topRated,
@@ -374,6 +406,12 @@ export function addDisplay(
   photos.setMusicChoices(playlists.map((entry) => entry.name))
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
+  function playBook(entry: Menu) {
+    tick()
+    player.start([entry.book!], 0, false, entry.chapterStart)
+    enter(nowPlaying)
+    refresh('forward')
+  }
   // Remember browsing frames after Menu pops them. A picker with its own
   // initial selection (such as EQ or a confirmation) always gets a fresh frame.
   const visited = new WeakMap<Menu, (typeof history)[number]>()
@@ -394,7 +432,13 @@ export function addDisplay(
   announce.className = 'lcd-announcement'
   announce.setAttribute('role', 'status')
   document.body.append(announce)
-  const player = makeMusicPlayer(() => refresh(), spectrum, settings, updateTopRated)
+  const player = makeMusicPlayer(
+    () => refresh(),
+    spectrum,
+    settings,
+    updateTopRated,
+    onSongFinished,
+  )
   // Allocate each game's LCD canvas and artwork on its first visit. Retain the
   // instance so leaving a game and returning preserves its board and controls.
   type ArcadeGame = ReturnType<typeof makeSolitaire> & { back?: () => boolean }
@@ -759,9 +803,10 @@ export function addDisplay(
     .then(() => refresh())
     .catch((error) => console.warn('Unable to load video library', error))
   void loadLibrary().then((songs) => {
-    setLibrary(songs)
-    player.restore(songs)
-    quiz.updateLibrary(songs, player.volume)
+    const catalog = [...songs, aliceInWonderland]
+    setLibrary(catalog)
+    player.restore(catalog)
+    quiz.updateLibrary(songMenu.songs!, player.volume)
     refresh()
   })
   // Browser audio needs a gesture even when the user has disabled wheel clicks.
@@ -962,6 +1007,7 @@ export function addDisplay(
       if (lock.active) return
       const { menu, index } = current()
       const selected = menu.children?.[index]
+      if (selected?.book) return playBook(selected)
       if (menu === photos.slideshow) return photos.toggle()
       if (selected === photos.library) return startSlideshow(0)
       if (menu === photos.library) return startSlideshow(index)
@@ -1040,6 +1086,7 @@ export function addDisplay(
       }
       const page = current()
       const child = page.menu.children?.[page.index]
+      if (child?.book && !child.children) return playBook(child)
       if (page.menu === calendar.month) {
         history.push({ menu: calendar.prepareAgenda(), index: 0, first: 0 })
         tick()
