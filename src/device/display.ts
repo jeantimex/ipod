@@ -863,6 +863,7 @@ export function addDisplay(
       return
     }
     if (activeMenu.video && !lock.active) {
+      if (videos.scrubbing) return videos.seek(delta * 2)
       videos.setVolume(settings.adjustPlaybackVolume(delta))
       player.applySettings()
       return
@@ -1096,7 +1097,7 @@ export function addDisplay(
       if (page.menu === photos.slideshow) return photos.toggle()
       const photo = photos.entries.indexOf(page.menu)
       if (photo >= 0) return startSlideshow(photo)
-      if (page.menu.video) return videos.toggle()
+      if (page.menu.video) return videos.toggleScrubber()
       if (child?.video) {
         tick()
         if (player.active && !player.paused) player.toggle()

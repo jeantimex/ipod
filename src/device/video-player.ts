@@ -32,6 +32,7 @@ export function makeVideos(onPaint: () => void) {
   video.playsInline = true
   video.preload = 'none'
   let active = false
+  let scrubbing = false
   let callback: number | undefined
   let message = ''
   function paint() {
@@ -46,7 +47,38 @@ export function makeVideos(onPaint: () => void) {
     }
     const label =
       message || (video.ended ? 'Replay' : video.paused && video.readyState >= 2 ? 'Paused' : '')
-    if (label) {
+    if (scrubbing && !message && Number.isFinite(video.duration) && video.duration > 0) {
+      const seconds = Math.floor(video.currentTime)
+      const remaining = Math.ceil(Math.max(0, video.duration - video.currentTime))
+      const time = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+      // The 2005 video overlay places both times beneath a single inset track.
+      const left = 22,
+        top = 194,
+        width = 276,
+        height = 9
+      ctx.save()
+      ctx.beginPath()
+      ctx.roundRect(left, top, width, height, 3)
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'
+      ctx.lineWidth = 1
+      ctx.fillStyle = 'rgba(0,0,0,.55)'
+      ctx.fill()
+      ctx.stroke()
+      ctx.clip()
+      ctx.fillStyle = '#f6f6f6'
+      ctx.fillRect(left, top, width * Math.min(1, video.currentTime / video.duration), height)
+      ctx.restore()
+      ctx.font = 'bold 13px sans-serif'
+      ctx.fillStyle = '#fff'
+      ctx.save()
+      ctx.shadowColor = '#222'
+      ctx.shadowBlur = 2
+      ctx.textAlign = 'left'
+      ctx.fillText(time(seconds), left, 222)
+      ctx.textAlign = 'right'
+      ctx.fillText('−' + time(remaining), left + width, 222)
+      ctx.restore()
+    } else if (label) {
       ctx.fillStyle = 'rgba(0,0,0,.72)'
       ctx.fillRect(0, 212, 320, 28)
       ctx.fillStyle = '#fff'
@@ -90,6 +122,7 @@ export function makeVideos(onPaint: () => void) {
     loadLibrary,
     open(file: string, volume: number) {
       active = true
+      scrubbing = false
       video.src = import.meta.env.BASE_URL + file
       video.volume = volume
       play()
@@ -98,6 +131,13 @@ export function makeVideos(onPaint: () => void) {
     toggle() {
       if (video.paused) play()
       else video.pause()
+    },
+    get scrubbing() {
+      return scrubbing
+    },
+    toggleScrubber() {
+      scrubbing = !scrubbing
+      paint()
     },
     seek(seconds: number) {
       if (Number.isFinite(video.duration))

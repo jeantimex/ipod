@@ -123,7 +123,7 @@ Copy an MP4 into `public/videos/` and create `public/videos/library.json`. The d
 
 Use a `file` path relative to `public/`. Choose one or more categories from `Movies`, `Music Videos`, `TV Shows`, and `Video Podcasts`. A video can appear in multiple menus using one MP4.
 
-Reload the viewer and open **Videos → Music Videos → My Music Video**. Press Center or Play/Pause to pause or resume, turn the wheel for volume, tap Previous or Next to seek ten seconds, and press MENU to return to the list.
+Reload the viewer and open **Videos → Music Videos → My Music Video**. Press Center to show the scrubber, then turn the wheel to seek forward or backward. Press Center again to return the wheel to volume control. Play/Pause works in either mode. Tap Previous or Next to jump ten seconds, or press MENU to return to the list.
 
 ## Add contacts
 
