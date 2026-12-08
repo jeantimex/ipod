@@ -1,6 +1,10 @@
 ﻿* {
   box-sizing: border-box;
 }
+:root {
+  /* The sun/moon control owns page colors. Keep iOS from auto-darkening light mode. */
+  color-scheme: only light;
+}
 html,
 body {
   height: 100%;
