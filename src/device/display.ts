@@ -799,7 +799,7 @@ export function addDisplay(
     () => lcd.requestPaint(),
     () => {},
   )
-  function step(delta: number) {
+  function step(delta: number, listMultiplier = 1) {
     wake()
     const activeMenu = current().menu
     if (activeMenu.contact && !lock.active) {
@@ -885,7 +885,7 @@ export function addDisplay(
     const page = current(),
       count = page.menu.pages?.length ?? page.menu.songs?.length ?? page.menu.children?.length
     if (!count) return
-    const next = T.MathUtils.clamp(page.index + delta, 0, count - 1)
+    const next = T.MathUtils.clamp(page.index + delta * listMultiplier, 0, count - 1)
     if (next === page.index) return
     page.index = next
     tick()

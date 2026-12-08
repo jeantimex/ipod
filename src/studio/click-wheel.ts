@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { WheelScroll } from './wheel-scroll'
 import type { makeIpod } from '../device/ipod'
 
 export function bindClickWheel(
@@ -30,8 +31,8 @@ export function bindClickWheel(
   let owner: number | null = null,
     suppressClick = false,
     moved = false,
-    lastAngle: number | null = null,
-    remainder = 0
+    lastAngle: number | null = null
+  const scroll = new WheelScroll()
   const start = new T.Vector2(),
     startLocal = new T.Vector2()
   let timer: number | undefined
@@ -139,6 +140,8 @@ export function bindClickWheel(
     cancelHold()
   })
   function cancelPress() {
+    scroll.reset()
+    lastAngle = null
     releaseQuadrant(true)
     device.setCenterPressed(false)
     owner = null
@@ -149,7 +152,23 @@ export function bindClickWheel(
   }
   canvas.addEventListener('blur', cancelPress)
   window.addEventListener('blur', cancelPress)
-  const anglePerItem = Math.PI / 6
+  function startDrag() {
+    moved = true
+    device.setCenterPressed(false)
+    releaseQuadrant(true)
+    cancelHold()
+  }
+  function sampleWheel(e: PointerEvent) {
+    const angle = Math.atan2(-point.y, point.x)
+    const steps = scroll.sample(angle, e.timeStamp)
+    const delta = lastAngle === null ? 0 : angle - lastAngle
+    lastAngle = angle
+    if (!moved && (steps || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4)) startDrag()
+    if (!moved) return
+    const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+    const handled = device.turnGameWheel(turn, steps !== 0)
+    if (steps && !handled) device.step(Math.sign(steps), Math.abs(steps))
+  }
   // Claim the initial press in capture phase, before OrbitControls sees it.
   // The model-space plane stays valid while the captured pointer moves outside the ring.
   canvas.addEventListener(
@@ -170,17 +189,18 @@ export function bindClickWheel(
       suppressClick = true
       start.set(e.clientX, e.clientY)
       startLocal.set(point.x, point.y)
-      lastAngle = startLocal.length() >= wheel.centerRadius ? Math.atan2(-point.y, point.x) : null
+      moved = false
+      lastAngle = null
       if (startLocal.length() < wheel.centerRadius) beginHold()
       // Give a wheel swipe a chance to cross the drag threshold before tilting.
       else {
+        sampleWheel(e)
+        if (moved) return
         wheelTimer = window.setTimeout(pressQuadrant, 65)
         if (device.canScan && Math.abs(startLocal.x) > Math.abs(startLocal.y))
           armScan(Math.sign(startLocal.x))
         else if (startLocal.y < -Math.abs(startLocal.x)) armSleep()
       }
-      moved = false
-      remainder = 0
     },
     true,
   )
@@ -189,34 +209,17 @@ export function bindClickWheel(
     (e) => {
       if (e.pointerId !== owner) return
       e.stopImmediatePropagation()
-      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) {
-        device.setCenterPressed(false)
-        releaseQuadrant(true)
-        moved = true
-        cancelHold()
-      }
-      if (!locate(e) || Math.hypot(point.x, point.y) < wheel.centerRadius) {
-        lastAngle = null
-        return
-      }
-      const angle = Math.atan2(-point.y, point.x)
-      if (lastAngle !== null) {
-        const delta = angle - lastAngle
-        const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
-        // A reversal starts a fresh detent, even after scrolling against a list boundary.
-        if (remainder * turn < 0) remainder = 0
-        remainder += turn
-        const steps = Math.trunc(remainder / anglePerItem)
-        if (moved) {
-          // Arcade controls follow every movement; the sound follows the same detents as menus.
-          const handled = device.turnGameWheel(turn, steps !== 0)
-          if (steps) {
-            if (!handled) device.step(steps)
-            remainder -= steps * anglePerItem
-          }
+      const samples = e.getCoalescedEvents?.()
+      for (const sample of samples?.length ? samples : [e]) {
+        const radius = locate(sample) ? Math.hypot(point.x, point.y) : Infinity
+        if (radius >= wheel.centerRadius && radius <= wheel.radius) sampleWheel(sample)
+        else {
+          scroll.lift()
+          lastAngle = null
+          if (!moved && Math.hypot(sample.clientX - start.x, sample.clientY - start.y) > 4)
+            startDrag()
         }
       }
-      lastAngle = angle
     },
     true,
   )
@@ -226,6 +229,7 @@ export function bindClickWheel(
       if (e.pointerId !== owner) return
       e.stopImmediatePropagation()
       owner = null
+      scroll.lift()
       device.setCenterPressed(false)
       const consumed = held
       cancelHold()

@@ -263,8 +263,8 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     back() {
       if (!isLocked() && !menu.wakeFromSleep()) menu.back()
     },
-    step(direction: number) {
-      if (!isLocked() && !menu.asleep) menu.step(direction)
+    step(direction: number, listMultiplier = 1) {
+      if (!isLocked() && !menu.asleep) menu.step(direction, listMultiplier)
     },
     turnGameWheel(radians: number, crossedDetent: boolean) {
       return !isLocked() && !menu.asleep && menu.turnGameWheel(radians, crossedDetent)
