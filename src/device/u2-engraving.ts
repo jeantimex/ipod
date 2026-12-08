@@ -1,4 +1,5 @@
 import * as T from 'three'
+import signaturesSvg from '../assets/u2-signatures.svg?raw'
 import rearMarks from '../assets/rear-marks.svg?raw'
 import { appleMark } from './apple-mark'
 import { artwork } from './materials'
@@ -8,6 +9,11 @@ import { artwork } from './materials'
  * shell surface, keeping the artwork sharp at every viewing distance.
  */
 export function makeU2Engraving() {
+  const signaturesDocument = new DOMParser().parseFromString(signaturesSvg, 'image/svg+xml')
+  const signaturePaths = Array.from(
+    signaturesDocument.querySelectorAll('path'),
+    (path) => new Path2D(path.getAttribute('d')!),
+  )
   const texture = artwork(1220, 2080, (ctx) => {
     ctx.scale(2, 2)
 
@@ -25,6 +31,15 @@ export function makeU2Engraving() {
       draw()
       ctx.restore()
     }
+
+    // Keep the four autographs and captions together as one traced engraving.
+    engraved(() => {
+      ctx.save()
+      ctx.translate(65, 38)
+      ctx.scale(480 / 633, 304 / 402)
+      for (const path of signaturePaths) ctx.fill(path)
+      ctx.restore()
+    })
 
     engraved(() => {
       ctx.save()
@@ -47,7 +62,7 @@ export function makeU2Engraving() {
     ctx.roundRect(278, 672, 54, 42, 7)
     ctx.fill()
     ctx.fillStyle = '#202326'
-    ctx.font = 'bold 31px Arial'
+    ctx.font = '300 31px "Helvetica Neue", Arial, sans-serif'
     ctx.fillText('U2', 305, 703)
     ctx.restore()
 
