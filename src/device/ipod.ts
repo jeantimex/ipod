@@ -229,10 +229,11 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     )
     steel.roughness = 1
     const isU2 = blend >= 1.5
+    setU2Blend(blend)
     u2Engraving.visible = isU2
     setRearEdition(isU2)
   }
-  const { holdParts, toggleHold, updateHold, isLocked } = addTopControls(place)
+  const { holdParts, toggleHold, updateHold, isLocked, setU2Blend } = addTopControls(place)
   const dock = makeDock()
   dock.position.set(0, -5.2, topCenterZ)
   model.add(dock)

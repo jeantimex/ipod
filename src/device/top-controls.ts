@@ -155,7 +155,8 @@ export function addTopControls(place: PlaceMesh) {
     holdX - throwDistance / 2,
     5.225,
   )
-  const flag = holdPart(4.4, 3.15, 0.15, 0.006, surface(0xcf4118, 0, 0.4), holdX - 0.417, 5.164)
+  const flagMaterial = surface(0xcf4118, 0, 0.4)
+  const flag = holdPart(4.4, 3.15, 0.15, 0.006, flagMaterial, holdX - 0.417, 5.164)
   flag.visible = false
   let locked = false
   let travel = 0
@@ -172,5 +173,15 @@ export function addTopControls(place: PlaceMesh) {
     flag.visible = travel > 0
     return true
   }
-  return { holdParts: [cap, pocketFloor, flag], toggleHold, updateHold, isLocked: () => locked }
+  function setU2Blend(blend: number) {
+    const amount = T.MathUtils.smootherstep(T.MathUtils.clamp(blend - 1, 0, 1), 0, 1)
+    flagMaterial.color.lerpColors(new T.Color(0xcf4118), new T.Color(0xc8102e), amount)
+  }
+  return {
+    holdParts: [cap, pocketFloor, flag],
+    toggleHold,
+    updateHold,
+    isLocked: () => locked,
+    setU2Blend,
+  }
 }
