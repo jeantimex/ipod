@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { paintList } from './lcd-list-paint'
 
 type DrawableCanvas = HTMLCanvasElement & { requestPaint?: () => void }
 type DrawableContext = CanvasRenderingContext2D & {
@@ -87,6 +88,9 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
   let native = Boolean(ctx.drawElementImage && canvas.requestPaint)
   let revision = 0,
     painting = false
+  const header = root.querySelector('header')!
+  let paintedHeader = ''
+  let directRevision = -1
   async function fallback() {
     if (painting) return
     painting = true
@@ -105,9 +109,10 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
         })
         if (painted === revision) {
           ctx.drawImage(image, 0, 0)
+          paintedHeader = header.outerHTML
           updated()
         }
-      } while (painted !== revision)
+      } while (painted !== revision && directRevision !== revision)
     } finally {
       painting = false
     }
@@ -137,6 +142,15 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
   return {
     texture,
     requestPaint,
+    paintSelection(list: HTMLElement, track: HTMLElement) {
+      if (native || !hasFrame || pendingDirection || paintedHeader !== header.outerHTML) {
+        requestPaint()
+        return
+      }
+      directRevision = ++revision
+      paintList(ctx, list, track)
+      updated()
+    },
     get paintingSnapshot() {
       return painting
     },

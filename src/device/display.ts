@@ -519,7 +519,7 @@ export function addDisplay(
   }
   let clockTimer: number | undefined
   let titleTimer: number | undefined
-  function refresh(direction?: 'forward' | 'back') {
+  function refresh(direction?: 'forward' | 'back', selectionChanged = false) {
     if (asleep || bootTexture) return
     const page = current()
     if (page.menu === topRated) {
@@ -739,7 +739,8 @@ export function addDisplay(
       list.append(message)
     }
     announce.textContent = [name, items[index]].filter(Boolean).join(', ')
-    lcd.requestPaint(direction)
+    if (selectionChanged && !onClock && items.length) lcd.paintSelection(list, track)
+    else lcd.requestPaint(direction)
   }
   let screenInitialized = false
   wake()
@@ -889,7 +890,7 @@ export function addDisplay(
     if (next === page.index) return
     page.index = next
     tick()
-    refresh()
+    refresh(undefined, true)
   }
   return {
     sleep,

@@ -15,14 +15,13 @@ export function bindClickWheel(
   const ndc = new T.Vector2(),
     point = new T.Vector3()
   const plane = new T.Plane(new T.Vector3(0, 0, 1), -wheel.z)
-  function locate(e: PointerEvent) {
-    const rect = canvas.getBoundingClientRect()
+  function locate(e: PointerEvent, rect: DOMRect) {
     ndc.set(
       ((e.clientX - rect.left) / rect.width) * 2 - 1,
       1 - ((e.clientY - rect.top) / rect.height) * 2,
     )
     raycaster.setFromCamera(ndc, camera)
-    localRay.copy(raycaster.ray).applyMatrix4(inverse.copy(model.matrixWorld).invert())
+    localRay.copy(raycaster.ray).applyMatrix4(inverse)
     if (localRay.direction.z >= 0 || !localRay.intersectPlane(plane, point)) return false
     point.y -= wheel.y
     return true
@@ -179,7 +178,10 @@ export function bindClickWheel(
         return
       }
       suppressClick = false
-      if (!e.isPrimary || !locate(e) || Math.hypot(point.x, point.y) > wheel.radius) return
+      if (!e.isPrimary) return
+      inverse.copy(model.matrixWorld).invert()
+      if (!locate(e, canvas.getBoundingClientRect()) || Math.hypot(point.x, point.y) > wheel.radius)
+        return
       e.stopImmediatePropagation()
       if (e.button !== 0) return
       stopOrbit()
@@ -210,8 +212,11 @@ export function bindClickWheel(
       if (e.pointerId !== owner) return
       e.stopImmediatePropagation()
       const samples = e.getCoalescedEvents?.()
+      // All samples in this delivery share the same canvas layout and model transform.
+      const rect = canvas.getBoundingClientRect()
+      inverse.copy(model.matrixWorld).invert()
       for (const sample of samples?.length ? samples : [e]) {
-        const radius = locate(sample) ? Math.hypot(point.x, point.y) : Infinity
+        const radius = locate(sample, rect) ? Math.hypot(point.x, point.y) : Infinity
         if (radius >= wheel.centerRadius && radius <= wheel.radius) sampleWheel(sample)
         else {
           scroll.lift()
