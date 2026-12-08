@@ -27,6 +27,8 @@ The iPod remembers your light or dark theme, white or black finish, and system s
 
 Refresh during a song and open **Now Playing** to find the same track, queue, and playback position. Playback starts paused. Press the bottom of the click wheel to continue. Clearing this site’s browser data removes the saved preferences and playback position.
 
+The iPod OS interface is available in English, Simplified Chinese, Traditional Chinese, Japanese, French, German, Spanish, and Korean. Change it under **Settings → Language**. Song, artist, album, and photo names stay in the language supplied by the library.
+
 ## How it works
 
 ### Building the iPod in code

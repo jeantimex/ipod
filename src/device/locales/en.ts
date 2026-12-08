@@ -235,6 +235,12 @@ const en = {
   Paused: 'Paused',
   English: 'English',
   简体中文: '简体中文',
+  Japanese: 'Japanese',
+  French: 'French',
+  German: 'German',
+  Spanish: 'Spanish',
+  'Traditional Chinese': 'Traditional Chinese',
+  Korean: 'Korean',
 } as const
 
 export default en

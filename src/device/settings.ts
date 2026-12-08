@@ -3,6 +3,17 @@ import type { Menu } from './display'
 import { makeDateSettings } from './settings-format'
 import { translate, type LocaleCode } from './locales'
 
+const languageLocales: Record<string, LocaleCode> = {
+  English: 'en',
+  简体中文: 'zh-CN',
+  Japanese: 'ja',
+  French: 'fr',
+  German: 'de',
+  Spanish: 'es',
+  'Traditional Chinese': 'zh-TW',
+  Korean: 'ko',
+}
+
 export const equalizers: Record<string, readonly number[]> = {
   Off: [0, 0, 0],
   Acoustic: [3, 1, 2],
@@ -220,7 +231,7 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
         toggle('Display', ['First Last', 'Last, First']),
       ],
     },
-    choices('Language', ['English', '简体中文']),
+    choices('Language', Object.keys(languageLocales)),
     {
       name: 'Legal',
       notice:
@@ -299,9 +310,9 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
     },
     now,
     get locale(): LocaleCode {
-      return saved.Language === '简体中文' ? 'zh-CN' : 'en'
+      return languageLocales[saved.Language] ?? 'en'
     },
-    label: (s: string) => translate(saved.Language === '简体中文' ? 'zh-CN' : 'en', s),
+    label: (s: string) => translate(languageLocales[saved.Language] ?? 'en', s),
   }
 }
 export type Settings = ReturnType<typeof makeSettings>
