@@ -3,7 +3,7 @@ import { makeSleepTimer } from './sleep-timer'
 import { makeAlarmBanner } from './alarm-banner'
 import { makeVoiceMemos } from './voice-memos'
 import { letterToSteve } from './letter-to-steve'
-import { readPreference, savePreference } from '../preferences'
+import { savePreference } from '../preferences'
 import { bindSpectrum } from './music-spectrum'
 import * as T from 'three'
 import { appleMark } from './apple-mark'
@@ -12,6 +12,7 @@ import { makeLcdSurface } from './lcd-surface'
 import { playAlarmBeep, playWheelTick, unlockAlarmAudio } from './wheel-audio'
 import { makeMusicPlayer, songRating } from './music-player'
 import { makePlayHistory } from './play-history'
+import { makeOnTheGo } from './on-the-go'
 import { makeContacts, drawContact, fieldsPerScreen, type Contact } from './contacts'
 import { makeVideos } from './video-player'
 import { makePhotoLibrary } from './photo-library'
@@ -91,6 +92,7 @@ function createMenus(
   voiceMemosMenu: Menu,
   sleepMenu: Menu,
   onAlarmChange: () => void,
+  setPhotoMusicChoices: (names: string[]) => void,
 ) {
   const contacts = makeContacts()
   const search = makeMusicSearch()
@@ -110,7 +112,12 @@ function createMenus(
         .map(({ song }) => song)
     },
   }
-  const onTheGo: Menu = { name: 'On-The-Go', songs: [] }
+  const mixes = makeOnTheGo((mix) => {
+    playlists.push(mix)
+    alarmSounds.push(mix.name)
+    setPhotoMusicChoices(playlists.map((entry) => entry.name))
+  })
+  const onTheGo = mixes.menu
   const english: Menu = { name: 'English Songs', songs: [] }
   const books: Menu = { name: 'Audiobooks', children: [] },
     compilations: Menu = { name: 'Compilations', children: [] }
@@ -118,7 +125,15 @@ function createMenus(
   const playHistory = makePlayHistory()
   const recentlyPlayed: Menu = { name: 'Recently Played', songs: [] }
   const mostPlayed: Menu = { name: 'Top 25 Most Played', songs: [] }
-  const playlists = [english, chinese, onTheGo, topRated, recentlyPlayed, mostPlayed]
+  const playlists: Menu[] = [
+    english,
+    chinese,
+    onTheGo,
+    topRated,
+    recentlyPlayed,
+    mostPlayed,
+    ...mixes.savedMenus,
+  ]
   function updatePlayHistory() {
     const { recent, most } = playHistory.playlists(songMenu.songs!)
     recentlyPlayed.songs = recent
@@ -147,8 +162,9 @@ function createMenus(
   const shuffleSongs: Menu = { name: 'Shuffle Songs' }
   const nowPlaying: Menu = { name: 'Now Playing' }
   const about: Menu = { name: 'About' }
+  const alarmSounds = ['Beep', ...playlists.map((p) => p.name)]
   const { clock, checkAlarms } = makeClockMenu(
-    playlists.map((p) => p.name),
+    alarmSounds,
     () => settings.hour24,
     onAlarmChange,
     sleepMenu,
@@ -206,6 +222,7 @@ function createMenus(
     shuffleSongs,
     songMenu,
     onTheGo,
+    persistOnTheGo: mixes.persist,
     topRated,
     updateTopRated,
     onSongFinished(song: Song) {
@@ -230,13 +247,7 @@ function createMenus(
             : undefined,
         }))
       const songs = catalog.filter((song) => song.kind !== 'audiobook')
-      try {
-        const files: unknown = JSON.parse(readPreference('onTheGo') ?? '[]')
-        const byFile = new Map(catalog.map((song) => [song.file, song]))
-        if (Array.isArray(files)) onTheGo.songs = files.flatMap((file) => byFile.get(file) ?? [])
-      } catch {
-        // A damaged saved playlist must not prevent loading the music library.
-      }
+      mixes.restore(catalog)
       compilations.children = albums(songs.filter((song) => song.compilation))
       songMenu.songs = songs
       updatePlayHistory()
@@ -394,6 +405,7 @@ export function addDisplay(
     onSongFinished,
     updateTopRated,
     onTheGo,
+    persistOnTheGo,
     topRated,
   } = createMenus(
     lock.menu,
@@ -403,6 +415,7 @@ export function addDisplay(
     voiceMemos.menu,
     sleepTimer.menu,
     () => checkClock(true),
+    photos.setMusicChoices,
   )
   photos.setMusicChoices(playlists.map((entry) => entry.name))
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
@@ -571,7 +584,8 @@ export function addDisplay(
       if (direction === 'back') topRated.prepare!()
       page.index = Math.min(page.index, Math.max(0, topRated.songs!.length - 1))
     }
-    if (page.menu.children?.length) page.index = Math.min(page.index, page.menu.children.length - 1)
+    if (page.menu.children)
+      page.index = Math.min(page.index, Math.max(0, page.menu.children.length - 1))
     const { menu, index } = page
     const { name } = menu
     const minutesLeft = sleepTimer.remaining()
@@ -733,7 +747,7 @@ export function addDisplay(
       return
     }
     const items =
-      menu.songs?.map((song) => song.title) ?? menu.children?.map((child) => child.name) ?? []
+      menu.children?.map((child) => child.name) ?? menu.songs?.map((song) => song.title) ?? []
     // Keep the window still until the highlight crosses its top or bottom edge.
     page.first = T.MathUtils.clamp(page.first, Math.max(0, index - visibleRows + 1), index)
     track.hidden = items.length <= visibleRows
@@ -931,7 +945,7 @@ export function addDisplay(
       return
     }
     const page = current(),
-      count = page.menu.pages?.length ?? page.menu.songs?.length ?? page.menu.children?.length
+      count = page.menu.pages?.length ?? page.menu.children?.length ?? page.menu.songs?.length
     if (!count) return
     const next = T.MathUtils.clamp(page.index + delta * listMultiplier, 0, count - 1)
     if (next === page.index) return
@@ -968,7 +982,7 @@ export function addDisplay(
             }
           }, 240)
         }
-        savePreference('onTheGo', JSON.stringify(songs.map((entry) => entry.file)))
+        persistOnTheGo()
         wake()
         tick()
         refresh()
@@ -1016,6 +1030,7 @@ export function addDisplay(
       const photo = photos.entries.indexOf(menu)
       if (photo >= 0) return startSlideshow(photo)
       if (selected?.songs) selected.prepare?.()
+      if (menu === onTheGo && !menu.songs?.[index]) return
       const tracks = selected?.songs ?? menu.songs
       if (tracks) {
         if (tracks.length) {
@@ -1200,7 +1215,12 @@ export function addDisplay(
         return
       }
       if (history.at(-2)?.menu === stopwatch.menu && page.menu !== stopwatch.timer) return
-      const tracks = child === shuffleSongs ? songMenu.songs : page.menu.songs
+      const tracks =
+        child === shuffleSongs
+          ? songMenu.songs
+          : page.menu.songs?.[page.index]
+            ? page.menu.songs
+            : undefined
       if (!tracks?.length && !child) return
       tick()
       if (child === calendar.month) calendar.open(settings.now(), settings.zone)

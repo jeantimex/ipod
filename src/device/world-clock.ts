@@ -25,7 +25,7 @@ function newAlarm(): Alarm {
 }
 
 export function makeClockMenu(
-  playlists: string[],
+  sounds: string[],
   hour24: () => boolean,
   onScheduleChange: () => void,
   sleepMenu: Menu,
@@ -35,7 +35,6 @@ export function makeClockMenu(
     zone,
     alarm: newAlarm(),
   }))
-  const sounds = ['Beep', ...playlists]
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (Array.isArray(saved))

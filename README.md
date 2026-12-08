@@ -101,6 +101,8 @@ To include a track in **Music → Playlists**, add the optional field `"language
 
 If **Songs** stays empty, open `music/library.json` relative to the viewer URL and check the browser console for a catalog warning. If a song appears but fails to play, open its `file` path relative to the same URL and check that the filename and capitalization match.
 
+Hold Center on a song to add it to **Music → Playlists → On-The-Go**. Hold Center on a song inside On-The-Go to remove it. Below the tracks, **Save Playlist** stores the mix as **New Playlist 1**, then **New Playlist 2**, and so on. **Clear Playlist** empties only the current draft. Both commands ask for confirmation. Drafts and saved mixes persist in this browser.
+
 ## Audiobooks
 
 Open **Music → Audiobooks → Alice's Adventures in Wonderland** for the complete 12-chapter recording read by Kara Shallenberg. Turn the Click Wheel to a chapter and press Center to play it, or choose **Resume** to continue from your bookmark. Next jumps to the next chapter. Previous restarts the current chapter, or goes back one chapter if pressed in its first three seconds. Each book remembers your place in this browser, including after playing music or refreshing. The bundled audio and cover come from the [LibriVox edition](https://librivox.org/alices-adventures-in-wonderland-by-lewis-carroll-4/).
@@ -164,6 +166,8 @@ On source branches, Git tracks only the `.gitkeep` file in each of `public/music
 ## License
 
 The code is licensed under [MIT](LICENSE).
+
+The shuffle and repeat icons are by [Adrien Coquet](https://thenounproject.com/creator/coquet_adrien/) and [Proicon](https://thenounproject.com/creator/boypurwa78/) from the [Noun Project](https://thenounproject.com/), used under Creative Commons licenses. [Shuffle icon](https://thenounproject.com/icon/shuffle-1766485/) · [Repeat icon](https://thenounproject.com/icon/repeat-8462984/)
 
 ## Apple campaign media
 

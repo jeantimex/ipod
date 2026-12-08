@@ -3,6 +3,8 @@ import { readPreference, savePreference } from '../preferences'
 import type { Song } from './library'
 import type { MusicSpectrum } from './music-spectrum'
 import type { Settings } from './settings'
+import shuffleIconUrl from '../assets/icons/shuffle-1766485.png'
+import repeatIconUrl from '../assets/icons/repeat-8462984.png'
 
 export function songRating(song: Song) {
   const value = Number(readPreference('rating.' + song.file))
@@ -70,7 +72,7 @@ export function makeMusicPlayer(
   let paintedSecond = -1
   const panel = document.createElement('section')
   panel.className = 'lcd-playing'
-  panel.innerHTML = `<div class="lcd-counter"></div>
+  panel.innerHTML = `<div class="lcd-counter"><span class="lcd-track-count"></span><span class="lcd-play-modes"><i class="lcd-repeat-mode" aria-label="Repeat"></i><i class="lcd-shuffle-mode" aria-label="Shuffle"></i></span></div>
     <div class="lcd-record"><img alt=""><div class="lcd-credits"><strong></strong><span></span><span></span></div></div>
     <div class="lcd-level"><div></div></div>
     <div class="lcd-rating" role="img"></div>
@@ -91,7 +93,11 @@ export function makeMusicPlayer(
     if (mode === 'artwork') mode = 'rating'
     onChange()
   }
-  const counter = panel.querySelector<HTMLElement>('.lcd-counter')!
+  const counter = panel.querySelector<HTMLElement>('.lcd-track-count')!
+  const repeatIcon = panel.querySelector<HTMLElement>('.lcd-repeat-mode')!
+  const shuffleIcon = panel.querySelector<HTMLElement>('.lcd-shuffle-mode')!
+  repeatIcon.style.setProperty('--play-mode-icon', `url("${repeatIconUrl}")`)
+  shuffleIcon.style.setProperty('--play-mode-icon', `url("${shuffleIconUrl}")`)
   const [track, performer, record] = Array.from(
     panel.querySelectorAll<HTMLElement>('.lcd-credits > *'),
   )
@@ -273,6 +279,15 @@ export function makeMusicPlayer(
         (chapter >= 0
           ? `Chapter ${chapter + 1} of ${song.chapters!.length}`
           : `${position + 1} of ${queue.length}`)
+      repeatIcon.hidden = settings.repeat === 'Off'
+      repeatIcon.dataset.mode = settings.repeat === 'One' ? 'one' : 'all'
+      repeatIcon.setAttribute('aria-label', settings.repeat === 'One' ? 'Repeat one' : 'Repeat all')
+      shuffleIcon.hidden = settings.shuffle === 'Off'
+      shuffleIcon.dataset.mode = settings.shuffle === 'Albums' ? 'albums' : 'songs'
+      shuffleIcon.setAttribute(
+        'aria-label',
+        settings.shuffle === 'Albums' ? 'Shuffle albums' : 'Shuffle songs',
+      )
       const duration = Number.isFinite(audio.duration) ? audio.duration : 0
       paintedSecond = Math.floor(audio.currentTime)
       panel.dataset.duration = String(audio.duration)

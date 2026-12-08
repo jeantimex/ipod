@@ -128,7 +128,52 @@
   color: #465765;
 }
 .lcd-counter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 16px;
+}
+.lcd-play-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  color: #53616a;
+}
+.lcd-play-modes i {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+.lcd-play-modes i::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  -webkit-mask: var(--play-mode-icon) center / contain no-repeat;
+  mask: var(--play-mode-icon) center / contain no-repeat;
+}
+.lcd-play-modes i[hidden] {
+  display: none;
+}
+.lcd-shuffle-mode[data-mode='albums'] {
+  width: 30px;
+}
+.lcd-repeat-mode[data-mode='one']::after {
+  content: '1';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow:
+    0 0 1px #f5f7f8,
+    0 0 2px #f5f7f8;
 }
 .lcd-record {
   display: flex;
