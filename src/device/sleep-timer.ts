@@ -4,7 +4,11 @@ import { readPreference, savePreference } from '../preferences'
 const durations = [0, 15, 30, 60, 90, 120]
 const minute = 60_000
 
-export function makeSleepTimer(onExpire: () => void, repaint: () => void) {
+export function makeSleepTimer(
+  onExpire: () => void,
+  repaint: () => void,
+  translate: (text: string) => string = (text) => text,
+) {
   // All city menus control the same device. An absolute deadline survives both
   // refreshes and suspended browser timers without depending on the city's time.
   const stored = Number(readPreference('sleepDeadline'))
@@ -33,7 +37,7 @@ export function makeSleepTimer(onExpire: () => void, repaint: () => void) {
   }
   const menu: Menu = {
     name: 'Sleep Timer',
-    value: () => (remaining() ? remaining() + ' min' : 'Off'),
+    value: () => (remaining() ? remaining() + ' ' + translate('Minutes') : translate('Off')),
     children: durations.map((minutes) => ({
       name: minutes ? minutes + ' Minutes' : 'Off',
       action() {

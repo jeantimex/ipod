@@ -4,7 +4,7 @@ import type { Song } from './library'
 const keys = [...'abcdefghijklmnopqrstuvwxyz0123456789', '←', 'DONE']
 const fold = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
 
-export function makeMusicSearch() {
+export function makeMusicSearch(translate: (text: string) => string = (text) => text) {
   const results: Menu = { name: 'Search', children: [] }
   const menu: Menu = {
     name: 'Search',
@@ -30,7 +30,7 @@ export function makeMusicSearch() {
     const button = document.createElement('span')
     if (key === '←') {
       button.className = 'search-backspace'
-      button.setAttribute('aria-label', 'Backspace')
+      button.setAttribute('aria-label', translate('Backspace'))
     } else button.textContent = key
     keyboard.append(button)
     return button
@@ -46,7 +46,7 @@ export function makeMusicSearch() {
       row.textContent = item.name
       preview.append(row)
     }
-    if (term && !results.children.length) preview.textContent = 'No results'
+    if (term && !results.children.length) preview.textContent = translate('No results')
     // Keep the end of a long query and the insertion caret visible in both LCD renderers.
     field.textContent = query
   }
@@ -85,7 +85,11 @@ export function makeMusicSearch() {
       return false
     },
     render() {
-      buttons.forEach((button, i) => button.classList.toggle('active', i === cursor))
+      buttons.forEach((button, i) => {
+        button.classList.toggle('active', i === cursor)
+        if (keys[i] === 'DONE') button.textContent = translate('Done')
+        if (keys[i] === '←') button.setAttribute('aria-label', translate('Backspace'))
+      })
       return [query, keys[cursor] === '←' ? 'Backspace' : keys[cursor]].filter(Boolean).join(', ')
     },
   }

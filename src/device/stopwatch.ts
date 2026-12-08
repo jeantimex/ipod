@@ -34,7 +34,10 @@ function loadSessions(): Session[] {
   return []
 }
 
-export function makeStopwatch() {
+export function makeStopwatch(
+  translate: (text: string) => string = (text) => text,
+  locale: () => string = () => 'en',
+) {
   const timer: Menu = { name: 'Timer', heading: 'Stopwatch', children: [] }
   const menu: Menu = { name: 'Stopwatch', children: [timer] }
   const sessions = loadSessions()
@@ -45,22 +48,34 @@ export function makeStopwatch() {
       timer,
       ...sessions.map((session) => {
         const total = session.laps.reduce((sum, lap) => sum + lap, 0)
-        const remove = { name: 'Delete Session' }
-        deleteActions.set(remove, session)
-        return {
-          name: new Date(session.date).toLocaleString('en-US', {
+        const detail: Menu = { name: '', children: [] }
+        detail.prepare = () => {
+          const remove = { name: translate('Delete Session') }
+          deleteActions.set(remove, session)
+          detail.name = new Date(session.date).toLocaleString(locale(), {
             dateStyle: 'short',
             timeStyle: 'short',
-          }),
-          children: [
-            { name: 'Total  ' + precise(total) },
-            { name: 'Shortest  ' + precise(session.laps.reduce((a, b) => Math.min(a, b))) },
-            { name: 'Longest  ' + precise(session.laps.reduce((a, b) => Math.max(a, b))) },
-            { name: 'Average  ' + precise(total / session.laps.length) },
-            ...session.laps.map((lap, i) => ({ name: `Lap ${i + 1}  ${precise(lap)}` })),
+          })
+          detail.children = [
+            { name: 'Total', value: () => precise(total) },
+            {
+              name: 'Shortest',
+              value: () => precise(session.laps.reduce((a, b) => Math.min(a, b))),
+            },
+            {
+              name: 'Longest',
+              value: () => precise(session.laps.reduce((a, b) => Math.max(a, b))),
+            },
+            { name: 'Average', value: () => precise(total / session.laps.length) },
+            ...session.laps.map((lap, i) => ({
+              name: `${translate('Lap')} ${i + 1}`,
+              value: () => precise(lap),
+            })),
             remove,
-          ],
+          ]
         }
+        detail.prepare()
+        return detail
       }),
     ]
   }
@@ -144,7 +159,10 @@ export function makeStopwatch() {
       fraction.textContent = '.' + pad(Math.floor((ms % 1000) / 10))
       const recent = [...laps.slice(-2), ms - lapStart].reverse()
       rows.innerHTML = recent
-        .map((lap, i) => `<div><small>Lap ${laps.length + 1 - i}</small> ${precise(lap)}</div>`)
+        .map(
+          (lap, i) =>
+            `<div><small>${translate('Lap')} ${laps.length + 1 - i}</small> ${precise(lap)}</div>`,
+        )
         .join('')
       const labels =
         state === 'running'
@@ -153,10 +171,10 @@ export function makeStopwatch() {
             ? ['Resume', 'Done']
             : ['Start', 'Clear']
       buttons.forEach((button, i) => {
-        button.textContent = labels[i]
+        button.textContent = translate(labels[i])
         button.classList.toggle('active', i === selected)
       })
-      return 'Stopwatch, ' + labels[selected]
+      return translate('Stopwatch') + ', ' + translate(labels[selected])
     },
   }
 }

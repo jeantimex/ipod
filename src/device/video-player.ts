@@ -1,7 +1,10 @@
 ﻿import { makeArcadeScreen } from './arcade-screen'
 import type { Menu } from './display'
 
-export function makeVideos(onPaint: () => void) {
+export function makeVideos(
+  onPaint: () => void,
+  translate: (text: string) => string = (text) => text,
+) {
   const categories: Menu[] = ['Movies', 'Music Videos', 'TV Shows', 'Video Podcasts'].map(
     (name) => ({
       name,
@@ -48,8 +51,13 @@ export function makeVideos(onPaint: () => void) {
         h = video.videoHeight * scale
       ctx.drawImage(video, (320 - w) / 2, (240 - h) / 2, w, h)
     }
-    const label =
-      message || (video.ended ? 'Replay' : video.paused && video.readyState >= 2 ? 'Paused' : '')
+    const label = message
+      ? translate(message)
+      : video.ended
+        ? translate('Replay')
+        : video.paused && video.readyState >= 2
+          ? translate('Paused')
+          : ''
     if (scrubbing && !message && Number.isFinite(video.duration) && video.duration > 0) {
       const seconds = Math.floor(video.currentTime)
       const remaining = Math.ceil(Math.max(0, video.duration - video.currentTime))

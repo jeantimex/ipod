@@ -26,6 +26,7 @@ import { makeCalendar } from './calendar'
 import { makeStopwatch } from './stopwatch'
 import { makeScreenLock } from './screen-lock'
 import { makeSettings } from './settings'
+import type { LocaleCode } from './locales'
 import { aliceInWonderland, loadLibrary, type Song } from './library'
 import avatarUrl from '../assets/jeantimex-avatar.png'
 import './lcd.css'
@@ -94,8 +95,10 @@ function createMenus(
   onAlarmChange: () => void,
   setPhotoMusicChoices: (names: string[]) => void,
 ) {
+  let translate = (text: string) => text
+  let locale: () => LocaleCode = () => 'en'
   const contacts = makeContacts()
-  const search = makeMusicSearch()
+  const search = makeMusicSearch((text) => translate(text))
   const artistMenu: Menu = { name: 'Artists', children: [] }
   const albumMenu: Menu = { name: 'Albums', children: [] }
   const songMenu: Menu = { name: 'Songs', songs: [] }
@@ -169,8 +172,14 @@ function createMenus(
     onAlarmChange,
     sleepMenu,
   )
-  const calendar = makeCalendar()
-  const stopwatch = makeStopwatch()
+  const calendar = makeCalendar(
+    () => locale(),
+    (text) => translate(text),
+  )
+  const stopwatch = makeStopwatch(
+    (text) => translate(text),
+    () => locale(),
+  )
   const settingsMenu: Menu = { name: 'Settings' }
   const rootMenu: Menu = {
     name: 'iPod',
@@ -198,6 +207,8 @@ function createMenus(
   }
 
   const settings = makeSettings(rootMenu, settingsMenu, about)
+  translate = settings.label
+  locale = () => settings.locale
   videosMenu.children!.push({ name: 'Video Settings', children: [settings.widescreen] })
   Object.assign(calendar.alarms, settings.calendarAlarm)
   const musicEntries = music.children!
@@ -333,7 +344,8 @@ export function addDisplay(
     onPaint()
     bootTimeout = window.setTimeout(endBoot, 1200)
   }
-  const videos = makeVideos(onPaint)
+  let translateVideoText = (text: string) => text
+  const videos = makeVideos(onPaint, (text) => translateVideoText(text))
   const photos = makePhotoLibrary(
     () => lcd.requestPaint(),
     () => refresh(),
@@ -361,8 +373,17 @@ export function addDisplay(
     refresh('forward')
   }
   let asleep = false
-  const sleepTimer = makeSleepTimer(sleep, () => refresh())
-  const lock = makeScreenLock(() => refresh())
+  let translateSleepText = (text: string) => text
+  const sleepTimer = makeSleepTimer(
+    sleep,
+    () => refresh(),
+    (text) => translateSleepText(text),
+  )
+  let translateLockText = (text: string) => text
+  const lock = makeScreenLock(
+    () => refresh(),
+    (text) => translateLockText(text),
+  )
   const quizMenu: Menu = { name: 'Music Quiz', children: [] }
   const solitaireMenu: Menu = { name: 'Solitaire', children: [] }
   const parachuteMenu: Menu = { name: 'Parachute', children: [] }
@@ -417,6 +438,9 @@ export function addDisplay(
     () => checkClock(true),
     photos.setMusicChoices,
   )
+  translateLockText = settings.label
+  translateVideoText = settings.label
+  translateSleepText = settings.label
   photos.setMusicChoices(playlists.map((entry) => entry.name))
   const history = [{ menu: rootMenu, index: 0, first: 0 }]
   const current = () => history[history.length - 1]
@@ -729,9 +753,9 @@ export function addDisplay(
       track.hidden = true
       const note = document.createElement('li')
       note.className = 'lcd-legal'
-      note.textContent = menu.notice
+      note.textContent = settings.label(menu.notice)
       list.append(note)
-      announce.textContent = menu.notice
+      announce.textContent = settings.label(menu.notice)
       lcd.requestPaint(direction)
       return
     }
@@ -766,7 +790,8 @@ export function addDisplay(
         value.textContent = settings.label(settingValue)
         row.append(value)
       }
-      if (onClock) drawClockRow(row, menu.children![i], now, settings.hour24)
+      if (onClock)
+        drawClockRow(row, menu.children![i], now, settings.hour24, settings.label, settings.locale)
       row.classList.toggle(
         'selected',
         i === index && !(flashed?.menu === menu && flashed.index === i),
@@ -831,7 +856,7 @@ export function addDisplay(
   let lastCheck = settings.now().getTime()
   function ringAlarm(city: string, sound: string) {
     if (!wakeFromSleep()) wake()
-    const message = city + ' \u00b7 Alarm'
+    const message = city + ' \u00b7 ' + settings.label('Alarm')
     alarmBanner.show(message)
     announce.textContent = message
     const playlist = playlists.find((p) => p.name === sound)

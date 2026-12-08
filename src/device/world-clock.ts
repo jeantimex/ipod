@@ -254,15 +254,23 @@ function clockFace(hourAngle: number, minuteAngle: number, night: boolean, place
   return face
 }
 
-export function drawClockRow(row: HTMLElement, item: Menu, now: Date, hour24 = false) {
+export function drawClockRow(
+  row: HTMLElement,
+  item: Menu,
+  now: Date,
+  hour24 = false,
+  translate: (text: string) => string = (text) => text,
+  locale = 'en',
+) {
   const zone = item.zone
   if (!zone) {
     row.replaceChildren(clockFace(46, 314, false, true), item.name)
     return
   }
-  let formatter = formatters.get(zone)
+  const formatterKey = locale + ':' + zone
+  let formatter = formatters.get(formatterKey)
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat('en-US', {
+    formatter = new Intl.DateTimeFormat(locale, {
       timeZone: zone,
       weekday: 'long',
       month: 'short',
@@ -272,7 +280,7 @@ export function drawClockRow(row: HTMLElement, item: Menu, now: Date, hour24 = f
       minute: '2-digit',
       hour12: true,
     })
-    formatters.set(zone, formatter)
+    formatters.set(formatterKey, formatter)
   }
   const parts = Object.fromEntries(formatter.formatToParts(now).map((p) => [p.type, p.value]))
   const hour = (Number(parts.hour) % 12) + (parts.dayPeriod === 'PM' ? 12 : 0)
@@ -282,7 +290,7 @@ export function drawClockRow(row: HTMLElement, item: Menu, now: Date, hour24 = f
   const time = hour24
     ? `${String(hour).padStart(2, '0')}:${parts.minute}`
     : `${parts.hour}:${parts.minute} ${parts.dayPeriod}`
-  city.textContent = `${time}\n${item.name}`
+  city.textContent = `${time}\n${translate(item.name)}`
   const date = document.createElement('span')
   date.className = 'lcd-clock-date'
   date.textContent = `${parts.weekday}\n${parts.month} ${parts.day} ${parts.year}`

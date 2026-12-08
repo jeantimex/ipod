@@ -10,7 +10,10 @@ const titles = {
 }
 const key = 'ipod.screenLock'
 
-export function makeScreenLock(repaint: () => void) {
+export function makeScreenLock(
+  repaint: () => void,
+  translate: (text: string) => string = (text) => text,
+) {
   let code = '',
     locked = false
   try {
@@ -62,9 +65,11 @@ export function makeScreenLock(repaint: () => void) {
       <circle cx="100" cy="100" r="41" fill="url(#lock-steel)" stroke="#555" stroke-width="2"/>
       <circle cx="100" cy="100" r="33" fill="url(#lock-steel)" stroke="#666" stroke-width="2"/>
     </svg>
-    <div class="lock-options"><span>Lock</span><span>Cancel</span></div>`
+    <div class="lock-options"><span></span><span></span></div>`
   const slots = Array.from(panel.querySelectorAll('b'))
   const options = panel.querySelector<HTMLElement>('.lock-options')!
+  options.children[0].textContent = translate('Lock')
+  options.children[1].textContent = translate('Cancel')
   const ticksGroup = panel.querySelector('.lock-ticks')!
   return {
     menu,
@@ -136,6 +141,8 @@ export function makeScreenLock(repaint: () => void) {
       }
     },
     render() {
+      options.children[0].textContent = translate('Lock')
+      options.children[1].textContent = translate('Cancel')
       slots.forEach((slot, i) => {
         slot.textContent = String(digits[i])
         slot.classList.toggle('active', mode !== 'confirm' && cursor === i)
@@ -145,12 +152,12 @@ export function makeScreenLock(repaint: () => void) {
       options.children[0].classList.toggle('active', !cancel)
       options.children[1].classList.toggle('active', cancel)
       ticksGroup.setAttribute('transform', `rotate(${digits[cursor] * 36} 100 100)`)
-      return titles[mode]
+      return translate(titles[mode])
     },
     get announcement() {
-      if (retryTimer !== undefined) return 'Incorrect combination'
-      if (mode === 'confirm') return cancel ? 'Cancel' : 'Lock'
-      return `${titles[mode]}, digit ${cursor + 1} of 4, ${digits[cursor]}`
+      if (retryTimer !== undefined) return translate('Incorrect combination')
+      if (mode === 'confirm') return translate(cancel ? 'Cancel' : 'Lock')
+      return `${translate(titles[mode])}, ${translate('Digit')} ${cursor + 1} ${translate('of 4')}, ${digits[cursor]}`
     },
   }
 }

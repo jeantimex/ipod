@@ -1,6 +1,7 @@
 import { readPreference, savePreference } from '../preferences'
 import type { Menu } from './display'
-import { chineseLabels, makeDateSettings } from './settings-format'
+import { makeDateSettings } from './settings-format'
+import { translate, type LocaleCode } from './locales'
 
 export const equalizers: Record<string, readonly number[]> = {
   Off: [0, 0, 0],
@@ -297,7 +298,10 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
       return zone()
     },
     now,
-    label: (s: string) => (saved.Language === '简体中文' ? (chineseLabels.get(s) ?? s) : s),
+    get locale(): LocaleCode {
+      return saved.Language === '简体中文' ? 'zh-CN' : 'en'
+    },
+    label: (s: string) => translate(saved.Language === '简体中文' ? 'zh-CN' : 'en', s),
   }
 }
 export type Settings = ReturnType<typeof makeSettings>
