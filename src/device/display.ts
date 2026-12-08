@@ -483,8 +483,19 @@ export function addDisplay(
     </div>
     <p>A tribute to the 2005 iPod, modeled in code with Three.js. Spin the click wheel to browse your music and play a song.</p>
     <p class="lcd-about-release">Released <time datetime="2026-12-06">December 6, 2026</time><br>
-      Built <time datetime="${__BUILD_TIMESTAMP__}">${__BUILD_TIMESTAMP__.slice(0, 19).replace('T', ' ')} UTC</time></p>
+      Built <time datetime="${__BUILD_TIMESTAMP__}"></time></p>
   `
+  const buildTime = credits.querySelector<HTMLTimeElement>('.lcd-about-release time:last-child')!
+  buildTime.textContent = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+    timeZoneName: 'short',
+  }).format(new Date(buildTime.dateTime))
   const avatar = credits.querySelector('img')!
   avatar.onload = () => {
     if (current().menu === about) lcd.requestPaint()
