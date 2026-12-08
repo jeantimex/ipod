@@ -211,10 +211,7 @@ export function startViewer(
     gestureCamera.updateProjectionMatrix()
     // Supersample fine edges, limiting the extra work on large displays.
     const baseRatio = Math.min(devicePixelRatio, 2)
-    const pixelRatio = Math.max(
-      baseRatio,
-      Math.min(baseRatio * 1.25, Math.sqrt(3_000_000 / (w * h))),
-    )
+    const pixelRatio = Math.min(baseRatio * 1.25, Math.sqrt(3_000_000 / (w * h)))
     waves.pixelRatio.value = pixelRatio
     renderer.setDrawingBufferSize(w, h, pixelRatio)
     viewportReady = true

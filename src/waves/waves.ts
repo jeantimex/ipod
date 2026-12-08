@@ -141,7 +141,7 @@ export function makeWaves(onAtlasSettled: () => void) {
     particles.renderOrder = -100 + layer
     group.add(particles)
     // Sample the same wave patch as the particles, with a feathered water surface beneath them.
-    const waterGeometry = new T.PlaneGeometry(1, 1, 160, 32).translate(0.5, 0.5, 0)
+    const waterGeometry = new T.PlaneGeometry(1, 1, 128, 16).translate(0.5, 0.5, 0)
     const waterMaterial = new T.ShaderMaterial({
       uniforms: material.uniforms,
       defines: { WATER_SURFACE: 1 },

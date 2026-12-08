@@ -162,6 +162,8 @@ export function makeDock() {
   })
   const tongue = new T.Mesh(
     new T.ExtrudeGeometry(comb, {
+      // Each rounded contact channel is only 0.21 mm wide.
+      curveSegments: 4,
       depth: 0.018,
       bevelThickness: 0.002,
       bevelSize: 0.002,

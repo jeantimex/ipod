@@ -395,24 +395,32 @@ export function addDisplay(
   announce.setAttribute('role', 'status')
   document.body.append(announce)
   const player = makeMusicPlayer(() => refresh(), spectrum, settings, updateTopRated)
-  const brick = makeBrick(onPaint, () => player.active && !player.paused)
-  const parachute = makeParachute(onPaint, () => player.active && !player.paused)
-  const bulls = makeBullsAndCows(onPaint)
-  const arcade = new Map([
-    [bullsMenu, bulls],
-    [solitaireMenu, makeSolitaire(onPaint)],
+  // Allocate each game's LCD canvas and artwork on its first visit. Retain the
+  // instance so leaving a game and returning preserves its board and controls.
+  type ArcadeGame = ReturnType<typeof makeSolitaire> & { back?: () => boolean }
+  const arcade = new Map<Menu, ArcadeGame>()
+  const isPlaying = () => player.active && !player.paused
+  const gameFactories = new Map<Menu, () => ArcadeGame>([
+    [bullsMenu, () => makeBullsAndCows(onPaint)],
+    [solitaireMenu, () => makeSolitaire(onPaint)],
     [
       brickMenu,
-      {
-        ...brick,
-        move: (radians: number) => brick.move(radians * 74),
-        pause: brick.press,
-        hint: 'Turn the wheel to move the paddle.',
+      () => {
+        const brick = makeBrick(onPaint, isPlaying)
+        return {
+          ...brick,
+          move: (radians: number) => brick.move(radians * 74),
+          pause: brick.press,
+          hint: 'Turn the wheel to move the paddle.',
+        }
       },
     ],
     [
       parachuteMenu,
-      { ...parachute, hint: 'Turn the wheel to aim. Press Center to start or fire.' },
+      () => ({
+        ...makeParachute(onPaint, isPlaying),
+        hint: 'Turn the wheel to aim. Press Center to start or fire.',
+      }),
     ],
   ])
   const activeGame = () => (lock.active ? undefined : arcade.get(current().menu))
@@ -1043,8 +1051,10 @@ export function addDisplay(
         game.press()
         return
       }
-      const nextGame = child && arcade.get(child)
+      const createGame = child && gameFactories.get(child)
+      const nextGame = child && (arcade.get(child) ?? createGame?.())
       if (child && nextGame) {
+        arcade.set(child, nextGame)
         tick()
         history.push({ menu: child, index: 0, first: 0 })
         display.emissiveMap = nextGame.texture
@@ -1155,7 +1165,7 @@ export function addDisplay(
         refresh(lock.active ? undefined : 'back')
         return
       }
-      if (current().menu === bullsMenu && bulls.back()) {
+      if (activeGame()?.back?.()) {
         tick()
         return
       }

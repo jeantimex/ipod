@@ -106,7 +106,9 @@ export function slab(
   // The steel shell has a superelliptical shoulder and openings indexed into
   // its middle ring. Keep its reference profile and sample the circular parts by radius.
   const cornerSteps = holdPocket ? 56 : quarterArcSteps(r + bevel)
-  const bevelSteps = holdPocket ? 32 : quarterArcSteps(Math.max(backBevel, frontBevel))
+  // The narrow front lip needs far fewer rings than the polished rear shoulder.
+  const backSteps = holdPocket ? 32 : quarterArcSteps(backBevel)
+  const frontSteps = quarterArcSteps(frontBevel)
   const ringSize = 4 * (cornerSteps + 1)
   const centerX = w / 2 - bevel - r,
     centerY = h / 2 - bevel - r
@@ -134,8 +136,8 @@ export function slab(
       }
     }
   }
-  for (let i = 0; i <= bevelSteps; i++) ring(((i / bevelSteps - 1) * Math.PI) / 2, 0, backBevel)
-  for (let i = 0; i <= bevelSteps; i++) ring(((i / bevelSteps) * Math.PI) / 2, depth, frontBevel)
+  for (let i = 0; i <= backSteps; i++) ring(((i / backSteps - 1) * Math.PI) / 2, 0, backBevel)
+  for (let i = 0; i <= frontSteps; i++) ring(((i / frontSteps) * Math.PI) / 2, depth, frontBevel)
 
   const lastRing = positions.length / 3 - ringSize
   for (let j = 0; j < lastRing; j += ringSize) {
@@ -143,7 +145,7 @@ export function slab(
       const a = j + i,
         b = j + ((i + 1) % ringSize)
       // The straight bottom wall spans the last point of corner 2 and the first of corner 3.
-      if (holdPocket && j === bevelSteps * ringSize && i === 3 * (cornerSteps + 1) - 1) {
+      if (holdPocket && j === backSteps * ringSize && i === 3 * (cornerSteps + 1) - 1) {
         cutDockFace(positions, normals, indices, [a, b, b + ringSize, a + ringSize])
       } else {
         indices.push(a, b, a + ringSize, b, b + ringSize, a + ringSize)
@@ -184,6 +186,6 @@ export function slab(
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
   geometry.setIndex(indices)
-  if (holdPocket) cutTopOpenings(geometry, 6 * (bevelSteps * ringSize + cornerSteps))
+  if (holdPocket) cutTopOpenings(geometry, 6 * (backSteps * ringSize + cornerSteps))
   return new T.Mesh(geometry, material)
 }
