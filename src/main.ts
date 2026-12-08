@@ -12,20 +12,39 @@ function revealViewer() {
   })
 }
 const themeSwitch = document.getElementById('theme-switch') as HTMLButtonElement
-let darkTheme = readPreference('theme') === 'dark'
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
+let themeMode = readPreference('theme-mode') === 'manual' ? 'manual' : 'system'
+let darkTheme = themeMode === 'system' ? systemTheme.matches : readPreference('theme') === 'dark'
 function applyTheme() {
   document.documentElement.dataset.theme = darkTheme ? 'dark' : 'light'
   themeSwitch.setAttribute('aria-checked', String(darkTheme))
+  themeSwitch.title =
+    themeMode === 'system'
+      ? `Following system appearance (${darkTheme ? 'dark' : 'light'}). Click to choose manually.`
+      : 'Manual appearance selected. Click to follow system appearance.'
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute('content', darkTheme ? '#172744' : '#e3e9ef')
 }
 applyTheme()
 themeSwitch.onclick = () => {
-  darkTheme = !darkTheme
+  if (themeMode === 'system') {
+    themeMode = 'manual'
+    darkTheme = !darkTheme
+  } else {
+    // A second click returns to the system preference without adding a third theme.
+    themeMode = 'system'
+    darkTheme = systemTheme.matches
+  }
   applyTheme()
-  savePreference('theme', darkTheme ? 'dark' : 'light')
+  savePreference('theme-mode', themeMode)
+  if (themeMode === 'manual') savePreference('theme', darkTheme ? 'dark' : 'light')
 }
+systemTheme.addEventListener('change', (event) => {
+  if (themeMode !== 'system') return
+  darkTheme = event.matches
+  applyTheme()
+})
 // Let the browser paint the startup screen before building the procedural meshes.
 requestAnimationFrame(() =>
   requestAnimationFrame(() => {
