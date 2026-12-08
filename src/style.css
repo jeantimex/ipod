@@ -113,7 +113,9 @@ main {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-@media (max-width: 768px), (max-aspect-ratio: 1/1), (orientation: landscape) and (max-height: 500px) {
+@media (max-width: 768px),
+  (max-aspect-ratio: 1/1),
+  (orientation: landscape) and (max-height: 500px) {
   .profile {
     width: 44px;
     justify-content: center;

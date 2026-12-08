@@ -296,6 +296,7 @@ export function addDisplay(
   sleepIndicator.className = 'lcd-sleep-indicator'
   header.append(state, sleepIndicator, title, battery)
   const list = document.createElement('ul')
+  list.className = 'lcd-menu-list'
   const body = document.createElement('div')
   body.className = 'lcd-menu-body'
   const track = document.createElement('div')

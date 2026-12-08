@@ -25,6 +25,8 @@
   font-weight: 600;
   font-size: 34px;
   letter-spacing: normal;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
 }
 .ipod-lcd header {
   position: relative;
@@ -260,6 +262,19 @@
   height: 48px;
   line-height: 48px;
   padding: 0 14px;
+}
+.ipod-lcd
+  .lcd-menu-list:not(.lcd-clocks)
+  > li:not(.lcd-legal):not(.lcd-setting-meter):not(.lcd-contact-field):not(.lcd-letter):not(
+    .lcd-letter-page
+  ) {
+  box-sizing: border-box;
+  min-height: 48px;
+  max-height: 48px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: inherit;
 }
 .ipod-lcd .selected {
   color: white;
