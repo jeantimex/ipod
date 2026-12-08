@@ -231,6 +231,7 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
   return {
     volume,
     calendarAlarm: toggle('Alarms', ['Beep', 'Silent', 'Off'], 'Beep', 'calendarAlarm'),
+    widescreen: toggle('Widescreen', ['Off', 'On'], 'On'),
     get playbackVolume() {
       const value = Number(saved.playbackVolume ?? 0.5)
       return Math.min(volume.level!() / 100, Math.max(0, Number.isFinite(value) ? value : 0.5))

@@ -8,7 +8,7 @@ export function makeVideos(onPaint: () => void) {
       children: [],
     }),
   )
-  const menu: Menu = { name: 'Videos', children: categories }
+  const menu: Menu = { name: 'Videos', children: [...categories] }
   async function loadLibrary() {
     const response = await fetch(import.meta.env.BASE_URL + 'videos/library.json')
     if (!response.ok || response.headers.get('content-type')?.includes('text/html')) return
@@ -32,6 +32,7 @@ export function makeVideos(onPaint: () => void) {
   video.playsInline = true
   video.preload = 'none'
   let active = false
+  let widescreen = true
   let scrubbing = false
   let callback: number | undefined
   let message = ''
@@ -40,7 +41,9 @@ export function makeVideos(onPaint: () => void) {
     ctx.fillStyle = '#000'
     ctx.fillRect(0, 0, 320, 240)
     if (video.readyState >= 2 && video.videoWidth) {
-      const scale = Math.min(320 / video.videoWidth, 240 / video.videoHeight)
+      const heightScale = 240 / video.videoHeight
+      // Widescreen Off crops the sides of wide movies. Narrow clips still fit at full height.
+      const scale = widescreen ? Math.min(320 / video.videoWidth, heightScale) : heightScale
       const w = video.videoWidth * scale,
         h = video.videoHeight * scale
       ctx.drawImage(video, (320 - w) / 2, (240 - h) / 2, w, h)
@@ -120,8 +123,9 @@ export function makeVideos(onPaint: () => void) {
     menu,
     texture,
     loadLibrary,
-    open(file: string, volume: number) {
+    open(file: string, volume: number, showWidescreen: boolean) {
       active = true
+      widescreen = showWidescreen
       scrubbing = false
       video.src = import.meta.env.BASE_URL + file
       video.volume = volume

@@ -182,6 +182,7 @@ function createMenus(
   }
 
   const settings = makeSettings(rootMenu, settingsMenu, about)
+  videosMenu.children!.push({ name: 'Video Settings', children: [settings.widescreen] })
   Object.assign(calendar.alarms, settings.calendarAlarm)
   const musicEntries = music.children!
   function applyMenuSettings() {
@@ -1103,7 +1104,7 @@ export function addDisplay(
         if (player.active && !player.paused) player.toggle()
         history.push({ menu: child, index: 0, first: 0 })
         display.emissiveMap = videos.texture
-        videos.open(child.video, player.volume)
+        videos.open(child.video, player.volume, settings.widescreen.value!() === 'On')
         refresh()
         return
       }

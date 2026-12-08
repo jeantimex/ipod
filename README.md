@@ -109,7 +109,7 @@ To add your own book, add a record to the music catalog with the usual track fie
 
 ## Add a video
 
-Copy an MP4 into `public/videos/` and create `public/videos/library.json`. The demo uses H.264 video and AAC audio at 640×360. The player preserves the video's aspect ratio on the 4:3 LCD.
+Copy an MP4 into `public/videos/` and create `public/videos/library.json`. The demo uses H.264 video and AAC audio at 640×360. Under **Videos → Video Settings → Widescreen**, **On** shows the whole frame with letterboxing for wide movies. **Off** crops wide movies to fill the 4:3 LCD. The setting defaults to On and is saved in this browser.
 
 ```json
 [
