@@ -878,6 +878,7 @@ export function addDisplay(
       return
     }
     if (activeMenu.video && !lock.active) {
+      tick()
       if (videos.scrubbing) return videos.seek(delta * 2)
       videos.setVolume(settings.adjustPlaybackVolume(delta))
       player.applySettings()
@@ -889,7 +890,10 @@ export function addDisplay(
       tick()
       return
     }
-    if (activeMenu === photos.slideshow && !lock.active) return photos.move(delta)
+    if (activeMenu === photos.slideshow && !lock.active) {
+      tick()
+      return photos.move(delta)
+    }
     const photoIndex = photos.entries.indexOf(activeMenu)
     if (photoIndex >= 0 && !lock.active) {
       const next = T.MathUtils.clamp(photoIndex + delta, 0, photos.entries.length - 1)
@@ -942,6 +946,7 @@ export function addDisplay(
     }
     if (current().menu === nowPlaying && player.active) {
       player.turn(delta)
+      tick()
       return
     }
     const page = current(),
