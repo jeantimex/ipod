@@ -159,6 +159,12 @@ On source branches, Git tracks only the `.gitkeep` file in each of `public/music
 
 The code is licensed under [MIT](LICENSE).
 
+## Apple campaign media
+
+Photos opens with four individually cropped dancers from a [Pinterest collage](https://www.pinterest.com/pin/52213676902437925/). The remaining 20 images come from Apple's iPod campaigns. Four are print ads, including the two 2003 _Wired_ spreads, and sixteen are frames from the Rock, Hip-Hop, Breakdance, Saturday Hip-Hop, and Stereo Rock commercials linked below. [Silhouette print collection](https://archive.org/details/i-pod-wildpostings)
+
+The local Movies catalog features nine Apple silhouette commercials. Their MP4s follow the same ignored-media setup as the other movies. [Rock](https://archive.org/details/i-pod-ad-rock-itunes-4-480) · [Hip-Hop](https://archive.org/details/ipod_hiphop_45) · [Breakdance](https://archive.org/details/ipod-breakdance-30_480) · [U2 – Vertigo](https://archive.org/details/ipod-vertigo_m480) · [Saturday Hip-Hop](https://archive.org/details/apple-saturday-hip-hop-m-480) · [Island](https://archive.org/details/island_20220427) · [Stereo Rock](https://archive.org/details/streo-taking-ipod-8-31) · [Party](https://archive.org/details/apple_ipoditunes-party-animated_848x496) · [iPod shuffle](https://archive.org/details/ipod-shuffle-30-m-640-1)
+
 ## Calendar events
 
 Open **Extras → Calendar → All**. A dot marks dates with events. Turn the wheel to a date, press Center for its agenda, then select an event for the time, location, and notes.

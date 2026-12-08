@@ -19,6 +19,41 @@ const w = 320,
   h = 240
 type ImageSource = HTMLCanvasElement | HTMLImageElement
 
+// Blend light intensities so bright details survive the midpoint of a dissolve.
+// The tables keep color-space conversions out of the per-frame pixel loop.
+const linear = Uint16Array.from({ length: 256 }, (_, i) => {
+  const s = i / 255
+  return Math.round(4095 * (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4))
+})
+const srgb = Uint8ClampedArray.from({ length: 4096 }, (_, i) => {
+  const l = i / 4095
+  return 255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055)
+})
+
+function prepareDissolve(from: ImageSource, to: ImageSource) {
+  const scratch = document.createElement('canvas')
+  scratch.width = w
+  scratch.height = h
+  const sample = scratch.getContext('2d', { willReadFrequently: true })!
+  function pixels(image: ImageSource) {
+    sample.drawImage(image, 0, 0, w, h)
+    return sample.getImageData(0, 0, w, h).data
+  }
+  const a = pixels(from),
+    b = pixels(to)
+  const output = new ImageData(w, h)
+  output.data.fill(255)
+  return (ctx: CanvasRenderingContext2D, t: number) => {
+    for (let i = 0; i < a.length; i += 4) {
+      for (let channel = i; channel < i + 3; channel++) {
+        const start = linear[a[channel]]
+        output.data[channel] = srgb[Math.round(start + (linear[b[channel]] - start) * t)]
+      }
+    }
+    ctx.putImageData(output, 0, 0)
+  }
+}
+
 // Project each narrow strip of a photo onto a rotating cube face. Its width
 // and height come from the same perspective divide, keeping the shared edge aligned.
 function cubeFace(
@@ -101,10 +136,7 @@ function paint(
   }
   draw(from)
   ctx.save()
-  if (effect === 'Dissolve') {
-    ctx.globalAlpha = t
-    draw(to)
-  } else if (effect === 'Page Flip') {
+  if (effect === 'Page Flip') {
     // The free edge bends back over the outgoing photo and exposes the next page.
     draw(to)
     const edge = w * (1 - t),
@@ -162,24 +194,33 @@ export function makeSlideTransitions(present: (texture: T.Texture | null) => voi
   texture.colorSpace = T.SRGBColorSpace
   texture.generateMipmaps = false
   texture.minFilter = T.LinearFilter
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  let revision = 0
   let frame = 0
   function stop() {
+    revision++
     if (!frame) return
     cancelAnimationFrame(frame)
     frame = 0
     present(null)
   }
-  function play(
+  async function play(
     effect: string,
     previous: HTMLImageElement,
     next: HTMLImageElement,
     reverse: boolean,
   ) {
-    if (effect === 'Off' || reduced.matches || !previous?.naturalWidth || !next?.naturalWidth) {
+    if (effect === 'Off') {
       stop()
       return
     }
+    const request = ++revision
+    try {
+      await Promise.all([previous.decode(), next.decode()])
+    } catch {
+      if (request === revision) stop()
+      return
+    }
+    if (request !== revision) return
     let outgoing: ImageSource = previous
     if (frame) {
       // A second skip starts from the exact intermediate picture on the LCD.
@@ -188,20 +229,36 @@ export function makeSlideTransitions(present: (texture: T.Texture | null) => voi
       outgoing = copy
       cancelAnimationFrame(frame)
     }
-    const start = performance.now()
+    const dissolve = effect === 'Dissolve' ? prepareDissolve(outgoing, next) : undefined
+    const duration = dissolve ? 950 : 550
+    let last = performance.now()
+    let elapsed = 0
     function animate(now: number) {
-      const progress = Math.min(1, (now - start) / 550)
-      if (progress >= 1 || reduced.matches) {
-        stop()
+      // A slow GPU frame should not jump straight from the first photo to the last.
+      elapsed += Math.min(80, Math.max(0, now - last))
+      last = now
+      const progress = Math.min(1, elapsed / duration)
+      if (progress >= 1) {
+        // A later skip may already be waiting for its images to decode.
+        frame = 0
+        present(null)
         return
       }
       const t = progress * progress * (3 - 2 * progress)
-      paint(ctx, effect, reverse ? next : outgoing, reverse ? outgoing : next, reverse ? 1 - t : t)
+      if (dissolve) dissolve(ctx, t)
+      else
+        paint(
+          ctx,
+          effect,
+          reverse ? next : outgoing,
+          reverse ? outgoing : next,
+          reverse ? 1 - t : t,
+        )
       texture.needsUpdate = true
       present(texture)
       frame = requestAnimationFrame(animate)
     }
-    animate(start)
+    animate(last)
   }
   return { play, stop }
 }

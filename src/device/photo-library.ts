@@ -4,16 +4,30 @@ import { readPreference, savePreference } from '../preferences'
 import type { Menu } from './display'
 
 const collection = [
-  ['particle-tide', 'Particle Tide'],
-  ['cobalt-current', 'Cobalt Current'],
-  ['amber-fold', 'Amber Fold'],
-  ['paper-sea', 'Paper Sea'],
-  ['solar-flare', 'Solar Flare'],
-  ['lilac-echo', 'Lilac Echo'],
-  ['liquid-chrome', 'Liquid Chrome'],
-  ['tidal-bloom', 'Tidal Bloom'],
-  ['dune-frequency', 'Dune Frequency'],
-  ['night-orbit', 'Night Orbit'],
+  ['dance-lime', 'Dance - Lime'],
+  ['dance-blue', 'Dance - Blue'],
+  ['dance-yellow', 'Dance - Yellow'],
+  ['dance-magenta', 'Dance - Magenta'],
+  ['wired-orange', 'iPod Silhouettes · Wired, October 2003'],
+  ['wired-green', 'iPod Silhouettes · Wired, November 2003'],
+  ['campaign-pink', 'iPod Silhouettes · Pink'],
+  ['campaign-purple', 'iPod Silhouettes · Purple'],
+  ['rock-purple', 'Rock - Purple'],
+  ['rock-green', 'Rock - Green'],
+  ['rock-yellow', 'Rock - Yellow'],
+  ['hip-hop-pink', 'Hip Hop - Pink'],
+  ['hip-hop-duet', 'Hip Hop - Duet'],
+  ['hip-hop-green', 'Hip Hop - Green'],
+  ['breakdance-blue', 'Breakdance - Blue'],
+  ['breakdance-trio', 'Breakdance - Trio'],
+  ['breakdance-profile', 'Breakdance - Profile'],
+  ['breakdance-handstand', 'Breakdance - Handstand'],
+  ['saturday-green', 'Saturday - Green'],
+  ['saturday-blue', 'Saturday - Blue'],
+  ['saturday-reach', 'Saturday - Reach'],
+  ['stereo-rock-jump', 'Stereo Rock - Jump'],
+  ['stereo-rock-duet', 'Stereo Rock - Duet'],
+  ['stereo-rock-gold', 'Stereo Rock - Gold'],
 ]
 
 export function makePhotoLibrary(
@@ -52,7 +66,8 @@ export function makePhotoLibrary(
   const shuffle = option('Shuffle Photos', ['Off', 'On'], 'Off')
   if (readPreference('photos.Transitions') === 'Push')
     savePreference('photos.Transitions', 'Push Across')
-  const transitions = option('Transitions', photoEffects, 'Off')
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  const transitions = option('Transitions', photoEffects, motion.matches ? 'Off' : 'Dissolve')
   const animation = makeSlideTransitions(present)
   const settings: Menu = {
     name: 'Slideshow Settings',
@@ -106,8 +121,7 @@ export function makePhotoLibrary(
         ? ((next % order.length) + order.length) % order.length
         : Math.max(0, next)
     advance()
-    if (previous !== order[position])
-      animation.play(transitions.value!(), images[previous], images[order[position]], delta < 0)
+    if (previous !== order[position]) transition(previous, order[position], delta < 0)
     schedule()
   }
   function toggle() {
@@ -132,9 +146,21 @@ export function makePhotoLibrary(
 
   // Load the gallery on its first visit. The same local assets serve both views.
   const images: HTMLImageElement[] = []
+  function transition(from: number, to: number, reverse: boolean) {
+    const effect = transitions.value!()
+    // An explicit choice in the iPod menu takes precedence over the default.
+    const explicit = readPreference('photos.Transitions') === effect
+    void animation.play(
+      motion.matches && !explicit ? 'Off' : effect,
+      images[from],
+      images[to],
+      reverse,
+    )
+  }
   function render(menu: Menu, index: number) {
     const fullIndex = menu === slideshow ? (order[position] ?? -1) : entries.indexOf(menu)
     panel.hidden = menu !== library && fullIndex < 0
+    if (fullIndex < 0) animation.stop()
     if (panel.hidden) return ''
     if (!images.length) {
       for (const [file, name] of collection) {
@@ -162,7 +188,14 @@ export function makePhotoLibrary(
         viewer.dataset.index = String(fullIndex)
       }
     } else {
-      Array.from(grid.children).forEach((cell, i) => cell.classList.toggle('selected', i === index))
+      // The fifth-generation iPod displays six columns and five rows per page.
+      const pageSize = 30
+      const pageStart = Math.floor(index / pageSize) * pageSize
+      images.forEach((img, i) => {
+        const cell = img.parentElement!
+        cell.hidden = i < pageStart || i >= pageStart + pageSize
+        cell.classList.toggle('selected', i === index)
+      })
     }
     const selected = fullIndex >= 0 ? fullIndex : index
     return `${entries[selected].name}, ${selected + 1} of ${entries.length}`
@@ -173,6 +206,7 @@ export function makePhotoLibrary(
     entries,
     slideshow,
     setMusicChoices,
+    transition,
     start,
     move,
     toggle,

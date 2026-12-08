@@ -816,6 +816,7 @@ export function addDisplay(
         history[history.length - 2].index = next
         tick()
         refresh()
+        photos.transition(photoIndex, next, delta < 0)
       }
       return
     }
