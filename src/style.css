@@ -171,6 +171,9 @@ h1 {
 .swatch[data-finish='black'] {
   background: #000 linear-gradient(135deg, #515354, #1b1c1d 55%, #090909);
 }
+.swatch[data-finish='u2'] {
+  background: #c8102e linear-gradient(135deg, #f06779, #c8102e 56%, #650716);
+}
 .swatch[aria-pressed='true'] {
   box-shadow: 0 0 0 2px #506781;
 }

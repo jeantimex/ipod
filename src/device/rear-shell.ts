@@ -5,22 +5,60 @@ import signature from '../assets/steve-jobs-signature.svg?raw'
 
 // Proportions traced from the supplied straight-on rear photograph.
 export function finishRearShell(shell: T.Mesh, steel: T.MeshStandardMaterial) {
+  const positions = shell.geometry.getAttribute('position'),
+    uv: number[] = []
+  for (let i = 0; i < positions.count; i++)
+    uv.push(0.5 - positions.getX(i) / 6.1, 0.5 + positions.getY(i) / 10.4)
+  shell.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  const standardTexture = makeRearTexture(false)
+  const u2Texture = makeRearTexture(true)
+  function applyTexture(texture: T.CanvasTexture) {
+    steel.roughnessMap = texture
+    steel.metalnessMap = texture
+    steel.bumpMap = texture
+    steel.needsUpdate = true
+  }
+  let isU2 = false
+  applyTexture(standardTexture)
+  return (editionU2: boolean) => {
+    if (isU2 === editionU2) return
+    isU2 = editionU2
+    applyTexture(isU2 ? u2Texture : standardTexture)
+  }
+}
+
+function makeRearTexture(u2: boolean) {
   const canvas = document.createElement('canvas')
   canvas.width = 1220
   canvas.height = 2080
   const c = canvas.getContext('2d', { willReadFrequently: true })!
   c.scale(2, 2)
+  if (u2) {
+    // Keep the black edition glossy; its actual silver artwork is a separate decal.
+    const image = c.createImageData(canvas.width, canvas.height)
+    for (let i = 0; i < image.data.length; i += 4) {
+      image.data[i] = 70
+      image.data[i + 1] = 0
+      image.data[i + 2] = 255
+      image.data[i + 3] = 255
+    }
+    c.putImageData(image, 0, 0)
+    const texture = new T.CanvasTexture(canvas)
+    texture.colorSpace = T.NoColorSpace
+    texture.anisotropy = 8
+    return texture
+  }
   // The alpha channel records coverage, including subpixel strokes in the fine print.
   c.fillStyle = c.strokeStyle = '#fff'
+  c.textAlign = 'center'
   c.save()
   c.translate(253, 358)
   c.scale(4.45, 4.45)
   c.fill(appleMark)
   c.restore()
-  c.textAlign = 'center'
   c.font = '500 79px Arial'
   c.fillText('iPod', 305, 599, 153)
-  // Center the custom engraving in the gap above the capacity badge.
+  // The standard rear edition carries Steve Jobs's small signature above capacity.
   c.save()
   c.translate(305, 704)
   c.scale(1.65, 1.65)
@@ -88,16 +126,5 @@ export function finishRearShell(shell: T.Mesh, steel: T.MeshStandardMaterial) {
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.NoColorSpace
   texture.anisotropy = 8
-  const positions = shell.geometry.getAttribute('position'),
-    uv: number[] = []
-  for (let i = 0; i < positions.count; i++)
-    uv.push(0.5 - positions.getX(i) / 6.1, 0.5 + positions.getY(i) / 10.4)
-  shell.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  steel.roughness = 1
-  steel.roughnessMap = texture
-  steel.metalnessMap = texture
-  steel.bumpMap = texture
-  // Three.js scales the screen-space height gradient here. A fraction of a full
-  // normal tilt lets the bevel reflect the studio strip while the flat steel stays smooth.
-  steel.bumpScale = 0.006
+  return texture
 }

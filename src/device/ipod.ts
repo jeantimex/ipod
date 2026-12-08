@@ -5,6 +5,7 @@ import { makeDock } from './dock'
 import { finishRearShell } from './rear-shell'
 import { addDisplay } from './display'
 import { addTopControls } from './top-controls'
+import { makeU2Engraving } from './u2-engraving'
 const finishes = {
   white: {
     face: 0xf4f3ef,
@@ -20,6 +21,13 @@ const finishes = {
     wheelEdge: 0x171717,
     centerEdge: 0x222221,
   },
+  u2: {
+    face: 0x09090a,
+    wheel: 0xc8102e,
+    center: 0x151516,
+    wheelEdge: 0x75091b,
+    centerEdge: 0x29292a,
+  },
 }
 export type Finish = keyof typeof finishes
 export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) => string) {
@@ -30,10 +38,16 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     model.add(mesh)
     return mesh
   }
-  const steel = surface(0xd1d7dc, 1, 0.115)
+  const steel = surface(0xd1d7dc, 1, 1)
+  steel.bumpScale = 0.006
   const shell = slab(6.1, 10.4, 0.32, 0.695, 0.225, steel, true, 0.275, 0.009)
-  finishRearShell(shell, steel)
+  const setRearEdition = finishRearShell(shell, steel)
   place(shell, 0, 0, -0.32)
+  const u2Engraving = makeU2Engraving()
+  u2Engraving.rotation.y = Math.PI
+  u2Engraving.position.z = -0.67
+  u2Engraving.visible = false
+  model.add(u2Engraving)
   place(slab(6.09, 10.39, 0.531, 0.008, 0.009, surface(0x787c7d, 0.7, 0.28)), 0, 0, 0.39)
   const plastic = new T.MeshPhysicalMaterial({
     color: initial.center,
@@ -199,10 +213,24 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     color: finishMaterials[key].color,
     white: new T.Color(finishes.white[key]),
     black: new T.Color(finishes.black[key]),
+    u2: new T.Color(finishes.u2[key]),
   }))
   function setFinishBlend(blend: number) {
-    const eased = T.MathUtils.smootherstep(blend, 0, 1)
-    for (const { color, white, black } of finishColors) color.lerpColors(white, black, eased)
+    const stage = Math.min(1, blend)
+    const eased = T.MathUtils.smootherstep(stage, 0, 1)
+    for (const { color, white, black, u2 } of finishColors) {
+      if (blend <= 1) color.lerpColors(white, black, eased)
+      else color.lerpColors(black, u2, T.MathUtils.smootherstep(blend - 1, 0, 1))
+    }
+    steel.color.lerpColors(
+      new T.Color(0xd1d7dc),
+      new T.Color(0x090a0c),
+      blend <= 1 ? 0 : T.MathUtils.smootherstep(blend - 1, 0, 1),
+    )
+    steel.roughness = 1
+    const isU2 = blend >= 1.5
+    u2Engraving.visible = isU2
+    setRearEdition(isU2)
   }
   const { holdParts, toggleHold, updateHold, isLocked } = addTopControls(place)
   const dock = makeDock()

@@ -162,17 +162,21 @@ export function startViewer(
     }
   }
   const swatches = Array.from(document.querySelectorAll<HTMLButtonElement>('.swatch[data-finish]'))
-  let finishBlend = readPreference('finish') === 'black' ? 1 : 0,
+  const finishValues: Record<string, number> = { white: 0, black: 1, u2: 2 }
+  let finishBlend = finishValues[readPreference('finish') ?? 'white'] ?? 0,
     finishTarget = finishBlend
   device.setFinishBlend(finishBlend)
+  const editionYear = document.getElementById('edition-year')
+  if (editionYear) editionYear.textContent = finishBlend === 2 ? '2006' : '2005'
   for (const button of swatches) {
     button.setAttribute(
       'aria-pressed',
-      String(button.dataset.finish === (finishBlend ? 'black' : 'white')),
+      String(finishValues[button.dataset.finish ?? 'white'] === finishBlend),
     )
     button.onclick = () => {
-      finishTarget = button.dataset.finish === 'black' ? 1 : 0
-      savePreference('finish', finishTarget ? 'black' : 'white')
+      finishTarget = finishValues[button.dataset.finish ?? 'white'] ?? 0
+      savePreference('finish', button.dataset.finish ?? 'white')
+      if (editionYear) editionYear.textContent = finishTarget === 2 ? '2006' : '2005'
       for (const option of swatches) option.setAttribute('aria-pressed', String(option === button))
     }
   }
