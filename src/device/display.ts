@@ -482,7 +482,8 @@ export function addDisplay(
       <div><h2>iPod 3D</h2><p>By jeantimex</p></div>
     </div>
     <p>A tribute to the 2005 iPod, modeled in code with Three.js. Spin the click wheel to browse your music and play a song.</p>
-    <p class="lcd-about-release">Released <time datetime="2026-12-06">December 6, 2026</time></p>
+    <p class="lcd-about-release">Released <time datetime="2026-12-06">December 6, 2026</time><br>
+      Built <time datetime="${__BUILD_TIMESTAMP__}">${__BUILD_TIMESTAMP__.slice(0, 19).replace('T', ' ')} UTC</time></p>
   `
   const avatar = credits.querySelector('img')!
   avatar.onload = () => {
