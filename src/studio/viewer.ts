@@ -21,8 +21,9 @@ export function startViewer(
   renderer.setClearColor(0, 0)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
-  renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
+  // Keeps the white faceplate neutral where a filmic curve would grey it.
+  renderer.toneMapping = T.NeutralToneMapping
+  renderer.toneMappingExposure = 1
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(32, 1, 0.1, 180)
   lightStudio(renderer, scene)

@@ -12,10 +12,11 @@ export function finishRearShell(shell: T.Mesh, steel: T.MeshStandardMaterial) {
   shell.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   const standardTexture = makeRearTexture(false)
   const u2Texture = makeRearTexture(true)
-  function applyTexture(texture: T.CanvasTexture) {
-    steel.roughnessMap = texture
-    steel.metalnessMap = texture
-    steel.bumpMap = texture
+  function applyTexture({ relief, tone }: ReturnType<typeof makeRearTexture>) {
+    steel.roughnessMap = relief
+    steel.metalnessMap = relief
+    steel.bumpMap = relief
+    steel.map = tone ?? null
     steel.needsUpdate = true
   }
   let isU2 = false
@@ -43,10 +44,10 @@ function makeRearTexture(u2: boolean) {
       image.data[i + 3] = 255
     }
     c.putImageData(image, 0, 0)
-    const texture = new T.CanvasTexture(canvas)
-    texture.colorSpace = T.NoColorSpace
-    texture.anisotropy = 8
-    return texture
+    const relief = new T.CanvasTexture(canvas)
+    relief.colorSpace = T.NoColorSpace
+    relief.anisotropy = 8
+    return { relief, tone: undefined }
   }
   // The alpha channel records coverage, including subpixel strokes in the fine print.
   c.fillStyle = c.strokeStyle = '#fff'
@@ -97,6 +98,23 @@ function makeRearTexture(u2: boolean) {
   const image = c.getImageData(0, 0, canvas.width, canvas.height)
   const pixels = image.data
   const stride = canvas.width * 4
+  // Laser etching leaves a frosted grey that scatters light instead of mirroring
+  // the room, so the marks hold one tone while the reflections around them change.
+  const etched = 0x96
+  const toneCanvas = document.createElement('canvas')
+  toneCanvas.width = canvas.width
+  toneCanvas.height = canvas.height
+  const toneCtx = toneCanvas.getContext('2d')!
+  const toneImage = toneCtx.createImageData(canvas.width, canvas.height)
+  for (let i = 0; i < pixels.length; i += 4) {
+    const shade = 255 - (255 - etched) * (pixels[i + 3] / 255)
+    toneImage.data[i] = toneImage.data[i + 1] = toneImage.data[i + 2] = shade
+    toneImage.data[i + 3] = 255
+  }
+  toneCtx.putImageData(toneImage, 0, 0)
+  const tone = new T.CanvasTexture(toneCanvas)
+  tone.colorSpace = T.SRGBColorSpace
+  tone.anisotropy = 8
   for (let i = 0; i < pixels.length; i += 4) {
     const a = i + 3
     const coverage = pixels[a] / 255
@@ -117,14 +135,14 @@ function makeRearTexture(u2: boolean) {
       depth = coverage * 0.4 + inner * 0.6
     }
     pixels[i] = 255 * (1 - depth)
-    // Use coverage here so even the thinnest lettering scatters a little light.
-    pixels[i + 1] = 12 + 43 * coverage
-    pixels[i + 2] = 255 - 27 * coverage
+    // Use coverage here so even the thinnest lettering turns matte and non-metallic.
+    pixels[i + 1] = 225 * coverage
+    pixels[i + 2] = 255 * (1 - coverage)
   }
   for (let a = 3; a < pixels.length; a += 4) pixels[a] = 255
   c.putImageData(image, 0, 0)
-  const texture = new T.CanvasTexture(canvas)
-  texture.colorSpace = T.NoColorSpace
-  texture.anisotropy = 8
-  return texture
+  const relief = new T.CanvasTexture(canvas)
+  relief.colorSpace = T.NoColorSpace
+  relief.anisotropy = 8
+  return { relief, tone }
 }

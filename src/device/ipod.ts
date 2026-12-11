@@ -8,27 +8,28 @@ import { addTopControls } from './top-controls'
 import { makeU2Engraving } from './u2-engraving'
 const finishes = {
   white: {
-    face: 0xf4f3ef,
-    wheel: 0xbfc1bd,
-    center: 0xf7f6f1,
+    face: 0xf8f8f6,
+    wheel: 0xbabbb9,
+    center: 0xf8f8f6,
     wheelEdge: 0xa8acab,
     centerEdge: 0xb9bbb7,
   },
   black: {
     face: 0x090909,
-    wheel: 0x242423,
-    center: 0x131313,
-    wheelEdge: 0x171717,
+    wheel: 0x333332,
+    center: 0x0b0b0b,
+    wheelEdge: 0x1c1c1c,
     centerEdge: 0x222221,
   },
   u2: {
     face: 0x09090a,
     wheel: 0xc8102e,
-    center: 0x151516,
+    center: 0x0b0b0c,
     wheelEdge: 0x75091b,
     centerEdge: 0x29292a,
   },
 }
+const steelColor = 0xd0d2d4
 export type Finish = keyof typeof finishes
 export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) => string) {
   const initial = finishes.white
@@ -38,7 +39,7 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     model.add(mesh)
     return mesh
   }
-  const steel = surface(0xd1d7dc, 1, 1)
+  const steel = surface(steelColor, 1, 1)
   steel.bumpScale = 0.006
   const shell = slab(6.1, 10.4, 0.32, 0.695, 0.225, steel, true, 0.275, 0.009)
   const setRearEdition = finishRearShell(shell, steel)
@@ -51,9 +52,9 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
   place(slab(6.09, 10.39, 0.531, 0.008, 0.009, surface(0x787c7d, 0.7, 0.28)), 0, 0, 0.39)
   const plastic = new T.MeshPhysicalMaterial({
     color: initial.center,
-    roughness: 0.24,
+    roughness: 0.2,
     clearcoat: 1,
-    clearcoatRoughness: 0.17,
+    clearcoatRoughness: 0.07,
   })
   // A polished dielectric surface over a diffuse white body.
   const faceplateMaterial = new T.MeshPhysicalMaterial({
@@ -94,7 +95,7 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
   window.lineTo(2.52, -1.89)
   window.closePath()
   outline.holes.push(window)
-  place(new T.Mesh(new T.ShapeGeometry(outline, 16), surface(0x303538, 0.14, 0.26)), 0, sy, faceZ)
+  place(new T.Mesh(new T.ShapeGeometry(outline, 16), surface(0x0a0b0c, 0, 0.12)), 0, sy, faceZ)
   const menu = addDisplay(place, sy, faceZ, faceplateMaterial, onDisplayPaint, waveColor)
   function disc(r: number, y: number, z: number, mat: T.Material) {
     const m = new T.Mesh(new T.CylinderGeometry(r, r, 0.014, 128), mat)
@@ -122,7 +123,7 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
   const wy = -2.12
   const outerShadow = contactEdge(2.09, 0.045, wy, 0.599)
   const wheelEdge = surface(initial.wheelEdge, 0.14),
-    wheel = surface(initial.wheel, 0, 0.56)
+    wheel = surface(initial.wheel, 0, 0.72)
   disc(2.1, wy, 0.596, wheelEdge)
   const wheelFace = disc(2.074, wy, 0.607, wheel)
   const printMask = artwork(768, 768, (c) => {
@@ -223,7 +224,7 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
       else color.lerpColors(black, u2, T.MathUtils.smootherstep(blend - 1, 0, 1))
     }
     steel.color.lerpColors(
-      new T.Color(0xd1d7dc),
+      new T.Color(steelColor),
       new T.Color(0x090a0c),
       blend <= 1 ? 0 : T.MathUtils.smootherstep(blend - 1, 0, 1),
     )
