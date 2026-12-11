@@ -19,7 +19,7 @@ export function addTopControls(place: PlaceMesh) {
     collarSection.map(([r, y]) => new T.Vector2(r, y)),
     128,
   )
-  place(new T.Mesh(collar, surface(0xd5d7da, 1, 0.15)), jackX, 5.2, topCenterZ)
+  place(new T.Mesh(collar, surface(0xd8dade, 1, 0.13)), jackX, 5.2, topCenterZ)
 
   // Vertex tint approximates the light loss inside the narrow socket under IBL.
   const boreSection = [
@@ -71,7 +71,7 @@ export function addTopControls(place: PlaceMesh) {
   tongue.setAttribute('position', new T.Float32BufferAttribute(tongueVertices, 3))
   tongue.setIndex(tongueIndices)
   tongue.computeVertexNormals()
-  const contactMaterial = surface(0x796346, 0.62, 0.38)
+  const contactMaterial = surface(0xc2a062, 0.94, 0.28)
   contactMaterial.side = T.DoubleSide
   place(new T.Mesh(tongue, contactMaterial), jackX, 5.2, topCenterZ)
   function topMark(
@@ -85,8 +85,8 @@ export function addTopControls(place: PlaceMesh) {
       map: texture,
       transparent: true,
       depthWrite: false,
-      roughness: 0.63,
-      metalness: 0.18,
+      roughness: 0.58,
+      metalness: 0.38,
     })
     const mesh = new T.Mesh(new T.PlaneGeometry(width, height), ink)
     mesh.rotation.x = -Math.PI / 2
@@ -144,7 +144,9 @@ export function addTopControls(place: PlaceMesh) {
     return place(part, x, top - thickness / 10 - edge, topCenterZ)
   }
   const pocketFloor = holdPart(12.75, 3.25, 0.2, 0.004, surface(0x464440, 0, 0.54), holdX, 5.149)
-  const capMaterial = surface(0xbfc1c3, 1, 0.48)
+  const standardCapColor = new T.Color(0xc8cacd)
+  const u2CapColor = new T.Color(0x36393f)
+  const capMaterial = surface(standardCapColor, 0.96, 0.34)
   const throwDistance = holdDimensions.travel / 10
   const cap = holdPart(
     holdDimensions.capLength,
@@ -155,7 +157,14 @@ export function addTopControls(place: PlaceMesh) {
     holdX - throwDistance / 2,
     5.225,
   )
-  const flagMaterial = surface(0xcf4118, 0, 0.4)
+  const orangeFlag = new T.Color(0xcf4118)
+  const redFlag = new T.Color(0xc8102e)
+  const flagMaterial = new T.MeshPhysicalMaterial({
+    color: orangeFlag,
+    metalness: 0,
+    ior: 1.52,
+    roughness: 0.34,
+  })
   const flag = holdPart(4.4, 3.15, 0.15, 0.006, flagMaterial, holdX - 0.417, 5.164)
   flag.visible = false
   let locked = false
@@ -175,7 +184,8 @@ export function addTopControls(place: PlaceMesh) {
   }
   function setU2Blend(blend: number) {
     const amount = T.MathUtils.smootherstep(T.MathUtils.clamp(blend - 1, 0, 1), 0, 1)
-    flagMaterial.color.lerpColors(new T.Color(0xcf4118), new T.Color(0xc8102e), amount)
+    flagMaterial.color.lerpColors(orangeFlag, redFlag, amount)
+    capMaterial.color.lerpColors(standardCapColor, u2CapColor, amount)
   }
   return {
     holdParts: [cap, pocketFloor, flag],

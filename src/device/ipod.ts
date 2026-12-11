@@ -5,18 +5,17 @@ import { makeDock } from './dock'
 import { finishRearShell } from './rear-shell'
 import { addDisplay } from './display'
 import { addTopControls } from './top-controls'
-import { makeU2Engraving } from './u2-engraving'
 const finishes = {
   white: {
     face: 0xf8f8f6,
-    wheel: 0xbabbb9,
-    center: 0xf8f8f6,
+    wheel: 0xc2c3c1,
+    center: 0xf6f6f4,
     wheelEdge: 0xa8acab,
     centerEdge: 0xb9bbb7,
   },
   black: {
     face: 0x090909,
-    wheel: 0x333332,
+    wheel: 0x2f2f2e,
     center: 0x0b0b0b,
     wheelEdge: 0x1c1c1c,
     centerEdge: 0x222221,
@@ -29,7 +28,32 @@ const finishes = {
     centerEdge: 0x29292a,
   },
 }
-const steelColor = 0xd0d2d4
+const steelColor = 0xd8dade
+const u2SteelColor = 0x2c3036
+
+function makeWheelGrain() {
+  const size = 256
+  const data = new Uint8Array(size * size * 4)
+  let seed = 0x51a7c3
+  for (let i = 0; i < size * size; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const n = (seed >>> 24) / 255
+    const height = Math.round(118 + n * 20)
+    // Green channel drives roughness (~0.45–0.51) for a fine bead-blasted satin finish.
+    const rough = Math.round(115 + n * 15)
+    const p = i * 4
+    data[p] = height
+    data[p + 1] = rough
+    data[p + 2] = 0
+    data[p + 3] = 255
+  }
+  const tex = new T.DataTexture(data, size, size)
+  tex.wrapS = tex.wrapT = T.RepeatWrapping
+  tex.repeat.set(3, 3)
+  tex.colorSpace = T.NoColorSpace
+  tex.needsUpdate = true
+  return tex
+}
 export type Finish = keyof typeof finishes
 export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) => string) {
   const initial = finishes.white
@@ -40,28 +64,28 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     return mesh
   }
   const steel = surface(steelColor, 1, 1)
-  steel.bumpScale = 0.006
+  steel.bumpScale = 0.008
   const shell = slab(6.1, 10.4, 0.32, 0.695, 0.225, steel, true, 0.275, 0.009)
   const setRearEdition = finishRearShell(shell, steel)
   place(shell, 0, 0, -0.32)
-  const u2Engraving = makeU2Engraving()
-  u2Engraving.rotation.y = Math.PI
-  u2Engraving.position.z = -0.67
-  u2Engraving.visible = false
-  model.add(u2Engraving)
-  place(slab(6.09, 10.39, 0.531, 0.008, 0.009, surface(0x787c7d, 0.7, 0.28)), 0, 0, 0.39)
+  place(slab(6.09, 10.39, 0.531, 0.008, 0.009, surface(0x8a8e90, 0.9, 0.24)), 0, 0, 0.39)
+  // Satin-finished polycarbonate center button, slightly softer than the mirror-gloss faceplate.
   const plastic = new T.MeshPhysicalMaterial({
     color: initial.center,
-    roughness: 0.2,
-    clearcoat: 1,
-    clearcoatRoughness: 0.07,
+    metalness: 0,
+    ior: 1.585,
+    roughness: 0.28,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.22,
   })
-  // A polished dielectric surface over a diffuse white body.
+  // Dual-layer clear polycarbonate hardcoat over a pigmented white or black body.
   const faceplateMaterial = new T.MeshPhysicalMaterial({
     color: initial.face,
     metalness: 0,
     ior: 1.585,
-    roughness: 0.085,
+    roughness: 0.16,
+    clearcoat: 1,
+    clearcoatRoughness: 0.03,
   })
   const sy = 2.56,
     faceZ = 0.404 + 0.12 + 0.074
@@ -95,7 +119,15 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
   window.lineTo(2.52, -1.89)
   window.closePath()
   outline.holes.push(window)
-  place(new T.Mesh(new T.ShapeGeometry(outline, 16), surface(0x0a0b0c, 0, 0.12)), 0, sy, faceZ)
+  const bezelMaterial = new T.MeshPhysicalMaterial({
+    color: 0x090a0c,
+    metalness: 0,
+    ior: faceplateMaterial.ior,
+    roughness: 0.14,
+    clearcoat: faceplateMaterial.clearcoat,
+    clearcoatRoughness: faceplateMaterial.clearcoatRoughness,
+  })
+  place(new T.Mesh(new T.ShapeGeometry(outline, 16), bezelMaterial), 0, sy, faceZ)
   const menu = addDisplay(place, sy, faceZ, faceplateMaterial, onDisplayPaint, waveColor)
   function disc(r: number, y: number, z: number, mat: T.Material) {
     const m = new T.Mesh(new T.CylinderGeometry(r, r, 0.014, 128), mat)
@@ -122,8 +154,17 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
   }
   const wy = -2.12
   const outerShadow = contactEdge(2.09, 0.045, wy, 0.599)
-  const wheelEdge = surface(initial.wheelEdge, 0.14),
-    wheel = surface(initial.wheel, 0, 0.72)
+  const wheelGrain = makeWheelGrain()
+  const wheelEdge = surface(initial.wheelEdge, 0, 0.34),
+    wheel = new T.MeshPhysicalMaterial({
+      color: initial.wheel,
+      metalness: 0,
+      ior: 1.54,
+      roughness: 1,
+      roughnessMap: wheelGrain,
+      bumpMap: wheelGrain,
+      bumpScale: 0.0012,
+    })
   disc(2.1, wy, 0.596, wheelEdge)
   const wheelFace = disc(2.074, wy, 0.607, wheel)
   const printMask = artwork(768, 768, (c) => {
@@ -157,12 +198,13 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     c.fillRect(14, -14, 7, 28)
   })
   printMask.colorSpace = T.NoColorSpace
-  const whiteInk = new T.MeshBasicMaterial({
-    color: 0xffffff,
+  const whiteInk = new T.MeshStandardMaterial({
+    color: 0xf4f5f6,
+    roughness: 0.52,
+    metalness: 0,
     alphaMap: printMask,
     transparent: true,
     depthWrite: false,
-    toneMapped: false,
     fog: false,
   })
   const labels = place(new T.Mesh(new T.PlaneGeometry(4.12, 4.12), whiteInk), 0, wy, 0.618)
@@ -216,6 +258,9 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     black: new T.Color(finishes.black[key]),
     u2: new T.Color(finishes.u2[key]),
   }))
+  const standardSteel = new T.Color(steelColor)
+  const blackChromeSteel = new T.Color(u2SteelColor)
+  const neutralTint = new T.Color(0xffffff)
   function setFinishBlend(blend: number) {
     const stage = Math.min(1, blend)
     const eased = T.MathUtils.smootherstep(stage, 0, 1)
@@ -223,19 +268,24 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
       if (blend <= 1) color.lerpColors(white, black, eased)
       else color.lerpColors(black, u2, T.MathUtils.smootherstep(blend - 1, 0, 1))
     }
-    steel.color.lerpColors(
-      new T.Color(steelColor),
-      new T.Color(0x090a0c),
-      blend <= 1 ? 0 : T.MathUtils.smootherstep(blend - 1, 0, 1),
-    )
-    steel.roughness = 1
     const isU2 = blend >= 1.5
+    if (isU2) {
+      // U2 albedo map already encodes both black-chrome steel and laser-etched silver.
+      steel.color.copy(neutralTint)
+    } else {
+      steel.color.lerpColors(
+        standardSteel,
+        blackChromeSteel,
+        blend <= 1 ? 0 : T.MathUtils.smootherstep(blend, 1, 1.5),
+      )
+    }
+    steel.roughness = 1
     setU2Blend(blend)
-    u2Engraving.visible = isU2
+    setDockFinish(blend)
     setRearEdition(isU2)
   }
   const { holdParts, toggleHold, updateHold, isLocked, setU2Blend } = addTopControls(place)
-  const dock = makeDock()
+  const { group: dock, setFinishBlend: setDockFinish } = makeDock()
   dock.position.set(0, -5.2, topCenterZ)
   model.add(dock)
   return {

@@ -82,7 +82,14 @@ function surround(profiles: Profile[], material: T.Material, cavity = false) {
 
 export function makeDock() {
   const dock = new T.Group()
-  const trim = new T.MeshStandardMaterial({ color: 0xe7e1d9, roughness: 0.36 })
+  const whiteTrim = new T.Color(0xe7e1d9)
+  const blackTrim = new T.Color(0x141416)
+  const trim = new T.MeshPhysicalMaterial({
+    color: whiteTrim,
+    metalness: 0,
+    ior: 1.54,
+    roughness: 0.32,
+  })
   dock.add(
     surround(
       [
@@ -106,9 +113,9 @@ export function makeDock() {
   occlusion.magFilter = occlusion.minFilter = T.LinearFilter
   occlusion.needsUpdate = true
   const shielding = new T.MeshStandardMaterial({
-    color: 0x53504e,
-    metalness: 0.65,
-    roughness: 0.36,
+    color: 0x8a8c90,
+    metalness: 0.94,
+    roughness: 0.32,
   })
   const innerMetal = shielding.clone()
   innerMetal.aoMap = occlusion
@@ -180,10 +187,10 @@ export function makeDock() {
   const pins = new T.InstancedMesh(
     new RoundedBoxGeometry(0.013, 0.007, 0.069, 1, 0.0025),
     new T.MeshStandardMaterial({
-      color: 0x685f53,
-      roughness: 0.48,
-      metalness: 0.68,
-      envMapIntensity: 0.38,
+      color: 0xc2a66c,
+      roughness: 0.26,
+      metalness: 0.95,
+      envMapIntensity: 0.55,
     }),
     count,
   )
@@ -221,5 +228,8 @@ export function makeDock() {
     dock.add(guide)
   }
   dock.rotation.x = Math.PI / 2
-  return dock
+  function setFinishBlend(blend: number) {
+    trim.color.lerpColors(whiteTrim, blackTrim, T.MathUtils.smootherstep(Math.min(1, blend), 0, 1))
+  }
+  return { group: dock, setFinishBlend }
 }

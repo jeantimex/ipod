@@ -308,12 +308,14 @@ export function addDisplay(
   root.append(header, body)
   const lcd = makeLcdSurface(root, onPaint)
   const display = new T.MeshPhysicalMaterial({
-    color: 0,
+    color: 0x050608,
     emissive: 0xffffff,
     emissiveMap: lcd.texture,
     toneMapped: false,
     ior: faceplate.ior,
-    roughness: faceplate.roughness,
+    roughness: 0.12,
+    clearcoat: faceplate.clearcoat,
+    clearcoatRoughness: faceplate.clearcoatRoughness,
   })
   place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
   let bootTexture: T.CanvasTexture | undefined
