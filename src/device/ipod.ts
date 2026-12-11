@@ -51,6 +51,9 @@ function makeWheelGrain() {
   tex.wrapS = tex.wrapT = T.RepeatWrapping
   tex.repeat.set(3, 3)
   tex.colorSpace = T.NoColorSpace
+  tex.generateMipmaps = true
+  tex.minFilter = T.LinearMipmapLinearFilter
+  tex.magFilter = T.LinearFilter
   tex.needsUpdate = true
   return tex
 }
@@ -64,7 +67,6 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     return mesh
   }
   const steel = surface(steelColor, 1, 1)
-  steel.bumpScale = 0.008
   const shell = slab(6.1, 10.4, 0.32, 0.695, 0.225, steel, true, 0.275, 0.009)
   const setRearEdition = finishRearShell(shell, steel)
   place(shell, 0, 0, -0.32)

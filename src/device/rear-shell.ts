@@ -13,10 +13,11 @@ export function finishRearShell(shell: T.Mesh, steel: T.MeshStandardMaterial) {
   shell.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   const standardTexture = makeRearTexture(false)
   const u2Texture = makeRearTexture(true)
-  function applyTexture({ relief, tone }: ReturnType<typeof makeRearTexture>) {
-    steel.roughnessMap = relief
-    steel.metalnessMap = relief
-    steel.bumpMap = relief
+  function applyTexture({ pbr, normal, tone }: ReturnType<typeof makeRearTexture>) {
+    steel.roughnessMap = pbr
+    steel.metalnessMap = pbr
+    steel.normalMap = normal
+    steel.normalScale.set(1, 1)
     steel.map = tone
     steel.needsUpdate = true
   }
@@ -30,9 +31,11 @@ export function finishRearShell(shell: T.Mesh, steel: T.MeshStandardMaterial) {
 }
 
 function makeRearTexture(u2: boolean) {
+  const width = 1220
+  const height = 2080
   const canvas = document.createElement('canvas')
-  canvas.width = 1220
-  canvas.height = 2080
+  canvas.width = width
+  canvas.height = height
   const c = canvas.getContext('2d', { willReadFrequently: true })!
   c.scale(2, 2)
   if (u2) {
@@ -85,64 +88,155 @@ function makeRearTexture(u2: boolean) {
     })
     c.restore()
   }
-  // A short, rounded shoulder joins the mirror finish to the satin floor of each cut.
-  // Pack height (R), roughness (G), and metalness (B) into the same texture so edges align.
-  const image = c.getImageData(0, 0, canvas.width, canvas.height)
-  const pixels = image.data
-  const stride = canvas.width * 4
-  const toneCanvas = document.createElement('canvas')
-  toneCanvas.width = canvas.width
-  toneCanvas.height = canvas.height
-  const toneCtx = toneCanvas.getContext('2d')!
-  const toneImage = toneCtx.createImageData(canvas.width, canvas.height)
 
-  // Standard: bright silver steel (tinted by steel.color) with frosted grey laser etch.
-  // U2: mirror black-chrome PVD steel (#2c3036) laser-cut to expose bright frosted steel (#d8dbde).
-  const baseRgb: [number, number, number] = u2 ? [44, 48, 54] : [255, 255, 255]
-  const etchRgb: [number, number, number] = u2 ? [216, 219, 222] : [164, 166, 168]
-  const mirrorRoughness = u2 ? 10 : 9 // ~0.035–0.040: factory mirror-buffed stainless steel
-  const etchRoughness = u2 ? 128 : 168 // ~0.50 exposed steel (U2) vs ~0.66 frosted etch (standard)
-  const etchMetalness = u2 ? 195 : 110 // ~0.76 exposed steel (U2) vs ~0.43 annealed etch (standard)
+  const total = width * height
+  const source = c.getImageData(0, 0, width, height).data
+  const coverage = new Float32Array(total)
+  for (let i = 0; i < total; i++) coverage[i] = source[i * 4 + 3] / 255
 
-  for (let i = 0; i < pixels.length; i += 4) {
-    const coverage = pixels[i + 3] / 255
-    toneImage.data[i] = Math.round(baseRgb[0] + (etchRgb[0] - baseRgb[0]) * coverage)
-    toneImage.data[i + 1] = Math.round(baseRgb[1] + (etchRgb[1] - baseRgb[1]) * coverage)
-    toneImage.data[i + 2] = Math.round(baseRgb[2] + (etchRgb[2] - baseRgb[2]) * coverage)
-    toneImage.data[i + 3] = 255
-  }
-  toneCtx.putImageData(toneImage, 0, 0)
-  const tone = new T.CanvasTexture(toneCanvas)
-  tone.colorSpace = T.SRGBColorSpace
-  tone.anisotropy = 8
-
-  for (let i = 0; i < pixels.length; i += 4) {
-    const a = i + 3
-    const coverage = pixels[a] / 255
-    let depth = 0
-    if (coverage > 0) {
-      // Artwork is inset from every canvas edge. The shoulder spans about 0.1 mm.
-      const inner =
-        Math.min(
-          pixels[a - 8] ?? 0,
-          pixels[a + 8] ?? 0,
-          pixels[a - 2 * stride] ?? 0,
-          pixels[a + 2 * stride] ?? 0,
-          pixels[a - stride - 4] ?? 0,
-          pixels[a - stride + 4] ?? 0,
-          pixels[a + stride - 4] ?? 0,
-          pixels[a + stride + 4] ?? 0,
-        ) / 255
-      depth = coverage * 0.4 + inner * 0.6
+  // Smooth the coverage mask once to form a micro-bevel profile around each laser cut.
+  const bevel = new Float32Array(total)
+  for (let y = 1; y < height - 1; y++) {
+    const row = y * width
+    for (let x = 1; x < width - 1; x++) {
+      const idx = row + x
+      const center = coverage[idx]
+      if (
+        center === 0 &&
+        coverage[idx - 1] === 0 &&
+        coverage[idx + 1] === 0 &&
+        coverage[idx - width] === 0 &&
+        coverage[idx + width] === 0
+      )
+        continue
+      bevel[idx] =
+        (center * 4 +
+          (coverage[idx - 1] + coverage[idx + 1] + coverage[idx - width] + coverage[idx + width]) *
+            2 +
+          coverage[idx - width - 1] +
+          coverage[idx - width + 1] +
+          coverage[idx + width - 1] +
+          coverage[idx + width + 1]) /
+        16
     }
-    pixels[i] = Math.round(255 * (1 - depth))
-    pixels[i + 1] = Math.round(mirrorRoughness + (etchRoughness - mirrorRoughness) * coverage)
-    pixels[i + 2] = Math.round(255 - (255 - etchMetalness) * coverage)
   }
-  for (let a = 3; a < pixels.length; a += 4) pixels[a] = 255
-  c.putImageData(image, 0, 0)
-  const relief = new T.CanvasTexture(canvas)
-  relief.colorSpace = T.NoColorSpace
-  relief.anisotropy = 8
-  return { relief, tone }
+
+  // Pack albedo (tone), roughness+metalness (pbr), and tangent-space normals (normal).
+  const toneData = new Uint8Array(total * 4)
+  const pbrData = new Uint8Array(total * 4)
+  const normalData = new Uint8Array(total * 4)
+
+  // Standard: mirror stainless steel (tinted by steel.color) with bright satin-frosted laser etch
+  // that flips naturally between light silver (against dark reflections) and pewter (against softboxes).
+  // U2: mirror black-chrome PVD steel (#2c3036) laser-cut to expose bright frosted raw steel (#d8dcdf).
+  const baseRgb: [number, number, number] = u2 ? [44, 48, 54] : [255, 255, 255]
+  const etchRgb: [number, number, number] = u2 ? [216, 220, 223] : [194, 197, 201]
+  const mirrorRoughness = u2 ? 10 : 9 // ~0.035–0.040: factory mirror-buffed stainless steel
+  const etchRoughness = u2 ? 112 : 122 // ~0.44 (U2) vs ~0.48 (standard) frosted laser sheen
+  const etchMetalness = u2 ? 212 : 184 // ~0.83 exposed steel (U2) vs ~0.72 frosted steel (standard)
+  const bevelStrength = u2 ? 0.25 : 0.14
+  const grainNormalStrength = u2 ? 0.08 : 0.06
+
+  for (let y = 0; y < height; y++) {
+    const row = y * width
+    const y0 = y > 0 ? y - 1 : 0
+    const y1 = y < height - 1 ? y + 1 : height - 1
+    for (let x = 0; x < width; x++) {
+      const idx = row + x
+      const p = idx * 4
+      const cov = coverage[idx]
+
+      if (cov === 0) {
+        toneData[p] = baseRgb[0]
+        toneData[p + 1] = baseRgb[1]
+        toneData[p + 2] = baseRgb[2]
+        toneData[p + 3] = 255
+        pbrData[p] = 255
+        pbrData[p + 1] = mirrorRoughness
+        pbrData[p + 2] = 255
+        pbrData[p + 3] = 255
+        normalData[p] = 128
+        normalData[p + 1] = 128
+        normalData[p + 2] = 255
+        normalData[p + 3] = 255
+        continue
+      }
+
+      // Deterministic micro-crystalline laser-ablation grain inside etched regions.
+      let h = Math.imul(x ^ 0x9e3779b1, 0x85ebca6b) ^ Math.imul(y ^ 0xc2b2ae35, 0x27d4eb2d)
+      h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
+      const g1 = ((h >>> 24) / 255 - 0.5) * 2
+      const g2 = (((h >>> 16) & 0xff) / 255 - 0.5) * 2
+      const g3 = (((h >>> 8) & 0xff) / 255 - 0.5) * 2
+
+      const grainTone = g1 * 4 * cov
+
+      toneData[p] = Math.max(
+        0,
+        Math.min(255, Math.round(baseRgb[0] + (etchRgb[0] - baseRgb[0]) * cov + grainTone)),
+      )
+      toneData[p + 1] = Math.max(
+        0,
+        Math.min(255, Math.round(baseRgb[1] + (etchRgb[1] - baseRgb[1]) * cov + grainTone)),
+      )
+      toneData[p + 2] = Math.max(
+        0,
+        Math.min(255, Math.round(baseRgb[2] + (etchRgb[2] - baseRgb[2]) * cov + grainTone)),
+      )
+      toneData[p + 3] = 255
+
+      const rough = mirrorRoughness + (etchRoughness - mirrorRoughness) * cov + g2 * 9 * cov
+      pbrData[p] = 255
+      pbrData[p + 1] = Math.max(0, Math.min(255, Math.round(rough)))
+      pbrData[p + 2] = Math.round(255 - (255 - etchMetalness) * cov)
+      pbrData[p + 3] = 255
+
+      // Sobel gradient of the recessed laser cut, masked strictly to the etched pixels
+      // so the surrounding mirror steel stays optically flat with razor-sharp edges.
+      const x0 = x > 0 ? x - 1 : 0
+      const x1 = x < width - 1 ? x + 1 : width - 1
+      const tl = bevel[y0 * width + x0]
+      const tc = bevel[y0 * width + x]
+      const tr = bevel[y0 * width + x1]
+      const ml = bevel[row + x0]
+      const mr = bevel[row + x1]
+      const bl = bevel[y1 * width + x0]
+      const bc = bevel[y1 * width + x]
+      const br = bevel[y1 * width + x1]
+
+      const dBevelDx = (tr + 2 * mr + br - (tl + 2 * ml + bl)) * 0.25
+      const dBevelDy = (bl + 2 * bc + br - (tl + 2 * tc + tr)) * 0.25
+
+      let nx = dBevelDx * bevelStrength * cov + g2 * grainNormalStrength * cov
+      let ny = dBevelDy * bevelStrength * cov + g3 * grainNormalStrength * cov
+      let nz = 1
+      const invLen = 1 / Math.hypot(nx, ny, nz)
+      nx *= invLen
+      ny *= invLen
+      nz *= invLen
+
+      normalData[p] = Math.round((nx * 0.5 + 0.5) * 255)
+      normalData[p + 1] = Math.round((ny * 0.5 + 0.5) * 255)
+      normalData[p + 2] = Math.round((nz * 0.5 + 0.5) * 255)
+      normalData[p + 3] = 255
+    }
+  }
+
+  function makeMap(data: Uint8Array, colorSpace: T.ColorSpace) {
+    const tex = new T.DataTexture(data, width, height)
+    tex.flipY = true
+    tex.colorSpace = colorSpace
+    tex.generateMipmaps = true
+    tex.minFilter = T.LinearMipmapLinearFilter
+    tex.magFilter = T.LinearFilter
+    tex.anisotropy = 8
+    tex.needsUpdate = true
+    return tex
+  }
+
+  return {
+    pbr: makeMap(pbrData, T.NoColorSpace),
+    normal: makeMap(normalData, T.NoColorSpace),
+    tone: makeMap(toneData, T.SRGBColorSpace),
+  }
 }
