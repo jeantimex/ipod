@@ -9,7 +9,7 @@ We’re recreating the whole iPod OS experience in the browser. The click wheel 
 ![White fifth-generation iPod viewed from the front, with the Music menu highlighted and two colorful particle waves behind it](docs/ipod-viewer.png)
 
 <p align="center">
-  <img src="docs/black-angle.jpg" width="49%" alt="Black iPod at a three-quarter angle showing the glossy face and polished steel edge">
+  <img src="docs/u2-angle.jpg" width="49%" alt="U2 Special Edition at a three-quarter angle showing the red click wheel and glossy black face">
   <img src="docs/u2-back.jpg" width="49%" alt="Rear of the U2 Special Edition with black chrome and engraved signatures">
 </p>
 
