@@ -104,6 +104,7 @@ export function makeAppleMusic(
   const controls = overlay.getContext('2d')!
   controls.scale(2, 2)
   video.append(container, overlay)
+  let waitingForFrame = false
   video.addEventListener('seeked', refreshVideo, true)
   video.addEventListener('loadedmetadata', refreshVideo, true)
   video.addEventListener('loadeddata', refreshVideo, true)
@@ -111,7 +112,9 @@ export function makeAppleMusic(
   video.addEventListener('pause', refreshVideo, true)
   video.addEventListener('emptied', refreshVideo, true)
   function refreshVideo(event: Event) {
-    if (event.target instanceof HTMLVideoElement) event.target.playsInline = true
+    if (!(event.target instanceof HTMLVideoElement)) return
+    event.target.playsInline = true
+    if (event.type === 'loadeddata' || event.type === 'playing') waitingForFrame = false
     refresh()
   }
   let kit: MusicKitInstance | undefined
@@ -270,6 +273,8 @@ export function makeAppleMusic(
     const id = ++request
     queue = items
     position = index
+    // A reused MusicKit element may still contain the previous video's last frame.
+    waitingForFrame = !!isVideo()
     seeking = false
     clearTimeout(volumeTimer)
     volumeTimer = undefined
@@ -408,15 +413,23 @@ export function makeAppleMusic(
       return !!isVideo()
     },
     updateVideo(visible: boolean) {
-      const media = visible && isVideo() && !playbackError && container.querySelector('video')
-      // During a seek readyState can drop to HAVE_METADATA until the new frame arrives.
-      const show = !!(
-        media &&
-        media.videoWidth &&
-        (media.readyState >= 2 || media.seeking || seeking)
-      )
+      // Reserve the black video surface immediately, before MusicKit creates its element.
+      const show = visible && !!isVideo()
       video.classList.toggle('on-screen', show)
-      overlay.hidden = !show || (!seeking && !volumeTimer)
+      if (!show) return
+      container.style.opacity = waitingForFrame || playbackError ? '0' : '1'
+      overlay.hidden = !playbackError && (waitingForFrame || (!seeking && !volumeTimer))
+      const media = container.querySelector('video')
+      if (playbackError) {
+        controls.clearRect(0, 0, 320, 240)
+        controls.fillStyle = 'white'
+        controls.font = 'bold 14px sans-serif'
+        controls.textAlign = 'center'
+        controls.fillText(cn('Unable to play video', '无法播放视频'), 160, 116)
+        controls.font = '13px sans-serif'
+        controls.fillText(cn('Press Play to retry', '按播放键重试'), 160, 138)
+        return
+      }
       if (overlay.hidden || !kit || !media) return
       controls.clearRect(0, 0, 320, 240)
       if (seeking) {

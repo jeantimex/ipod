@@ -661,7 +661,8 @@ export function addDisplay(
   function refresh(direction?: 'forward' | 'back', selectionChanged = false) {
     if (asleep || bootTexture) return
     const page = current()
-    apple.updateVideo(page.menu === nowPlaying && !lock.active)
+    const showingVideo = page.menu === nowPlaying && apple.playingVideo && !lock.active
+    apple.updateVideo(showingVideo)
     if (page.menu === topRated) {
       if (direction === 'back') topRated.prepare!()
       page.index = Math.min(page.index, Math.max(0, topRated.songs!.length - 1))
@@ -680,6 +681,12 @@ export function addDisplay(
       )
     }
     clearTimeout(titleTimer)
+    if (showingVideo) {
+      player.panel.hidden = true
+      announce.textContent = apple.display?.title ?? 'Music Videos'
+      onPaint()
+      return
+    }
     if (menu.video && !lock.active) {
       announce.textContent = menu.name
       return
