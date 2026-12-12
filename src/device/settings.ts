@@ -98,10 +98,14 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
   const mainRows = shortcuts
     .filter((x) => x !== menu)
     .map((x) => toggle(x.name, ['Off', 'On'], base.includes(x) ? 'On' : 'Off', 'menu.' + x.name))
+  let replacements = new Map<Menu, Menu | undefined>()
   function rebuild() {
-    root.children = shortcuts.filter(
-      (x) => x === menu || (saved['menu.' + x.name] ?? (base.includes(x) ? 'On' : 'Off')) === 'On',
-    )
+    root.children = shortcuts
+      .filter(
+        (x) =>
+          x === menu || (saved['menu.' + x.name] ?? (base.includes(x) ? 'On' : 'Off')) === 'On',
+      )
+      .flatMap((item) => (replacements.has(item) ? (replacements.get(item) ?? []) : item))
   }
   for (const row of mainRows) {
     const action = row.action!
@@ -241,6 +245,10 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
   ]
   rebuild()
   return {
+    replaceShortcuts(items: Map<Menu, Menu | undefined>) {
+      replacements = items
+      rebuild()
+    },
     volume,
     calendarAlarm: toggle('Alarms', ['Beep', 'Silent', 'Off'], 'Beep', 'calendarAlarm'),
     widescreen: toggle('Widescreen', ['Off', 'On'], 'On'),

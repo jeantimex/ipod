@@ -100,6 +100,7 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
       do {
         painted = revision
         const image = await snapshot(root, {
+          useCORS: true,
           scale: 1,
           width: 640,
           height: 480,

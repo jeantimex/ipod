@@ -1,7 +1,13 @@
 node_modules/
 dist/
-.env.local
-.env.*.local
+.env
+.env.*
+!.env.example
+*.p8
+*.pem
+*.key
+*.p12
+*.pfx
 /public/music/*
 !/public/music/.gitkeep
 /public/videos/*

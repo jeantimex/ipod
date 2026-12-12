@@ -29,6 +29,34 @@ Refresh during a song and open **Now Playing** to find the same track, queue, an
 
 The iPod OS interface is available in English, Simplified Chinese, Traditional Chinese, Japanese, French, German, Spanish, and Korean. Change it under **Settings → Language**. Song, artist, album, and photo names stay in the language supplied by the library.
 
+## Apple Music on GitHub Pages
+
+Open **Settings → Apple Music → Sign In** and authorize the app in Apple's popup. Full playback requires an Apple Music subscription and browser support for protected media. While signed in, **Music** shows your library playlists, artists, albums and songs. **Videos → Music Videos** opens library videos in a MusicKit dialog. Use **Refresh Library** to pick up changes, or **Sign Out** to restore the local menus and paused local queue. Apple playback uses MusicKit, so the local spectrum, EQ, lyrics and bookmarks apply only to local tracks.
+
+### Configure the site
+
+1. As an Apple Developer Program Account Holder or Admin, [register a Media ID and create a Media Services key](https://developer.apple.com/help/account/configure-app-capabilities/create-a-media-identifier-and-private-key/). Use a description such as `iPod Studio`, enable MusicKit and associate the key with the Media ID.
+2. Download the private key outside this repository. Keep the Key ID and the Team ID from your [membership information](https://developer.apple.com/account/). Never place the private key in a Vite variable or in `public/`.
+3. From the repository root, replace the example IDs and key path below. The script signs a [developer token](https://developer.apple.com/documentation/applemusicapi/generating-developer-tokens) locally and sets `VITE_APPLE_MUSIC_TOKEN` in the ignored file `.env.production.local`.
+
+```powershell
+npm run musickit:token -- TEAMID1234 KEYID12345 "$HOME\Keys\AuthKey_KEYID12345.p8"
+```
+
+4. Review the public media folders before running `npm run deploy`. The build includes the signed token, which is visible to visitors. Repeat the signing and deployment steps before the 90-day expiry printed by the script.
+
+The production token's only allowed origin is `https://jeantimex.github.io`. All paths on that host share an origin. The production app additionally checks for the `/ipod/` path before loading MusicKit. An isolated domain is required for a separate origin.
+
+### Test MusicKit locally
+
+Regular `npm run dev` uses the local library. To test with Apple Music, substitute your own IDs and private key path in this PowerShell command.
+
+```powershell
+npm run dev:musickit -- TEAMID1234 KEYID12345 "$HOME\Keys\AuthKey_KEYID12345.p8"
+```
+
+Open [localhost on port 5258](http://localhost:5258/) and select **Settings → Apple Music → Sign In**. Allow Apple's popup. The command starts Vite on localhost with a separate one-hour developer token restricted to that exact origin. Restart the command to renew it. It leaves the production token file unchanged. Keep both the key and any local configuration outside Git.
+
 ## How it works
 
 ### Building the iPod in code

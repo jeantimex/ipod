@@ -1,0 +1,423 @@
+import type { Menu } from './display'
+import type { Settings } from './settings'
+import './apple-music.css'
+
+interface Resource {
+  id: string
+  type: string
+  attributes: {
+    name: string
+    artistName?: string
+    albumName?: string
+    durationInMillis?: number
+    artwork?: { url: string }
+  }
+}
+interface MusicKitInstance {
+  isAuthorized: boolean
+  isPlaying: boolean
+  currentPlaybackTime: number
+  currentPlaybackDuration: number
+  nowPlayingItemIndex: number
+  volume: number
+  videoContainerElement: HTMLElement
+  api: { music(path: string): Promise<{ data: { data: Resource[]; next?: string } }> }
+  authorize(): Promise<string>
+  unauthorize(): Promise<void>
+  setQueue(options: { items: Resource[]; startWith: number }): Promise<unknown>
+  play(): Promise<void>
+  pause(): Promise<void>
+  stop(): Promise<void>
+  skipToNextItem(): Promise<unknown>
+  skipToPreviousItem(): Promise<unknown>
+  seekToTime(seconds: number): Promise<unknown>
+  addEventListener(event: string, listener: () => void): void
+}
+interface MusicKitSDK {
+  configure(config: {
+    developerToken: string
+    app: { name: string; build: string }
+  }): Promise<MusicKitInstance>
+}
+
+const deployed =
+  location.origin === 'https://jeantimex.github.io' && location.pathname.startsWith('/ipod/')
+const developerToken = import.meta.env.DEV
+  ? location.origin === 'http://localhost:5258' && import.meta.env.VITE_APPLE_MUSIC_LOCAL_TOKEN
+  : deployed && import.meta.env.VITE_APPLE_MUSIC_TOKEN
+function loadSDK() {
+  const sdk = () => (window as Window & { MusicKit?: MusicKitSDK }).MusicKit
+  return new Promise<MusicKitSDK>((resolve, reject) => {
+    if (sdk()) return resolve(sdk()!)
+    const script = document.createElement('script')
+    script.src = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js'
+    script.onload = () => (sdk() ? resolve(sdk()!) : reject())
+    script.onerror = reject
+    document.head.append(script)
+  })
+}
+
+export function makeAppleMusic(
+  settings: Settings,
+  refresh: () => void,
+  switchSource: () => void,
+  showPlayer: () => void,
+  currentMenu: () => Menu,
+) {
+  const cn = (en: string, zh: string) => (settings.locale.startsWith('zh') ? zh : en)
+  const account: Menu = { name: 'Apple Music', children: [] }
+  const video = document.createElement('dialog')
+  video.className = 'apple-video'
+  video.innerHTML =
+    '<div id="apple-music-video-container"></div><footer><button type="button">▶ / Ⅱ</button><span></span><button type="button">×</button></footer>'
+  const [transport, close] = Array.from(video.querySelectorAll('button'))
+  transport.setAttribute('aria-label', 'Play or pause')
+  close.setAttribute('aria-label', 'Close video')
+  transport.onclick = () => toggle()
+  close.onclick = () => video.close()
+  video.onclose = () => {
+    if (kit?.isPlaying && isVideo()) pause()
+  }
+  const caption = video.querySelector('span')!
+  let kit: MusicKitInstance | undefined
+  let signedIn = false
+  let busy = ''
+  let message = ''
+  let session = 0
+  let request = 0
+  let queue: Resource[] = []
+  let position = 0
+  let playbackError = ''
+  let seeking = false
+  let volumeTimer: number | undefined
+  let lastSecond = -1
+  const playRows = new WeakMap<Menu, () => void>()
+  const library = '/v1/me/library/'
+  const music: Menu = { name: 'Music', children: [] }
+  const videos: Menu = { name: 'Videos', children: [] }
+  let shuffle: Menu = { name: 'Shuffle Songs' }
+  function updateAccount() {
+    account.children = [
+      {
+        name: busy || (signedIn ? cn('Sign Out', '退出登录') : cn('Sign In', '登录')),
+        action() {
+          if (!busy) void authenticate()
+          return 'stay'
+        },
+      },
+    ]
+    if (message) account.children.push({ name: message, notice: message })
+    if (signedIn && !busy)
+      account.children.push({
+        name: cn('Refresh Library', '刷新资料库'),
+        action() {
+          session++
+          buildLibrary()
+          switchSource()
+          return 'stay'
+        },
+      })
+  }
+  account.prepare = updateAccount
+  function sync() {
+    const authorized = !!kit?.isAuthorized
+    if (authorized === signedIn) return
+    signedIn = authorized
+    session++
+    request++
+    message = ''
+    queue = []
+    caption.textContent = ''
+    video.close()
+    if (signedIn) buildLibrary()
+    else {
+      music.children = videos.children = []
+      shuffle = { name: 'Shuffle Songs' }
+      void kit?.stop().catch(() => {})
+    }
+    updateAccount()
+    switchSource()
+  }
+  async function initialize() {
+    busy = cn('Connecting…', '正在连接…')
+    updateAccount()
+    try {
+      const sdk = await loadSDK()
+      kit = await sdk.configure({
+        developerToken,
+        app: { name: 'iPod Studio', build: '1.0' },
+      })
+      document.body.append(video)
+      kit.videoContainerElement = video.firstElementChild as HTMLElement
+      kit.addEventListener('authorizationStatusDidChange', sync)
+      kit.addEventListener('playbackStateDidChange', changed)
+      kit.addEventListener('nowPlayingItemDidChange', changed)
+      kit.addEventListener('mediaPlaybackError', failed)
+      kit.addEventListener('playbackTimeDidChange', () => {
+        const second = Math.floor(kit!.currentPlaybackTime)
+        if (second !== lastSecond && queue.length && currentMenu().name === 'Now Playing') {
+          lastSecond = second
+          refresh()
+        }
+      })
+      sync()
+    } catch {
+      message = cn('Connection failed. Retry.', '连接失败，请重试。')
+    } finally {
+      busy = ''
+      updateAccount()
+      refresh()
+    }
+  }
+  async function authenticate() {
+    if (!kit) return initialize()
+    busy = cn('Please wait…', '请稍候…')
+    message = ''
+    updateAccount()
+    try {
+      // Call authorize synchronously inside the wheel/keyboard gesture for popup permission.
+      if (signedIn) await kit.unauthorize()
+      else await kit.authorize()
+      sync()
+    } catch {
+      sync()
+      message = cn('Authorization failed. Retry.', '授权未完成，请重试。')
+    } finally {
+      busy = ''
+      updateAccount()
+      refresh()
+    }
+  }
+  function isVideo() {
+    return queue[position]?.type.includes('video')
+  }
+  function changed() {
+    if (!queue.length || !kit) return
+    const index = kit.nowPlayingItemIndex
+    if (queue[index]) position = index
+    if (isVideo()) {
+      caption.textContent = queue[position].attributes.name
+      if (kit.isPlaying && !video.open) video.showModal()
+    } else video.close()
+    refresh()
+  }
+  function failed() {
+    if (!queue.length) return
+    playbackError = cn('Unable to play', '无法播放')
+    video.close()
+    refresh()
+  }
+  function pause() {
+    request++
+    if (kit && queue.length) void kit.pause().catch(failed)
+  }
+  function toggle() {
+    if (!kit || !queue.length) return
+    if (kit.isPlaying) return pause()
+    if (playbackError) return start(queue, position)
+    void kit.play().catch(failed)
+  }
+  async function start(items: Resource[], index: number) {
+    if (!signedIn || !kit || !items.length) return
+    const id = ++request
+    queue = items
+    position = index
+    seeking = false
+    playbackError = ''
+    showPlayer()
+    try {
+      kit.volume = settings.playbackVolume
+      await kit.setQueue({ items, startWith: index })
+      if (id !== request) return
+      await kit.play()
+      if (id === request) changed()
+    } catch {
+      if (id === request) failed()
+    }
+  }
+  function collection(
+    name: string,
+    path: string,
+    kind: 'tracks' | 'artists' | 'albums' | 'playlists' | 'shuffle' = 'tracks',
+  ) {
+    const menu: Menu = { name, children: [] }
+    let loaded = false
+    const load = async () => {
+      if (loaded || !signedIn) return
+      loaded = true
+      const generation = session
+      menu.children = [{ name: cn('Loading…', '正在载入…'), action: () => 'stay' }]
+      const resources: Resource[] = []
+      try {
+        let next: string | undefined = library + path
+        const seen = new Set<string>()
+        while (next) {
+          if (!next.startsWith(library) || seen.has(next)) throw new Error('Unexpected library URL')
+          seen.add(next)
+          const response = await kit!.api.music(next)
+          if (generation !== session) return
+          if (kind === 'shuffle' && currentMenu() !== menu) {
+            loaded = false
+            return
+          }
+          resources.push(...response.data.data)
+          next = response.data.next
+        }
+        const items = resources.filter((item) => item.attributes?.name)
+        if (kind === 'shuffle' && items.length) {
+          for (let i = items.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1))
+            ;[items[i], items[j]] = [items[j], items[i]]
+          }
+          menu.children = []
+          loaded = false
+          void start(items, 0)
+          return
+        }
+        menu.children = items.map((item, index) => {
+          const title = item.attributes.name
+          if (kind !== 'tracks') {
+            const sub = kind === 'artists' ? 'albums' : 'tracks'
+            return collection(
+              title,
+              kind + '/' + encodeURIComponent(item.id) + '/' + sub,
+              kind === 'artists' ? 'albums' : 'tracks',
+            )
+          }
+          const row: Menu = { name: title }
+          playRows.set(row, () => void start(items, index))
+          return row
+        })
+      } catch {
+        if (generation !== session) return
+        menu.children = [
+          {
+            name: cn('Library unavailable. Retry', '资料库不可用，重试'),
+            action() {
+              loaded = false
+              void load()
+              return 'stay'
+            },
+          },
+        ]
+      }
+      refresh()
+    }
+    menu.prepare = () => void load()
+    return menu
+  }
+  function buildLibrary() {
+    music.children = [
+      collection('Playlists', 'playlists', 'playlists'),
+      collection('Artists', 'artists', 'artists'),
+      collection('Albums', 'albums', 'albums'),
+      collection('Songs', 'songs'),
+    ]
+    videos.children = [collection('Music Videos', 'music-videos')]
+    shuffle = collection('Shuffle Songs', 'songs', 'shuffle')
+  }
+  if (developerToken) void initialize()
+  else {
+    account.prepare = () => {
+      account.children = [
+        {
+          name: cn('Sign In', '登录'),
+          notice: import.meta.env.DEV
+            ? cn(
+                'For Apple Music, start npm run dev:musickit with your key details and open http://localhost:5258/.',
+                '请按 README 运行 npm run dev:musickit，然后打开 http://localhost:5258/。',
+              )
+            : deployed
+              ? cn(
+                  'Apple Music needs a developer token. Your local library is available.',
+                  '请先配置 Apple Music 开发者令牌。当前可使用本地资料库。',
+                )
+              : cn(
+                  'Apple Music is enabled only on jeantimex.github.io/ipod/.',
+                  'Apple Music 仅在 jeantimex.github.io/ipod/ 启用。',
+                ),
+        },
+      ]
+    }
+    account.prepare()
+  }
+  return {
+    account,
+    music,
+    videos,
+    get shuffle() {
+      return shuffle
+    },
+    get signedIn() {
+      return signedIn
+    },
+    get active() {
+      return queue.length > 0
+    },
+    get paused() {
+      return !kit?.isPlaying
+    },
+    play(row?: Menu) {
+      const run = row && playRows.get(row)
+      run?.()
+      return !!run
+    },
+    pause,
+    toggle,
+    skip(delta: number) {
+      if (!kit || !queue.length) return
+      const move =
+        delta < 0
+          ? kit.currentPlaybackTime > 3 || position === 0
+            ? kit.seekToTime(0)
+            : kit.skipToPreviousItem()
+          : kit.skipToNextItem()
+      void move.catch(failed)
+    },
+    setVolume() {
+      if (kit) kit.volume = settings.playbackVolume
+    },
+    nextDisplayMode() {
+      seeking = !seeking
+      refresh()
+    },
+    resetBar() {
+      seeking = false
+      clearTimeout(volumeTimer)
+      volumeTimer = undefined
+    },
+    turn(delta: number) {
+      if (!kit) return
+      if (seeking)
+        void kit
+          .seekToTime(
+            Math.max(0, Math.min(kit.currentPlaybackDuration, kit.currentPlaybackTime + delta * 5)),
+          )
+          .catch(failed)
+      else {
+        kit.volume = settings.adjustPlaybackVolume(delta)
+        clearTimeout(volumeTimer)
+        volumeTimer = window.setTimeout(() => {
+          volumeTimer = undefined
+          refresh()
+        }, 1800)
+      }
+      refresh()
+    },
+    get display() {
+      const item = queue[position]?.attributes
+      if (!item || !kit) return
+      return {
+        title: item.name,
+        artist: item.artistName,
+        album: item.albumName,
+        cover: item.artwork?.url.replace('{w}', '240').replace('{h}', '240'),
+        counter: playbackError || position + 1 + ' / ' + queue.length + '  Apple Music',
+        time: kit.currentPlaybackTime || 0,
+        duration: kit.currentPlaybackDuration || (item.durationInMillis ?? 0) / 1000,
+        seeking,
+        volume: volumeTimer && !seeking ? kit.volume : undefined,
+      }
+    },
+  }
+}

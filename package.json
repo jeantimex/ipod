@@ -4,6 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "musickit:token": "node scripts/musickit-token.mjs",
+    "dev:musickit": "node scripts/musickit-token.mjs --local",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",

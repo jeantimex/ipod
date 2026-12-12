@@ -26,6 +26,7 @@ import { makeCalendar } from './calendar'
 import { makeStopwatch } from './stopwatch'
 import { makeScreenLock } from './screen-lock'
 import { makeSettings } from './settings'
+import { makeAppleMusic } from './apple-music'
 import type { LocaleCode } from './locales'
 import { aliceInWonderland, loadLibrary, type Song } from './library'
 import avatarUrl from '../assets/jeantimex-avatar.png'
@@ -219,6 +220,9 @@ function createMenus(
   applyMenuSettings()
   return {
     search,
+    settingsMenu,
+    music,
+    musicEntries,
     settings,
     contacts,
     applyMenuSettings,
@@ -363,6 +367,7 @@ export function addDisplay(
       }
     },
     (name) => {
+      if (apple.signedIn) return
       const playlist = playlists.find((entry) => entry.name === name)
       playlist?.prepare?.()
       if (playlist?.songs?.length) return player.start(playlist.songs, 0, false)
@@ -400,6 +405,7 @@ export function addDisplay(
   const voiceMemos = makeVoiceMemos(
     () => refresh(),
     () => {
+      if (apple.signedIn) return apple.pause()
       if (player.active && !player.paused) player.toggle()
     },
     (detail, confirm) => {
@@ -412,6 +418,9 @@ export function addDisplay(
   let resumeMusic = false
   const {
     search,
+    settingsMenu,
+    music,
+    musicEntries,
     settings,
     contacts,
     applyMenuSettings,
@@ -480,11 +489,53 @@ export function addDisplay(
     updateTopRated,
     onSongFinished,
   )
+  const apple = makeAppleMusic(
+    settings,
+    refresh,
+    switchSource,
+    () => {
+      if (current().menu === apple.shuffle) history.pop()
+      if (current().menu !== nowPlaying) enter(nowPlaying)
+      refresh('forward')
+    },
+    () => current().menu,
+  )
+  settingsMenu.children!.splice(1, 0, apple.account)
+  function playback() {
+    return apple.signedIn ? apple : player
+  }
+  function switchSource() {
+    if (player.active && !player.paused) player.toggle()
+    player.resetBar()
+    player.applySettings()
+    if (!apple.signedIn) player.clearRemote()
+    const replacements = new Map<Menu, Menu | undefined>()
+    if (apple.signedIn) {
+      replacements.set(music, apple.music)
+      replacements.set(videos.menu, apple.videos)
+      replacements.set(shuffleSongs, apple.shuffle)
+      for (const entry of musicEntries)
+        replacements.set(
+          entry,
+          apple.music.children!.find((item) => item.name === entry.name),
+        )
+    }
+    settings.replaceShortcuts(replacements)
+    if (current().menu !== apple.account) {
+      if (current().menu.video) {
+        videos.close()
+        display.emissiveMap = lcd.texture
+      }
+      history.splice(1)
+      current().index = current().first = 0
+    }
+    refresh()
+  }
   // Allocate each game's LCD canvas and artwork on its first visit. Retain the
   // instance so leaving a game and returning preserves its board and controls.
   type ArcadeGame = ReturnType<typeof makeSolitaire> & { back?: () => boolean }
   const arcade = new Map<Menu, ArcadeGame>()
-  const isPlaying = () => player.active && !player.paused
+  const isPlaying = () => playback().active && !playback().paused
   const gameFactories = new Map<Menu, () => ArcadeGame>([
     [bullsMenu, () => makeBullsAndCows(onPaint)],
     [solitaireMenu, () => makeSolitaire(onPaint)],
@@ -525,6 +576,7 @@ export function addDisplay(
     clearInterval(stopwatchInterval)
     stopwatchInterval = undefined
     if (player.active && !player.paused) player.toggle()
+    apple.pause()
     if (current().menu.video) videos.close()
     activeGame()?.close()
     if (current().menu === quizMenu) quiz.close()
@@ -672,8 +724,9 @@ export function addDisplay(
     window.clearTimeout(clockTimer)
     const now = settings.now()
     if (onClock) clockTimer = window.setTimeout(refresh, 60000 - (now.getTime() % 60000))
-    state.dataset.state = player.active ? (player.paused ? 'paused' : 'playing') : 'idle'
-    player.panel.hidden = !(menu === nowPlaying && player.active)
+    const source = playback()
+    state.dataset.state = source.active ? (source.paused ? 'paused' : 'playing') : 'idle'
+    player.panel.hidden = !(menu === nowPlaying && source.active)
     credits.hidden = menu !== about
     calendar.panel.hidden = menu !== calendar.month
     stopwatch.panel.hidden = menu !== stopwatch.timer
@@ -718,7 +771,7 @@ export function addDisplay(
       return
     }
     if (body.hidden) {
-      if (!player.panel.hidden) player.render()
+      if (!player.panel.hidden) player.render(apple.display)
       announce.textContent = (credits.hidden ? player.panel : credits).textContent
       lcd.requestPaint(direction)
       return
@@ -864,7 +917,7 @@ export function addDisplay(
     announce.textContent = message
     const playlist = playlists.find((p) => p.name === sound)
     playlist?.prepare?.()
-    if (playlist?.songs?.length) player.start(playlist.songs, 0, false)
+    if (!apple.signedIn && playlist?.songs?.length) player.start(playlist.songs, 0, false)
     else playAlarmBeep()
   }
   function checkClock(edited = false) {
@@ -948,6 +1001,7 @@ export function addDisplay(
     if (activeMenu.adjust) {
       activeMenu.adjust(delta)
       player.applySettings()
+      apple.setVolume()
       wake()
       tick()
       refresh()
@@ -972,8 +1026,8 @@ export function addDisplay(
       refresh()
       return
     }
-    if (current().menu === nowPlaying && player.active) {
-      player.turn(delta)
+    if (current().menu === nowPlaying && playback().active) {
+      playback().turn(delta)
       tick()
       return
     }
@@ -1032,7 +1086,7 @@ export function addDisplay(
       return true
     },
     get canScan() {
-      return !lock.active && current().menu === nowPlaying && player.active
+      return !apple.signedIn && !lock.active && current().menu === nowPlaying && player.active
     },
     startScan(direction: number) {
       if (!this.canScan) return
@@ -1062,6 +1116,10 @@ export function addDisplay(
       if (menu === photos.library) return startSlideshow(index)
       const photo = photos.entries.indexOf(menu)
       if (photo >= 0) return startSlideshow(photo)
+      if (apple.signedIn) {
+        if (!apple.play(selected)) apple.toggle()
+        return
+      }
       if (selected?.songs) selected.prepare?.()
       if (menu === onTheGo && !menu.songs?.[index]) return
       const tracks = selected?.songs ?? menu.songs
@@ -1111,7 +1169,7 @@ export function addDisplay(
         return
       }
       if (history.some((entry) => entry.menu === voiceMemos.menu)) return step(delta)
-      if (player.active) player.skip(delta)
+      if (playback().active) playback().skip(delta)
       else step(delta)
     },
     select() {
@@ -1130,12 +1188,13 @@ export function addDisplay(
         } else refresh()
         return
       }
-      if (current().menu === nowPlaying && player.active) {
-        player.nextDisplayMode()
+      if (current().menu === nowPlaying && playback().active) {
+        playback().nextDisplayMode()
         return
       }
       const page = current()
       const child = page.menu.children?.[page.index]
+      if (apple.signedIn && apple.play(child)) return
       if (child?.book && !child.children) return playBook(child)
       if (page.menu === calendar.month) {
         history.push({ menu: calendar.prepareAgenda(), index: 0, first: 0 })
@@ -1177,8 +1236,8 @@ export function addDisplay(
         return
       }
       if (child === quizMenu) {
-        resumeMusic = player.active && !player.paused
-        if (resumeMusic) player.toggle()
+        resumeMusic = isPlaying()
+        if (resumeMusic) playback().toggle()
         history.push({ menu: quizMenu, index: 0, first: 0 })
         quiz.open(songMenu.songs ?? [], player.volume)
         tick()
@@ -1298,10 +1357,10 @@ export function addDisplay(
         }
         if (current().menu === quizMenu) {
           quiz.close()
-          if (resumeMusic) player.toggle()
+          if (resumeMusic) playback().toggle()
           resumeMusic = false
         }
-        if (current().menu === nowPlaying) player.resetBar()
+        if (current().menu === nowPlaying) playback().resetBar()
         tick()
         history.pop()
         refresh('back')

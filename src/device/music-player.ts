@@ -3,6 +3,7 @@ import { readPreference, savePreference } from '../preferences'
 import type { Song } from './library'
 import type { MusicSpectrum } from './music-spectrum'
 import type { Settings } from './settings'
+import type { makeAppleMusic } from './apple-music'
 import shuffleIconUrl from '../assets/icons/shuffle-1766485.png'
 import repeatIconUrl from '../assets/icons/repeat-8462984.png'
 
@@ -269,8 +270,40 @@ export function makeMusicPlayer(
     get paused() {
       return audio.paused
     },
-    render() {
+    clearRemote() {
+      cover.removeAttribute('src')
+      cover.removeAttribute('crossorigin')
+      track.textContent = performer.textContent = record.textContent = counter.textContent = ''
+    },
+    render(remote?: ReturnType<typeof makeAppleMusic>['display']) {
+      if (remote) {
+        track.textContent = remote.title
+        performer.textContent = remote.artist ?? ''
+        record.textContent = remote.album ?? ''
+        counter.textContent = remote.counter
+        repeatIcon.hidden = shuffleIcon.hidden = true
+        if (remote.cover && cover.getAttribute('src') !== remote.cover) {
+          cover.crossOrigin = 'anonymous'
+          cover.src = remote.cover
+        }
+        if (!remote.cover) cover.removeAttribute('src')
+        panel.dataset.mode = remote.seeking
+          ? 'seek'
+          : remote.volume !== undefined
+            ? 'volume'
+            : 'progress'
+        elapsed.textContent = clock(Math.floor(remote.time))
+        remaining.textContent = '−' + clock(Math.max(0, Math.ceil(remote.duration - remote.time)))
+        level.style.width =
+          100 *
+            (remote.volume ?? (remote.duration ? Math.min(1, remote.time / remote.duration) : 0)) +
+          '%'
+        return
+      }
       const song = queue[position]
+      const artwork = import.meta.env.BASE_URL + song.cover
+      if (cover.getAttribute('src') !== artwork) cover.src = artwork
+      record.textContent = song.album
       const chapter = chapterIndex(song)
       track.textContent = song.chapters?.[chapter]?.title ?? song.title
       performer.textContent = chapter >= 0 ? song.title : song.artist
