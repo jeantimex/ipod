@@ -4,6 +4,8 @@ import rearMarks from '../assets/rear-marks.svg?raw'
 import signature from '../assets/steve-jobs-signature.svg?raw'
 import { drawU2Artwork } from './u2-engraving'
 
+export const u2SteelColor = 0x42454a
+
 // Proportions traced from the supplied straight-on rear photograph.
 export function finishRearShell(shell: T.Mesh, steel: T.MeshStandardMaterial) {
   const positions = shell.geometry.getAttribute('position'),
@@ -128,10 +130,12 @@ function makeRearTexture(u2: boolean) {
 
   // Standard: mirror stainless steel (tinted by steel.color) with bright satin-frosted laser etch
   // that flips naturally between light silver (against dark reflections) and pewter (against softboxes).
-  // U2: mirror black-chrome PVD steel (#2c3036) laser-cut to expose bright frosted raw steel (#d8dcdf).
-  const baseRgb: [number, number, number] = u2 ? [44, 48, 54] : [255, 255, 255]
+  // U2: black chrome with a brighter silver etch.
+  const baseRgb: [number, number, number] = u2
+    ? [u2SteelColor >> 16, (u2SteelColor >> 8) & 255, u2SteelColor & 255]
+    : [255, 255, 255]
   const etchRgb: [number, number, number] = u2 ? [216, 220, 223] : [194, 197, 201]
-  const mirrorRoughness = u2 ? 10 : 9 // ~0.035–0.040: factory mirror-buffed stainless steel
+  const mirrorRoughness = u2 ? 19 : 15
   const etchRoughness = u2 ? 112 : 122 // ~0.44 (U2) vs ~0.48 (standard) frosted laser sheen
   const etchMetalness = u2 ? 212 : 184 // ~0.83 exposed steel (U2) vs ~0.72 frosted steel (standard)
   const bevelStrength = u2 ? 0.25 : 0.14

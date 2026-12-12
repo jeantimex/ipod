@@ -2,12 +2,12 @@ import * as T from 'three'
 import { slab, topCenterZ } from './case-geometry'
 import { surface, artwork } from './materials'
 import { makeDock } from './dock'
-import { finishRearShell } from './rear-shell'
+import { finishRearShell, u2SteelColor } from './rear-shell'
 import { addDisplay } from './display'
 import { addTopControls } from './top-controls'
 const finishes = {
   white: {
-    face: 0xf8f8f6,
+    face: 0xf1f3f4,
     wheel: 0xc2c3c1,
     center: 0xf6f6f4,
     wheelEdge: 0xa8acab,
@@ -28,8 +28,7 @@ const finishes = {
     centerEdge: 0x29292a,
   },
 }
-const steelColor = 0xd8dade
-const u2SteelColor = 0x2c3036
+const steelColor = 0xe0e3e6
 
 function makeWheelGrain() {
   const size = 256
@@ -58,7 +57,11 @@ function makeWheelGrain() {
   return tex
 }
 export type Finish = keyof typeof finishes
-export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) => string) {
+export function makeIpod(
+  onDisplayPaint: () => void,
+  waveColor: (layer: number) => string,
+  environment: T.Texture | null,
+) {
   const initial = finishes.white
   const model = new T.Group()
   function place(mesh: T.Mesh, x: number, y: number, z: number) {
@@ -67,10 +70,14 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     return mesh
   }
   const steel = surface(steelColor, 1, 1)
+  // Tilt the reflected softboxes across the mirror back, keeping the LCD lighting fixed.
+  steel.envMap = environment
+  steel.envMapRotation.set(0.12, 0.035, -0.32)
+  steel.envMapIntensity = 1.22
   const shell = slab(6.1, 10.4, 0.32, 0.695, 0.225, steel, true, 0.275, 0.009)
   const setRearEdition = finishRearShell(shell, steel)
   place(shell, 0, 0, -0.32)
-  place(slab(6.09, 10.39, 0.531, 0.008, 0.009, surface(0x8a8e90, 0.9, 0.24)), 0, 0, 0.39)
+  place(slab(6.09, 10.39, 0.531, 0.008, 0.009, surface(0x55585a, 0.7, 0.28)), 0, 0, 0.39)
   // Satin-finished polycarbonate center button, slightly softer than the mirror-gloss faceplate.
   const plastic = new T.MeshPhysicalMaterial({
     color: initial.center,
@@ -85,7 +92,8 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     color: initial.face,
     metalness: 0,
     ior: 1.585,
-    roughness: 0.16,
+    roughness: 0.14,
+    vertexColors: true,
     clearcoat: 1,
     clearcoatRoughness: 0.03,
   })
@@ -108,12 +116,28 @@ export function makeIpod(onDisplayPaint: () => void, waveColor: (layer: number) 
     .getPoints(16)
     .slice(0, -1)
     .map((p) => new T.Vector2(p.x, p.y + sy))
-  place(
-    slab(6.09, 10.39, 0.466, 0.12, 0.074, faceplateMaterial, false, 0.009, 0.074, aperture),
-    0,
-    0,
-    0.404,
+  const face = slab(
+    6.09,
+    10.39,
+    0.466,
+    0.12,
+    0.074,
+    faceplateMaterial,
+    false,
+    0.009,
+    0.074,
+    aperture,
   )
+  // The pigmented backing is less visible through the rounded clear edge.
+  // Attenuate only the diffuse color so the hardcoat still catches a bright rim.
+  const normals = face.geometry.getAttribute('normal')
+  const tint = new Float32Array(normals.count * 3)
+  for (let i = 0; i < normals.count; i++) {
+    const edge = 1 - Math.max(0, normals.getZ(i))
+    tint.set([1 - 0.39 * edge, 1 - 0.35 * edge, 1 - 0.32 * edge], i * 3)
+  }
+  face.geometry.setAttribute('color', new T.BufferAttribute(tint, 3))
+  place(face, 0, 0, 0.404)
   const window = new T.Path()
   window.moveTo(-2.52, -1.89)
   window.lineTo(-2.52, 1.89)

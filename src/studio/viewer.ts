@@ -43,6 +43,7 @@ export function startViewer(
       viewDirty = true
     },
     (layer) => waves.displayHue(layer),
+    scene.environment,
   )
   scene.add(device.model)
   device.model.traverse((part) => {
