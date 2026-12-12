@@ -4,7 +4,7 @@
 
 An interactive 3D recreation of the fifth-generation iPod, built with Three.js, TypeScript, and Vite. Rotate it to catch the light on the polished steel back, inspect the 30-pin dock connector, or switch among the classic white, classic black, and U2 Special Edition finishes. The model is built in code, from the click wheel to the engraved rear markings.
 
-We’re recreating the whole iPod OS experience in the browser. The click wheel drives a custom interface with music and video playback, live EQ, a photo library, contacts, world clocks, a calendar, a stopwatch, screen lock, and all four bundled games. The recreation is ongoing.
+We’re recreating the whole iPod OS experience in the browser. The click wheel drives a custom interface with music and video playback, live EQ, a photo library, contacts, world clocks, a calendar, a stopwatch, screen lock, and five bundled games. The recreation is ongoing.
 
 ![White fifth-generation iPod viewed from the front, with the Music menu highlighted and two colorful particle waves behind it](docs/ipod-viewer.png)
 
@@ -12,6 +12,21 @@ We’re recreating the whole iPod OS experience in the browser. The click wheel 
   <img src="docs/u2-angle.jpg" width="49%" alt="U2 Special Edition at a three-quarter angle showing the red click wheel and glossy black face">
   <img src="docs/u2-back.jpg" width="49%" alt="Rear of the U2 Special Edition with black chrome and engraved signatures">
 </p>
+
+## Inside the iPod
+
+Try these six features in the [live demo](https://jeantimex.github.io/ipod/) without signing in. The white iPod below uses the default music and video library.
+
+| Music                                                                                                                                  | Video                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![White iPod playing Vibe Yes by jeantimex at 1:31 with the Human.exe cover](docs/feature-music.jpg)                                   | ![White iPod playing the iPod + iTunes Rock commercial at 0:24, with two dancing silhouettes on pink](docs/feature-video.jpg)                            |
+| Open **Music → Albums → Human.exe** and play _Vibe Yes_. Turn the wheel to change the volume, or press Center and turn to seek.        | Open **Videos → Movies** and play _iPod + iTunes: Rock_. Press Center to reveal the timeline and turn the wheel to scrub through the clip.               |
+| **Photos**                                                                                                                             | **Games**                                                                                                                                                |
+| ![Photo Library grid with 30 colorful dance and portrait thumbnails](docs/feature-photos.jpg)                                          | ![Solitaire in progress with seven columns of cards on green felt](docs/feature-games.jpg)                                                               |
+| Browse **Photos → Photo Library** with the wheel. Press Center to open a photo or Play to start a slideshow with a playlist.           | Open **Extras → Games** for Brick, Music Quiz, Parachute, Solitaire and 1A2B. In Solitaire, turn the wheel to select a card and press Center to move it. |
+| **Audiobooks**                                                                                                                         | **Settings**                                                                                                                                             |
+| ![Down the Rabbit-Hole playing in chapter one of Alice’s Adventures in Wonderland](docs/feature-audiobooks.jpg)                        | ![Settings menu with Shuffle highlighted above Repeat, Volume Limit and Backlight Timer](docs/feature-settings.jpg)                                      |
+| Open **Music → Audiobooks** to listen to _Alice’s Adventures in Wonderland_. Jump between chapters or resume from your saved position. | Use **Settings** to customize the main menu, change shuffle and repeat modes, set a volume limit or adjust the backlight.                                |
 
 ## Explore the viewer
 
