@@ -2,6 +2,7 @@ import type { Menu } from './display'
 import type { Settings } from './settings'
 import './apple-music.css'
 import { libraryItems, type Resource } from './apple-library'
+import { paintVideoTimeline } from './video-timeline'
 
 interface MusicKitInstance {
   isAuthorized: boolean
@@ -92,8 +93,18 @@ export function makeAppleMusic(
   const account: Menu = { name: 'Apple Music', children: [] }
   const video = document.createElement('div')
   video.className = 'apple-video'
-  video.id = 'apple-music-video-container'
   video.setAttribute('aria-hidden', 'true')
+  // MusicKit owns the native video. Keep the controls on a separate transparent
+  // layer so scrubbing never replaces the movie or reads protected frames.
+  const container = document.createElement('div')
+  container.id = 'apple-music-video-container'
+  const overlay = document.createElement('canvas')
+  overlay.width = 640
+  overlay.height = 480
+  const controls = overlay.getContext('2d')!
+  controls.scale(2, 2)
+  video.append(container, overlay)
+  video.addEventListener('seeked', refreshVideo, true)
   video.addEventListener('loadedmetadata', refreshVideo, true)
   video.addEventListener('loadeddata', refreshVideo, true)
   video.addEventListener('playing', refreshVideo, true)
@@ -176,7 +187,7 @@ export function makeAppleMusic(
         developerToken,
         app: { name: 'iPod Studio', build: '1.0' },
       })
-      kit.videoContainerElement = video
+      kit.videoContainerElement = container
       kit.addEventListener('authorizationStatusDidChange', sync)
       kit.addEventListener('playbackStateDidChange', changed)
       kit.addEventListener('nowPlayingItemDidChange', changed)
@@ -396,17 +407,32 @@ export function makeAppleMusic(
     get playingVideo() {
       return !!isVideo()
     },
-    get showVideo() {
-      const media = video.querySelector('video')
-      return !!(
-        isVideo() &&
-        !playbackError &&
-        !seeking &&
-        !volumeTimer &&
+    updateVideo(visible: boolean) {
+      const media = visible && isVideo() && !playbackError && container.querySelector('video')
+      // During a seek readyState can drop to HAVE_METADATA until the new frame arrives.
+      const show = !!(
         media &&
-        media.readyState >= 2 &&
-        media.videoWidth
+        media.videoWidth &&
+        (media.readyState >= 2 || media.seeking || seeking)
       )
+      video.classList.toggle('on-screen', show)
+      overlay.hidden = !show || (!seeking && !volumeTimer)
+      if (overlay.hidden || !kit || !media) return
+      controls.clearRect(0, 0, 320, 240)
+      if (seeking) {
+        paintVideoTimeline(
+          controls,
+          kit.currentPlaybackTime ?? media.currentTime,
+          kit.currentPlaybackDuration || media.duration,
+        )
+      } else {
+        controls.fillStyle = 'rgba(0,0,0,.65)'
+        controls.fillRect(0, 210, 320, 30)
+        controls.fillStyle = 'white'
+        controls.font = 'bold 13px sans-serif'
+        controls.textAlign = 'center'
+        controls.fillText(cn('Volume', '音量') + ' ' + Math.round(kit.volume * 100) + '%', 160, 230)
+      }
     },
     account,
     music,
@@ -453,6 +479,8 @@ export function makeAppleMusic(
       if (kit) kit.volume = settings.playbackVolume
     },
     nextDisplayMode() {
+      clearTimeout(volumeTimer)
+      volumeTimer = undefined
       seeking = !seeking
       refresh()
     },
@@ -466,8 +494,15 @@ export function makeAppleMusic(
       if (seeking)
         void kit
           .seekToTime(
-            Math.max(0, Math.min(kit.currentPlaybackDuration, kit.currentPlaybackTime + delta * 5)),
+            Math.max(
+              0,
+              Math.min(
+                kit.currentPlaybackDuration,
+                kit.currentPlaybackTime + delta * (isVideo() ? 2 : 5),
+              ),
+            ),
           )
+          .then(() => refresh())
           .catch(failed)
       else {
         kit.volume = settings.adjustPlaybackVolume(delta)

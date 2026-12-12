@@ -661,10 +661,7 @@ export function addDisplay(
   function refresh(direction?: 'forward' | 'back', selectionChanged = false) {
     if (asleep || bootTexture) return
     const page = current()
-    apple.video.classList.toggle(
-      'on-screen',
-      page.menu === nowPlaying && !lock.active && apple.showVideo,
-    )
+    apple.updateVideo(page.menu === nowPlaying && !lock.active)
     if (page.menu === topRated) {
       if (direction === 'back') topRated.prepare!()
       page.index = Math.min(page.index, Math.max(0, topRated.songs!.length - 1))

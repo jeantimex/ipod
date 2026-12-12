@@ -12,10 +12,16 @@
 .apple-video:not(.on-screen) {
   opacity: 0;
 }
+#apple-music-video-container,
 .apple-video video {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
+  pointer-events: none;
+}
+.apple-video canvas {
+  position: absolute;
+  inset: 0;
   pointer-events: none;
 }

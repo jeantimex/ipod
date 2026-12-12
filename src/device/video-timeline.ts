@@ -1,0 +1,38 @@
+// Both video sources use the original 320 x 240 LCD coordinate system.
+export function paintVideoTimeline(
+  ctx: CanvasRenderingContext2D,
+  currentTime: number,
+  duration: number,
+) {
+  if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(currentTime)) return
+  ctx.save()
+  const seconds = Math.floor(currentTime)
+  const remaining = Math.ceil(Math.max(0, duration - currentTime))
+  const time = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  // The 2005 video overlay places both times beneath a single inset track.
+  const left = 22,
+    top = 194,
+    width = 276,
+    height = 9
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(left, top, width, height, 3)
+  ctx.strokeStyle = 'rgba(255,255,255,.8)'
+  ctx.lineWidth = 1
+  ctx.fillStyle = 'rgba(0,0,0,.55)'
+  ctx.fill()
+  ctx.stroke()
+  ctx.clip()
+  ctx.fillStyle = '#f6f6f6'
+  ctx.fillRect(left, top, width * Math.min(1, currentTime / duration), height)
+  ctx.restore()
+  ctx.font = 'bold 13px sans-serif'
+  ctx.fillStyle = '#fff'
+  ctx.shadowColor = '#222'
+  ctx.shadowBlur = 2
+  ctx.textAlign = 'left'
+  ctx.fillText(time(seconds), left, 222)
+  ctx.textAlign = 'right'
+  ctx.fillText('−' + time(remaining), left + width, 222)
+  ctx.restore()
+}
