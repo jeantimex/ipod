@@ -380,8 +380,17 @@ export function makeMusicPlayer(
           return
         }
       }
-      if (delta < 0 && (audio.currentTime > 3 || position === 0)) audio.currentTime = 0
-      else if (position + delta >= 0 && position + delta < queue.length) load(position + delta)
+      if (delta < 0 && (audio.currentTime > 3 || position === 0)) {
+        pendingSeek = undefined
+        audio.currentTime = 0
+      } else {
+        let next = position + delta
+        if (settings.repeat === 'All') next = (next + queue.length) % queue.length
+        if (next < 0 || next >= queue.length) return
+        const paused = audio.paused
+        load(next, paused ? 0 : undefined)
+        if (paused) savePlayback()
+      }
     },
     startScan(direction: number) {
       if (position < 0 || !Number.isFinite(audio.duration)) return

@@ -8,6 +8,11 @@ We’re recreating the whole iPod OS experience in the browser. The click wheel 
 
 ![White fifth-generation iPod viewed from the front, with the Music menu highlighted and two colorful particle waves behind it](docs/ipod-viewer.png)
 
+<p align="center">
+  <img src="docs/black-angle.jpg" width="49%" alt="Black iPod at a three-quarter angle showing the glossy face and polished steel edge">
+  <img src="docs/u2-back.jpg" width="49%" alt="Rear of the U2 Special Edition with black chrome and engraved signatures">
+</p>
+
 ## Explore the viewer
 
 | To                              | Action                                                                                                                                                                                   |
@@ -21,6 +26,8 @@ We’re recreating the whole iPod OS experience in the browser. The click wheel 
 
 With the viewer focused, use the Up and Down arrow keys to browse, Enter to select, and Escape to go back.
 
+While browsing, press **Play/Pause** or **Space** to pause or resume the current queue. Moving the highlight to another album keeps your place in the current song. To change tracks, open the album and press Center on a song.
+
 ## Pick up where you left off
 
 The viewer follows your system light or dark appearance by default. The sun and moon control can switch between those two themes manually; click it again to resume following the system. The iPod remembers that choice, its finish, and system settings in this browser’s `localStorage`. Your EQ preset, shuffle and repeat modes, volume limit, brightness, language, and Main Menu shortcuts carry over between visits. Music and videos share the same saved playback volume. The Calendar also remembers its alarm mode.
@@ -31,9 +38,32 @@ The iPod OS interface is available in English, Simplified Chinese, Traditional C
 
 ## Apple Music on GitHub Pages
 
-Open **Settings → Apple Music → Sign In** and authorize the app in Apple's popup. Full playback requires an Apple Music subscription and browser support for protected media. While signed in, **Music** shows your library playlists, artists, albums and songs. **Videos → Music Videos** opens library videos in a MusicKit dialog. Use **Refresh Library** to pick up changes, or **Sign Out** to restore the local menus and paused local queue. Apple playback uses MusicKit, so the local spectrum, EQ, lyrics and bookmarks apply only to local tracks.
+Open **Settings → Apple Music → Sign In** and authorize the app in Apple's popup. Full playback requires an Apple Music subscription and browser support for protected media. While signed in, **Music** shows your library playlists, artists, albums and songs. **Videos → Music Videos** plays library videos on the iPod screen. Press Play/Pause to pause or resume, turn the wheel to adjust volume, or press Center to toggle seeking. MENU pauses the video and returns to the list. Use **Refresh Library** to pick up changes, or **Sign Out** to restore the local menus and paused local queue. Apple playback uses MusicKit, so the local spectrum, EQ, lyrics and bookmarks apply only to local tracks.
 
-### Configure the site
+<details>
+<summary>Screenshot guide · Sign in, browse, refresh and sign out</summary>
+
+1. Open **Settings**, select **Apple Music**, then press Center on **Sign In**. Complete authorization in Apple's popup. If it doesn't appear, allow popups for the viewer and try again.
+
+   <img src="docs/guide-settings.png" width="45%" alt="Settings with Apple Music highlighted">
+   <img src="docs/guide-sign-in.png" width="45%" alt="Apple Music with Sign In highlighted">
+
+2. Press **MENU** twice to return home. Open **Music** for playlists, artists, albums and songs, or **Videos → Music Videos** to watch on the iPod screen.
+
+   <img src="docs/guide-library.png" width="45%" alt="Music menu after authorization">
+
+3. Return to **Settings → Apple Music**. Choose **Refresh Library** after editing your library elsewhere. Choose **Sign Out** to stop streaming and restore the local library. The menu will show **Sign In** again.
+
+   <img src="docs/guide-refresh.png" width="45%" alt="Refresh Library selected">
+   <img src="docs/guide-sign-out.png" width="45%" alt="Sign Out selected">
+
+These screenshots use a test session to keep personal library data out of the guide.
+
+</details>
+
+### Set up MusicKit for a new deployment
+
+If you're using the live demo, follow the sign-in steps above. Only the site operator needs a developer key. A fresh checkout works with local media and contains no signing credentials.
 
 1. As an Apple Developer Program Account Holder or Admin, [register a Media ID and create a Media Services key](https://developer.apple.com/help/account/configure-app-capabilities/create-a-media-identifier-and-private-key/). Use a description such as `iPod Studio`, enable MusicKit and associate the key with the Media ID.
 2. Download the private key outside this repository. Keep the Key ID and the Team ID from your [membership information](https://developer.apple.com/account/). Never place the private key in a Vite variable or in `public/`.
@@ -46,6 +76,12 @@ npm run musickit:token -- TEAMID1234 KEYID12345 "$HOME\Keys\AuthKey_KEYID12345.p
 4. Review the public media folders before running `npm run deploy`. The build includes the signed token, which is visible to visitors. Repeat the signing and deployment steps before the 90-day expiry printed by the script.
 
 The production token's only allowed origin is `https://jeantimex.github.io`. All paths on that host share an origin. The production app additionally checks for the `/ipod/` path before loading MusicKit. An isolated domain is required for a separate origin.
+
+### Key renewal, handoff and forks
+
+- **Renew a token.** Use the same Team ID, Key ID and private key to rerun `npm run musickit:token` with the arguments above. Rebuild and redeploy before expiry. Changing the local environment file alone leaves the existing site unchanged.
+- **Take over an existing site.** Ask the Apple Developer team administrator to issue a new Media Services key associated with the existing Media ID. Sign and deploy with the new key, verify sign-in and playback, then retire the old key once other deployments have migrated. Keep the private key outside the checkout. Never put it in a client-side environment variable, commit, issue or screenshot.
+- **Deploy a fork.** Register your own Media ID and key. Replace the production origin in [the signing script](scripts/musickit-token.mjs) and the origin and path check in [the player](src/device/apple-music.ts). Match the project path in the `deploy` script in [package.json](package.json). For example, a site at `https://example.github.io/player/` uses the origin `https://example.github.io` and the path `/player/`. Generate a new token after changing the origin.
 
 ### Test MusicKit locally
 

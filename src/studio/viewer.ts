@@ -46,6 +46,29 @@ export function startViewer(
     scene.environment,
   )
   scene.add(device.model)
+  // Keep protected media in its native element. Project the same LCD plane into
+  // CSS pixels, preserving perspective through the homogeneous w coordinate.
+  const { screen, videoLayer } = device
+  stage.append(videoLayer)
+  const { width, height } = screen.geometry.parameters
+  const pixelsToScreen = new T.Matrix4().makeScale(width / 640, -height / 480, 1)
+  pixelsToScreen.setPosition(-width / 2, height / 2, 0)
+  const viewport = new T.Matrix4()
+  const projection = new T.Matrix4()
+  const eye = new T.Vector3()
+  function projectVideo() {
+    if (!videoLayer.classList.contains('on-screen')) return
+    const behind = screen.worldToLocal(eye.copy(camera.position)).z <= 0
+    videoLayer.style.visibility = behind ? 'hidden' : 'visible'
+    if (behind) return
+    projection
+      .copy(viewport)
+      .multiply(camera.projectionMatrix)
+      .multiply(camera.matrixWorldInverse)
+      .multiply(screen.matrixWorld)
+      .multiply(pixelsToScreen)
+    videoLayer.style.transform = 'matrix3d(' + projection.elements.join(',') + ')'
+  }
   device.model.traverse((part) => {
     if (
       part instanceof T.Mesh &&
@@ -153,6 +176,7 @@ export function startViewer(
     if (document.hidden) return
     shadow.visible = camera.position.y > floor
     renderer.render(scene, camera)
+    projectVideo()
     // An atlas callback can arrive before layout. Reveal only after a correctly sized frame.
     if (viewportReady && atlasSettled && displayReady && audioSettled && !revealed) {
       revealed = true
@@ -189,6 +213,7 @@ export function startViewer(
     const w = stage.clientWidth,
       h = stage.clientHeight
     if (!w || !h) return
+    viewport.makeScale(w / 2, -h / 2, 1).setPosition(w / 2, h / 2, 0)
     const aspect = w / h
     const margin = T.MathUtils.clamp(Math.min(w, h) * 0.045, 12, 40)
     const stageRect = stage.getBoundingClientRect()

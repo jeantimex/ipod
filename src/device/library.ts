@@ -73,7 +73,8 @@ export async function loadLibrary(): Promise<Song[]> {
     const catalog: unknown = await response.json()
     if (!Array.isArray(catalog) || !catalog.every(isSong))
       throw new Error('Expected an array of song records')
-    return catalog
+    // A repeated catalog row should not enqueue the same local file twice.
+    return Array.from(new Map(catalog.map((song) => [song.file, song])).values())
   } catch (error) {
     console.warn('Unable to load music/library.json', error)
     return []

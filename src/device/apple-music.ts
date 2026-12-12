@@ -1,18 +1,8 @@
 import type { Menu } from './display'
 import type { Settings } from './settings'
 import './apple-music.css'
+import { libraryItems, type Resource } from './apple-library'
 
-interface Resource {
-  id: string
-  type: string
-  attributes: {
-    name: string
-    artistName?: string
-    albumName?: string
-    durationInMillis?: number
-    artwork?: { url: string }
-  }
-}
 interface MusicKitInstance {
   isAuthorized: boolean
   isPlaying: boolean
@@ -30,10 +20,12 @@ interface MusicKitInstance {
   stop(): Promise<void>
   skipToNextItem(): Promise<unknown>
   skipToPreviousItem(): Promise<unknown>
+  changeToMediaAtIndex(index: number): Promise<void>
   seekToTime(seconds: number): Promise<unknown>
   addEventListener(event: string, listener: () => void): void
 }
 interface MusicKitSDK {
+  getHlsJsCdnConfig?(): { hls: string }
   configure(config: {
     developerToken: string
     app: { name: string; build: string }
@@ -57,6 +49,38 @@ function loadSDK() {
   })
 }
 
+// MusicKit's video player uses Apple's own HLS build. Wait for the constructor
+// before queuing video, including when an earlier audio request started the load.
+async function prepareVideo() {
+  const sdk = window as Window & { MusicKit?: MusicKitSDK; Hls?: unknown }
+  const src = sdk.MusicKit?.getHlsJsCdnConfig?.().hls
+  if (!src || typeof sdk.Hls === 'function' || !window.MediaSource) return
+  if (new URL(src).origin !== 'https://js-cdn.music.apple.com')
+    throw new Error('Unexpected HLS origin')
+  const existing = Array.from(document.scripts).find((script) => script.src === src)
+  const script = existing ?? document.createElement('script')
+  await new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(finish, 15000)
+    function finish() {
+      clearTimeout(timer)
+      script.removeEventListener('load', finish)
+      script.removeEventListener('error', finish)
+      if (typeof sdk.Hls === 'function') resolve()
+      else {
+        if (!existing) script.remove()
+        reject(new Error('Apple video player unavailable'))
+      }
+    }
+
+    script.addEventListener('load', finish)
+    script.addEventListener('error', finish)
+    if (!existing) {
+      script.src = src
+      document.head.append(script)
+    }
+  })
+}
+
 export function makeAppleMusic(
   settings: Settings,
   refresh: () => void,
@@ -66,25 +90,27 @@ export function makeAppleMusic(
 ) {
   const cn = (en: string, zh: string) => (settings.locale.startsWith('zh') ? zh : en)
   const account: Menu = { name: 'Apple Music', children: [] }
-  const video = document.createElement('dialog')
+  const video = document.createElement('div')
   video.className = 'apple-video'
-  video.innerHTML =
-    '<div id="apple-music-video-container"></div><footer><button type="button">▶ / Ⅱ</button><span></span><button type="button">×</button></footer>'
-  const [transport, close] = Array.from(video.querySelectorAll('button'))
-  transport.setAttribute('aria-label', 'Play or pause')
-  close.setAttribute('aria-label', 'Close video')
-  transport.onclick = () => toggle()
-  close.onclick = () => video.close()
-  video.onclose = () => {
-    if (kit?.isPlaying && isVideo()) pause()
+  video.id = 'apple-music-video-container'
+  video.setAttribute('aria-hidden', 'true')
+  video.addEventListener('loadedmetadata', refreshVideo, true)
+  video.addEventListener('loadeddata', refreshVideo, true)
+  video.addEventListener('playing', refreshVideo, true)
+  video.addEventListener('pause', refreshVideo, true)
+  video.addEventListener('emptied', refreshVideo, true)
+  function refreshVideo(event: Event) {
+    if (event.target instanceof HTMLVideoElement) event.target.playsInline = true
+    refresh()
   }
-  const caption = video.querySelector('span')!
   let kit: MusicKitInstance | undefined
   let signedIn = false
   let busy = ''
   let message = ''
   let session = 0
   let request = 0
+  let pendingPause: Promise<void> | undefined
+  let installed: Resource[] | undefined
   let queue: Resource[] = []
   let position = 0
   let playbackError = ''
@@ -127,8 +153,11 @@ export function makeAppleMusic(
     request++
     message = ''
     queue = []
-    caption.textContent = ''
-    video.close()
+    installed = undefined
+    pendingPause = undefined
+    seeking = false
+    clearTimeout(volumeTimer)
+    volumeTimer = undefined
     if (signedIn) buildLibrary()
     else {
       music.children = videos.children = []
@@ -147,8 +176,7 @@ export function makeAppleMusic(
         developerToken,
         app: { name: 'iPod Studio', build: '1.0' },
       })
-      document.body.append(video)
-      kit.videoContainerElement = video.firstElementChild as HTMLElement
+      kit.videoContainerElement = video
       kit.addEventListener('authorizationStatusDidChange', sync)
       kit.addEventListener('playbackStateDidChange', changed)
       kit.addEventListener('nowPlayingItemDidChange', changed)
@@ -191,31 +219,40 @@ export function makeAppleMusic(
   function isVideo() {
     return queue[position]?.type.includes('video')
   }
+  function isPlaying() {
+    const media = isVideo() && video.querySelector('video')
+    return media && media.readyState >= 2 ? !media.paused : !!kit?.isPlaying
+  }
   function changed() {
     if (!queue.length || !kit) return
     const index = kit.nowPlayingItemIndex
-    if (queue[index]) position = index
-    if (isVideo()) {
-      caption.textContent = queue[position].attributes.name
-      if (kit.isPlaying && !video.open) video.showModal()
-    } else video.close()
+    if (installed === queue && queue[index]) position = index
+    if (kit.isPlaying) playbackError = ''
     refresh()
   }
   function failed() {
     if (!queue.length) return
     playbackError = cn('Unable to play', '无法播放')
-    video.close()
     refresh()
   }
   function pause() {
-    request++
-    if (kit && queue.length) void kit.pause().catch(failed)
+    const id = ++request
+    if (kit && queue.length)
+      pendingPause = kit.pause().catch(() => {
+        if (id === request) failed()
+      })
   }
-  function toggle() {
+  async function toggle() {
     if (!kit || !queue.length) return
-    if (kit.isPlaying) return pause()
-    if (playbackError) return start(queue, position)
-    void kit.play().catch(failed)
+    if (isPlaying()) return pause()
+    if (playbackError || installed !== queue) return start(queue, position)
+    if (isVideo() && currentMenu().name !== 'Now Playing') showPlayer()
+    const id = ++request
+    if (pendingPause) await pendingPause
+    if (id === request)
+      await kit.play().catch(() => {
+        if (id === request) failed()
+      })
   }
   async function start(items: Resource[], index: number) {
     if (!signedIn || !kit || !items.length) return
@@ -223,12 +260,25 @@ export function makeAppleMusic(
     queue = items
     position = index
     seeking = false
+    clearTimeout(volumeTimer)
+    volumeTimer = undefined
+    if (playbackError) installed = undefined
     playbackError = ''
     showPlayer()
     try {
+      if (items.some((item) => item.type.includes('video'))) await prepareVideo()
+      if (pendingPause) await pendingPause
+      if (id !== request) return
       kit.volume = settings.playbackVolume
+      if (installed === items && typeof kit.changeToMediaAtIndex === 'function') {
+        await kit.changeToMediaAtIndex(index)
+        if (id === request) changed()
+        return
+      }
+      installed = undefined
       await kit.setQueue({ items, startWith: index })
       if (id !== request) return
+      installed = items
       await kit.play()
       if (id === request) changed()
     } catch {
@@ -263,7 +313,7 @@ export function makeAppleMusic(
           resources.push(...response.data.data)
           next = response.data.next
         }
-        const items = resources.filter((item) => item.attributes?.name)
+        const items = libraryItems(resources, path)
         if (kind === 'shuffle' && items.length) {
           for (let i = items.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1))
@@ -342,6 +392,22 @@ export function makeAppleMusic(
     account.prepare()
   }
   return {
+    video,
+    get playingVideo() {
+      return !!isVideo()
+    },
+    get showVideo() {
+      const media = video.querySelector('video')
+      return !!(
+        isVideo() &&
+        !playbackError &&
+        !seeking &&
+        !volumeTimer &&
+        media &&
+        media.readyState >= 2 &&
+        media.videoWidth
+      )
+    },
     account,
     music,
     videos,
@@ -355,7 +421,7 @@ export function makeAppleMusic(
       return queue.length > 0
     },
     get paused() {
-      return !kit?.isPlaying
+      return !isPlaying()
     },
     play(row?: Menu) {
       const run = row && playRows.get(row)
@@ -365,14 +431,23 @@ export function makeAppleMusic(
     pause,
     toggle,
     skip(delta: number) {
-      if (!kit || !queue.length) return
+      if (!kit || !queue.length || installed !== queue) return
+      if (delta > 0 && position >= queue.length - 1) return
+      const paused = !isPlaying()
+      const id = request
       const move =
         delta < 0
           ? kit.currentPlaybackTime > 3 || position === 0
             ? kit.seekToTime(0)
             : kit.skipToPreviousItem()
           : kit.skipToNextItem()
-      void move.catch(failed)
+      void move
+        .then(() => {
+          if (id === request && paused && isPlaying()) pause()
+        })
+        .catch(() => {
+          if (id === request) failed()
+        })
     },
     setVolume() {
       if (kit) kit.volume = settings.playbackVolume

@@ -316,6 +316,8 @@ export function makeIpod(
   model.add(dock)
   return {
     model,
+    screen: menu.screen,
+    videoLayer: menu.videoLayer,
     setFinishBlend,
     showBootScreen: menu.showBootScreen,
     holdParts,

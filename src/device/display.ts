@@ -321,7 +321,8 @@ export function addDisplay(
     clearcoat: faceplate.clearcoat,
     clearcoatRoughness: faceplate.clearcoatRoughness,
   })
-  place(new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display), 0, sy, faceZ)
+  const screen = new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display)
+  place(screen, 0, sy, faceZ)
   let bootTexture: T.CanvasTexture | undefined
   let bootTimeout: number | undefined
   function endBoot() {
@@ -577,6 +578,7 @@ export function addDisplay(
     stopwatchInterval = undefined
     if (player.active && !player.paused) player.toggle()
     apple.pause()
+    apple.video.classList.remove('on-screen')
     if (current().menu.video) videos.close()
     activeGame()?.close()
     if (current().menu === quizMenu) quiz.close()
@@ -659,6 +661,10 @@ export function addDisplay(
   function refresh(direction?: 'forward' | 'back', selectionChanged = false) {
     if (asleep || bootTexture) return
     const page = current()
+    apple.video.classList.toggle(
+      'on-screen',
+      page.menu === nowPlaying && !lock.active && apple.showVideo,
+    )
     if (page.menu === topRated) {
       if (direction === 'back') topRated.prepare!()
       page.index = Math.min(page.index, Math.max(0, topRated.songs!.length - 1))
@@ -1041,6 +1047,8 @@ export function addDisplay(
     refresh(undefined, true)
   }
   return {
+    screen,
+    videoLayer: apple.video,
     sleep,
     wakeFromSleep,
     showBootScreen,
@@ -1110,14 +1118,17 @@ export function addDisplay(
       if (lock.active) return
       const { menu, index } = current()
       const selected = menu.children?.[index]
-      if (selected?.book) return playBook(selected)
       if (menu === photos.slideshow) return photos.toggle()
       if (selected === photos.library) return startSlideshow(0)
       if (menu === photos.library) return startSlideshow(index)
       const photo = photos.entries.indexOf(menu)
       if (photo >= 0) return startSlideshow(photo)
+      // Browsing must never replace a playing or paused queue. Center explicitly
+      // starts a different track. Play can start the selection with no queue.
+      if (playback().active) return playback().toggle()
+      if (selected?.book) return playBook(selected)
       if (apple.signedIn) {
-        if (!apple.play(selected)) apple.toggle()
+        apple.play(selected)
         return
       }
       if (selected?.songs) selected.prepare?.()
@@ -1132,7 +1143,6 @@ export function addDisplay(
         }
         return
       }
-      player.toggle()
     },
     skip(delta: number) {
       if (!lock.active && current().menu === photos.slideshow) return photos.move(delta)
@@ -1288,6 +1298,7 @@ export function addDisplay(
         const leave = page.menu.level || child?.action?.() === 'back'
         if (leave) history.pop()
         player.applySettings()
+        apple.setVolume()
         applyMenuSettings()
         wake()
         tick()
@@ -1360,7 +1371,10 @@ export function addDisplay(
           if (resumeMusic) playback().toggle()
           resumeMusic = false
         }
-        if (current().menu === nowPlaying) playback().resetBar()
+        if (current().menu === nowPlaying) {
+          if (apple.playingVideo) apple.pause()
+          playback().resetBar()
+        }
         tick()
         history.pop()
         refresh('back')
