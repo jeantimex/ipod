@@ -225,37 +225,53 @@ export function drawExtra(c: Canvas, row: Menu, p: Settings) {
   } else if (name === 'Games') {
     dice(c)
     caption = (row.children?.length ?? 0) + ' ' + caption
-  } else if (name === 'Calendars') {
+  } else if (name === 'Calendars' || name === 'All Calendars' || name === 'To Do’s') {
+    caption = date.toLocaleDateString(p.locale, { weekday: 'long', timeZone: p.zone })
+    text(
+      c,
+      date.toLocaleTimeString(p.locale, {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: !p.hour24,
+        timeZone: p.zone,
+      }),
+      0,
+      -78,
+      16,
+    )
+
     box(c, -48, -45, 96, 97, 9, '#fff')
     box(c, -48, -45, 96, 25, 6, shade(c, -45, -20, '#ff6753', '#b10c06'))
     c.shadowColor = 'transparent'
-    text(
-      c,
-      date.toLocaleDateString(p.locale, { weekday: 'long', timeZone: p.zone }),
-      0,
-      -27,
-      13,
-      90,
-    )
+    text(c, date.toLocaleDateString(p.locale, { month: 'short', timeZone: p.zone }), 0, -27, 13, 90)
     text(
       c,
       date.toLocaleDateString(p.locale, { day: 'numeric', timeZone: p.zone }),
       0,
-      37,
-      55,
+      35,
+      50,
       84,
       '#19191d',
     )
   } else if (name === 'Notes' || name === 'Contacts') {
-    c.rotate(-0.09)
-    box(c, -36, -52, 80, 108, 6, '#47331c')
-    box(c, -40, -56, 80, 108, 6, shade(c, -56, 52, '#fff1b3', '#bc803c', '#633915'))
     if (name === 'Notes') {
-      c.rotate(0.36)
-      box(c, -18, -40, 9, 96, 4, shade(c, -40, 56, '#fff', '#f4b429', '#ffde74'))
+      c.rotate(-0.07)
+      box(c, -38, -53, 76, 106, 4, shade(c, -53, 53, '#ffffeb', '#fff1b0', '#b29152'))
+      c.shadowColor = 'transparent'
+      for (let x = -32; x <= 32; x += 6) box(c, x, -57, 2, 9, 1, '#333')
+      c.rotate(0.4)
+      c.shadowColor = '#0007'
+      box(c, -25, -29, 10, 108, 3, shade(c, -29, 79, '#fff', '#e3b845', '#ffec99'))
+      box(c, -25, -13, 10, 4, 1, '#353a44')
     } else {
-      disk(c, 0, -15, 14, '#fff4de')
-      box(c, -24, 3, 48, 25, 12, '#fff4de')
+      const count = row.children?.length ?? 0
+      caption = count ? count + ' ' + p.label('Contacts') : p.label('No Contacts')
+      c.transform(0.9, 0, 0, 0.98, 0, 0)
+      box(c, -43, -55, 87, 110, 5, '#3c2b22')
+      box(c, -38, -54, 84, 106, 4, '#fff9e2')
+      box(c, -42, -50, 85, 106, 4, shade(c, -50, 56, '#b89471', '#835839', '#52341d'))
+      box(c, -37, -49, 3, 104, 1, '#453329')
+      text(c, '@', 5, 16, 44, 62, '#422c23')
     }
   } else if (name === 'Screen Lock') {
     c.lineWidth = 12

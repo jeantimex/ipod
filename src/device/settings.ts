@@ -125,6 +125,7 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
     ...base,
     ...base.filter((x) => ['Music', 'Extras'].includes(x.name)).flatMap((x) => x.children ?? []),
   ]
+  let playing = false
   const mainRows = shortcuts
     .filter((x) => x !== menu)
     .map((x) => toggle(x.name, ['Off', 'On'], base.includes(x) ? 'On' : 'Off', 'menu.' + x.name))
@@ -133,7 +134,9 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
     root.children = shortcuts
       .filter(
         (x) =>
-          x === menu || (saved['menu.' + x.name] ?? (base.includes(x) ? 'On' : 'Off')) === 'On',
+          x === menu ||
+          ((!classic || x.name !== 'Now Playing' || playing) &&
+            (saved['menu.' + x.name] ?? (base.includes(x) ? 'On' : 'Off')) === 'On'),
       )
       .flatMap((item) => (replacements.has(item) ? (replacements.get(item) ?? []) : item))
   }
@@ -278,6 +281,17 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
     action: sort.action,
   }
   const compilations = toggle('Compilations')
+  const fullscreen = toggle('Fullscreen')
+  const captions = toggle('Captions')
+  const videoSettings: Menu = {
+    name: 'Settings',
+    children: [
+      toggle('TV Out', ['Off', 'Ask', 'On']),
+      toggle('TV Signal', ['NTSC', 'PAL']),
+      fullscreen,
+      captions,
+    ],
+  }
   // The two models share preferences but offer different timer durations.
   const durations = classic ? [2, 5, 10, 20, 30] : [2, 5, 10, 15, 20]
   const backlight = choices(
@@ -318,6 +332,18 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
   rebuild()
   return {
     configureMusic,
+    videoSettings,
+    get fullscreen() {
+      return fullscreen.value!() === 'On'
+    },
+    get captions() {
+      return captions.value!() === 'On'
+    },
+    syncHome(active: boolean) {
+      if (!classic || playing === active) return
+      playing = active
+      rebuild()
+    },
     previewMenus: [backlight, eq, audiobooks],
     replaceShortcuts(items: Map<Menu, Menu | undefined>) {
       replacements = items

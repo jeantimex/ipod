@@ -1,13 +1,54 @@
+export function mediaTime(seconds: number) {
+  const value = Math.max(0, Math.round(seconds))
+  const hours = Math.floor(value / 3600)
+  const minutes = Math.floor(value / 60) % 60
+  return (
+    (hours ? hours + ':' + String(minutes).padStart(2, '0') : minutes) +
+    ':' +
+    String(value % 60).padStart(2, '0')
+  )
+}
 // Both video sources use the original 320 x 240 LCD coordinate system.
 export function paintVideoTimeline(
   ctx: CanvasRenderingContext2D,
   currentTime: number,
   duration: number,
+  classic?: { title: string; paused: boolean },
 ) {
   if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(currentTime)) return
   ctx.save()
   const seconds = Math.floor(currentTime)
   const remaining = Math.ceil(Math.max(0, duration - currentTime))
+  if (classic) {
+    ctx.fillStyle = '#030a14de'
+    ctx.fillRect(0, 0, 320, 22)
+    ctx.fillRect(0, 211, 320, 29)
+    ctx.fillStyle = '#fff'
+    ctx.font = 'bold 13px Arial'
+    ctx.textAlign = 'center'
+    ctx.fillText(classic.title, 160, 16, 204)
+    ctx.fillRect(289, 6, 20, 10)
+    ctx.fillRect(309, 9, 2, 4)
+    if (classic.paused) {
+      ctx.fillRect(271, 5, 4, 12)
+      ctx.fillRect(278, 5, 4, 12)
+    } else ctx.fill(new Path2D('M272 5 L283 11 L272 17Z'))
+    ctx.fillText(mediaTime(seconds), 35, 230, 60)
+    ctx.fillText('−' + mediaTime(remaining), 285, 230, 62)
+    const fill = ctx.createLinearGradient(0, 218, 0, 232)
+    fill.addColorStop(0, '#a6bed7')
+    fill.addColorStop(0.55, '#fff')
+    fill.addColorStop(1, '#c8dcee')
+    ctx.fillStyle = fill
+    ctx.fillRect(69, 218, 182, 14)
+    const x = 76 + 168 * Math.max(0, Math.min(1, currentTime / duration))
+    ctx.translate(x, 225)
+    ctx.rotate(Math.PI / 4)
+    ctx.fillStyle = '#5aafd9'
+    ctx.fillRect(-5, -5, 10, 10)
+    ctx.restore()
+    return
+  }
   const time = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
   // The 2005 video overlay places both times beneath a single inset track.
   const left = 22,

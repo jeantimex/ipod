@@ -26,6 +26,7 @@ export default defineConfig({
   ],
   define: {
     __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version),
+    __OTHER_BYTES__: folderBytes('public/contacts') + folderBytes('public/calendars'),
     __PHOTO_BYTES__: folderBytes('src/assets/photos'),
     __AUDIO_BYTES__: folderBytes('public/music') + folderBytes('public/audiobooks'),
     __VIDEO_BYTES__: folderBytes('public/videos'),

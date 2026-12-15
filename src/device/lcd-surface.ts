@@ -72,7 +72,7 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
         : root.querySelector('header')!.offsetHeight
     const rowsHeight = height - header
     if (direction === 'flip' || direction === 'unflip') {
-      // Turn only the selected sleeve. Its reverse expands to the full track list.
+      // Turn only the selected sleeve. Its reverse expands to the inset track list.
       const opening = direction === 'flip'
       const sleeve = opening ? outgoing : canvas
       const tracks = opening ? canvas : outgoing
@@ -80,25 +80,28 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
         const t = motion.matches ? 1 : Math.min(1, (now - start) / 320)
         const progress = opening ? t : 1 - t
         const scale = Math.cos(Math.PI * progress)
-        const w = Math.round((scale > 0 ? 276 : width) * Math.abs(scale))
-        frameCtx.drawImage(sleeve, 0, 0)
-        frameCtx.fillStyle = '#141618'
-        frameCtx.fillRect(182, 68, 276, 276)
-        if (w && scale > 0)
-          frameCtx.drawImage(sleeve, 182, 68, 276, 276, (width - w) / 2, 68, w, 276)
-        if (w && scale < 0) {
-          const h = Math.round(276 + (rowsHeight - 276) * Math.abs(scale))
-          frameCtx.drawImage(
-            tracks,
-            0,
-            header,
-            width,
-            rowsHeight,
-            (width - w) / 2,
-            header + Math.round(28 * (1 + scale)),
-            w,
-            h,
-          )
+        if (t === 1) frameCtx.drawImage(opening ? tracks : sleeve, 0, 0)
+        else {
+          const w = Math.round((scale > 0 ? 256 : 512) * Math.abs(scale))
+          frameCtx.drawImage(sleeve, 0, 0)
+          frameCtx.fillStyle = '#f5f8fa'
+          frameCtx.fillRect(192, 80, 256, 256)
+          if (w && scale > 0)
+            frameCtx.drawImage(sleeve, 192, 80, 256, 256, (width - w) / 2, 80, w, 256)
+          if (w && scale < 0) {
+            const h = Math.round(256 - 168 * scale)
+            frameCtx.drawImage(
+              tracks,
+              64,
+              56,
+              512,
+              424,
+              (width - w) / 2,
+              Math.round(80 + 24 * scale),
+              w,
+              h,
+            )
+          }
         }
         publish()
         animation = t < 1 ? requestAnimationFrame(flip) : 0

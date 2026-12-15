@@ -6,6 +6,7 @@ const keys = [...'abcdefghijklmnopqrstuvwxyz0123456789', '←', 'DONE']
 const fold = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
 
 export function makeMusicSearch(translate: (text: string) => string = (text) => text) {
+  const summary: Menu = { name: 'Search' }
   const results: Menu = { name: 'Search', children: [] }
   let collections: Menu[] | undefined
   let remoteRows: Menu[][] = []
@@ -45,18 +46,20 @@ export function makeMusicSearch(translate: (text: string) => string = (text) => 
     results.children = term
       ? entries.filter((entry) => entry.text.includes(term)).map((entry) => entry.item)
       : []
+    if (classic) {
+      const count = results.children.length
+      results.heading = count ? translate('Search Results') + ': ' + count : translate('Search')
+      const pending = collections?.find((group) => group.children?.[0]?.status)?.children?.[0]
+      summary.artist = count
+        ? translate('Results for') + ': ' + query
+        : (pending?.name ?? translate('No Search Results'))
+      results.children.unshift(summary)
+      return
+    }
     preview.replaceChildren()
     for (const item of results.children.slice(0, 6)) {
       const row = document.createElement('div')
-      const icon =
-        item.category === 'album'
-          ? '▣'
-          : item.category === 'playlist'
-            ? '☷'
-            : item.category === 'artist'
-              ? '♬'
-              : '♪'
-      row.textContent = classic ? icon + '  ' + item.name : item.name
+      row.textContent = item.name
       preview.append(row)
     }
     if (!results.children.length) {
@@ -70,6 +73,13 @@ export function makeMusicSearch(translate: (text: string) => string = (text) => 
   return {
     menu,
     results,
+    summary,
+    get hasResults() {
+      return results.children!.length > (classic ? 1 : 0)
+    },
+    get keyboard() {
+      return { query, cursor, keys }
+    },
     panel,
     useCollections(groups?: Menu[]) {
       collections = groups
@@ -110,7 +120,7 @@ export function makeMusicSearch(translate: (text: string) => string = (text) => 
     },
     press() {
       const key = keys[cursor]
-      if (key === 'DONE') return Boolean(results.children!.length)
+      if (key === 'DONE') return this.hasResults
       query = key === '←' ? query.slice(0, -1) : query + key
       filter()
       return false
@@ -124,11 +134,12 @@ export function makeMusicSearch(translate: (text: string) => string = (text) => 
           .map((item) => ({ text: fold(item.name), item }))
         filter()
       }
-      buttons.forEach((button, i) => {
-        button.classList.toggle('active', i === cursor)
-        if (keys[i] === 'DONE') button.textContent = translate('Done')
-        if (keys[i] === '←') button.setAttribute('aria-label', translate('Backspace'))
-      })
+      if (!classic)
+        buttons.forEach((button, i) => {
+          button.classList.toggle('active', i === cursor)
+          if (keys[i] === 'DONE') button.textContent = translate('Done')
+          if (keys[i] === '←') button.setAttribute('aria-label', translate('Backspace'))
+        })
       return [query, keys[cursor] === '←' ? 'Backspace' : keys[cursor]].filter(Boolean).join(', ')
     },
   }

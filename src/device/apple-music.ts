@@ -132,6 +132,16 @@ export function makeAppleMusic(
   let playbackError = ''
   let seeking = false
   let adjustingBrightness = false
+  let controlTimer: number | undefined
+  function extendVideoControls() {
+    clearTimeout(controlTimer)
+    if (classic && isVideo() && (seeking || adjustingBrightness)) {
+      controlTimer = window.setTimeout(() => {
+        seeking = adjustingBrightness = false
+        refresh()
+      }, 3500)
+    }
+  }
   let volumeTimer: number | undefined
   let lastSecond = -1
   const playRows = new WeakMap<Menu, () => void>()
@@ -174,6 +184,7 @@ export function makeAppleMusic(
     pendingPause = undefined
     seeking = false
     adjustingBrightness = false
+    clearTimeout(controlTimer)
     clearTimeout(volumeTimer)
     volumeTimer = undefined
     if (signedIn) buildLibrary()
@@ -284,6 +295,7 @@ export function makeAppleMusic(
     waitingForFrame = !!isVideo()
     seeking = false
     adjustingBrightness = false
+    clearTimeout(controlTimer)
     clearTimeout(volumeTimer)
     volumeTimer = undefined
     if (playbackError) installed = undefined
@@ -373,6 +385,7 @@ export function makeAppleMusic(
           const row: Menu = { name: title }
           if (classic) {
             row.category = 'track'
+            row.duration = (item.attributes.durationInMillis ?? 0) / 1000
             row.artist = item.attributes.artistName
             row.albumTitle = item.attributes.albumName
             if (path === 'music-videos')
@@ -411,7 +424,10 @@ export function makeAppleMusic(
       albums,
       collection('Songs', 'songs'),
     ]
-    videos.children = [collection('Music Videos', 'music-videos')]
+    videos.children = [
+      collection('Music Videos', 'music-videos'),
+      ...(classic ? [settings.videoSettings] : []),
+    ]
     shuffle = collection('Shuffle Songs', 'songs', 'shuffle')
   }
   if (developerToken) void initialize()
@@ -454,6 +470,13 @@ export function makeAppleMusic(
       overlay.hidden =
         !playbackError && (waitingForFrame || (!seeking && !volumeTimer && !adjustingBrightness))
       const media = container.querySelector('video')
+      if (classic && media) {
+        const fit = settings.fullscreen ? 'cover' : 'contain'
+        if (media.style.objectFit !== fit) media.style.objectFit = fit
+        for (const track of Array.from(media.textTracks))
+          if (['captions', 'subtitles'].includes(track.kind))
+            track.mode = settings.captions ? 'showing' : 'disabled'
+      }
       if (playbackError) {
         controls.clearRect(0, 0, 320, 240)
         controls.fillStyle = 'white'
@@ -472,6 +495,7 @@ export function makeAppleMusic(
           controls,
           kit.currentPlaybackTime ?? media.currentTime,
           kit.currentPlaybackDuration || media.duration,
+          classic ? { title: queue[position].attributes.name, paused: !isPlaying() } : undefined,
         )
       } else {
         controls.fillStyle = 'rgba(0,0,0,.65)'
@@ -529,6 +553,7 @@ export function makeAppleMusic(
     get adjustingBrightness() {
       return adjustingBrightness && !!isVideo()
     },
+    extendVideoControls,
     nextDisplayMode() {
       clearTimeout(volumeTimer)
       volumeTimer = undefined
@@ -537,9 +562,11 @@ export function makeAppleMusic(
         seeking = false
         adjustingBrightness = true
       } else seeking = !seeking
+      extendVideoControls()
       refresh()
     },
     resetBar() {
+      clearTimeout(controlTimer)
       seeking = false
       adjustingBrightness = false
       clearTimeout(volumeTimer)
@@ -547,6 +574,7 @@ export function makeAppleMusic(
     },
     turn(delta: number) {
       if (!kit) return
+      extendVideoControls()
       if (seeking)
         void kit
           .seekToTime(

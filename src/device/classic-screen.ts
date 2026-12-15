@@ -1,3 +1,4 @@
+import { mediaTime } from './video-timeline'
 import type { makeScreenLock } from './screen-lock'
 import type { makeStopwatch } from './stopwatch'
 import { drawExtra, drawWorldClock, drawStopwatch } from './classic-extras'
@@ -5,15 +6,14 @@ import { appleMark } from './apple-mark'
 import { equalizers, type Settings } from './settings'
 import type { Menu } from './display'
 import type { makeLcdSurface } from './lcd-surface'
-import photo from '../assets/photos/breakdance-blue.webp'
-import film from '../assets/photos/campaign-pink.webp'
-import rock from '../assets/photos/rock-yellow.webp'
-import hipHop from '../assets/photos/hip-hop-green.webp'
-import stereo from '../assets/photos/stereo-rock-jump.webp'
-import saturday from '../assets/photos/saturday-blue.webp'
-
-const moviePosters = [film, rock, hipHop, photo, stereo, saturday]
-const videoSections = ['Videos', 'Movies', 'Music Videos', 'TV Shows', 'Video Podcasts']
+const videoSections = [
+  'Videos',
+  'Movies',
+  'Music Videos',
+  'TV Shows',
+  'Video Podcasts',
+  'Video Playlists',
+]
 
 function mediaIcon(c: Canvas, name: string, caption: string) {
   c.save()
@@ -26,7 +26,9 @@ function mediaIcon(c: Canvas, name: string, caption: string) {
   c.strokeStyle = c.fillStyle = '#f3fdff'
   c.lineWidth = 5
   c.lineCap = 'round'
-  if (name === 'Podcasts' || name === 'Video Podcasts') {
+  if (name === 'Music') {
+    label(c, '♫', 0, 32, 112, 108, '#edf6ff')
+  } else if (name === 'Podcasts' || name === 'Video Podcasts') {
     for (const radius of [20, 33, 46]) {
       c.beginPath()
       c.arc(0, -5, radius, Math.PI * 0.64, Math.PI * 2.36)
@@ -190,7 +192,7 @@ function header(c: Canvas, title: string, indicator: HTMLElement, width = 320, d
   c.fillStyle = '#434b52'
   c.fillRect(290, 5, 20, 10)
   c.fillRect(310, 8, 2, 4)
-  c.fillStyle = gradient(c, 6, 8, '#c4f389', '#50a029')
+  c.fillStyle = dark ? '#f3f8ff' : gradient(c, 6, 8, '#c4f389', '#50a029')
   c.fillRect(291, 6, 18, 8)
   if (hold === 'true') {
     c.fillStyle = c.strokeStyle = '#51575e'
@@ -200,7 +202,7 @@ function header(c: Canvas, title: string, indicator: HTMLElement, width = 320, d
     c.stroke()
     c.fillRect(261, 8, 8, 7)
   }
-  c.fillStyle = gradient(c, 4, 12, '#87d7ff', '#007dc4')
+  c.fillStyle = dark ? '#fff' : gradient(c, 4, 12, '#87d7ff', '#007dc4')
   if (state === 'playing') c.fill(new Path2D('M274 4L285 10L274 16Z'))
   if (state === 'paused') {
     c.fillRect(274, 4, 4, 12)
@@ -244,9 +246,9 @@ function flowArtwork(img?: HTMLImageElement) {
 function cover(c: Canvas, plane: HTMLCanvasElement, distance: number) {
   const turn = Math.max(-1, Math.min(1, distance))
   const angle = turn * 1.06
-  const x = 160 + turn * 84 + distance * 28
-  const size = 138 - 30 * Math.abs(turn)
-  const y = 103
+  const x = 160 + turn * 58 + distance * 28
+  const size = 128 - 21 * Math.abs(turn)
+  const y = 104
   const aspect = plane.height / plane.width
   const project = (u: number) => {
     const scale = 1 / (1 - u * Math.sin(angle) * 0.37)
@@ -313,7 +315,7 @@ function settingsBackground(c: Canvas) {
 }
 
 const capacity = 80e9
-const mediaBytes = __AUDIO_BYTES__ + __VIDEO_BYTES__ + __PHOTO_BYTES__
+const mediaBytes = __AUDIO_BYTES__ + __VIDEO_BYTES__ + __PHOTO_BYTES__ + __OTHER_BYTES__
 function devicePreview(c: Canvas) {
   label(c, 'iPod', 240, 37, 144, 17, 'white')
   c.save()
@@ -339,6 +341,7 @@ const settingIcons: Record<string, string> = {
     'M-26 -19 H26 V19 H-26 Z M-25 14 L-10 -2 L-1 7 L8 -5 L25 14 M-9 -10 A3 3 0 1 1 -9.1 -10',
   Compilations:
     'M-24 -14 H14 V24 H-24 Z M-18 -21 H21 V17 M-13 11 V-2 L4 -6 V8 M-13 11 h-5 M4 8 h-5',
+  Fullscreen: 'M-27 -16 H27 V16 H-27 Z M-16 -7 H16 V7 H-16 Z',
   Widescreen: 'M-27 -16 H27 V16 H-27 Z',
   Shuffle:
     'M-26 -15 H-19 C-4 -15 3 15 15 15 H26 M18 7 L26 15 L18 23 M-26 15 H-19 Q-13 15 -7 7 M6 -7 Q11 -15 16 -15 H26 M18 -23 L26 -15 L18 -7',
@@ -402,11 +405,13 @@ function settingTile(c: Canvas, name: string, preferences: Settings, value: stri
       c.fillRect(-1.5, -27, 3, 7)
     }
   } else if (name === 'Main Menu' || name === 'Music Menu') {
-    c.fillStyle = '#fff'
-    c.fillRect(-25, -22, 50, 44)
-    for (let i = 0; i < 4; i++) {
-      c.fillStyle = i === 1 ? '#318ddd' : '#9daeba'
-      c.fillRect(-22, -18 + i * 10, i === 1 ? 44 : 30 - i * 3, 6)
+    for (let i = -1; i <= 1; i++) {
+      c.fillStyle = gradient(c, i * 19 - 5, 10, 'white', '#9cc2e8')
+      c.beginPath()
+      c.roundRect(-25, i * 19 - 5, 50, 10, 2)
+      c.fill()
+      c.fillStyle = '#273e60'
+      c.fill(new Path2D('M17 ' + (i * 19 - 3) + ' l3 3 -3 3 h2 l3 -3 -3 -3Z'))
     }
   } else if (name === 'EQ') {
     // Interpolate the player's three EQ bands across the eight display bars.
@@ -532,11 +537,10 @@ function settingsPreview(c: Canvas, row: Menu, preferences: Settings, choice?: s
   c.restore()
 }
 
-function gamePreview(c: Canvas, name: string, caption: string) {
+function gameIcon(c: Canvas, name: string) {
   c.fillStyle = gradient(c, 0, 240, '#52657a', '#172537')
-  c.fillRect(160, 0, 160, 240)
+  c.fillRect(-76, -76, 152, 152)
   c.save()
-  c.translate(240, 114)
   if (name === 'Brick') {
     for (let j = 0; j < 5; j++) {
       c.fillStyle = ['#ef6061', '#ff9842', '#f6d766', '#8bce68', '#53acde'][j]
@@ -600,7 +604,6 @@ function gamePreview(c: Canvas, name: string, caption: string) {
     })
   }
   c.restore()
-  label(c, caption, 240, 203, 144, 15, 'white')
 }
 
 export function makeClassicScreen(
@@ -611,6 +614,43 @@ export function makeClassicScreen(
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const images = new Map<string, HTMLImageElement>()
   const planes = new WeakMap<HTMLImageElement, HTMLCanvasElement>()
+  // Decode only the visible rows or current preview. No MusicKit media is sampled.
+  const metadata = new Map<string, { duration?: number; still?: HTMLCanvasElement }>()
+  function localMedia(file: string, video: boolean) {
+    const cached = metadata.get(file)
+    if (cached) return cached
+    const result: { duration?: number; still?: HTMLCanvasElement } = {}
+    metadata.set(file, result)
+    if (metadata.size > 64) metadata.delete(metadata.keys().next().value!)
+    const media = document.createElement(video ? 'video' : 'audio')
+    media.preload = 'metadata'
+    media.muted = true
+    media.onloadedmetadata = () => {
+      if (!Number.isFinite(media.duration)) return
+      result.duration = media.duration
+      lcd.requestPaint()
+      if (media instanceof HTMLVideoElement) {
+        media.onseeked = () => {
+          const size = Math.min(media.videoWidth, media.videoHeight)
+          if (!size) return
+          const tile = document.createElement('canvas')
+          tile.height = 320
+          tile.width = Math.max(1, Math.round((media.videoWidth * 320) / media.videoHeight))
+          tile.getContext('2d')!.drawImage(media, 0, 0, tile.width, tile.height)
+          result.still = tile
+          media.removeAttribute('src')
+          media.load()
+          lcd.requestPaint()
+        }
+        media.currentTime = Math.min(media.duration * 0.25, 7)
+      } else {
+        media.removeAttribute('src')
+        media.load()
+      }
+    }
+    media.src = import.meta.env.BASE_URL + file
+    return result
+  }
   const placeholder = flowArtwork()
   function flowPlane(img?: HTMLImageElement) {
     if (!img?.naturalWidth) return placeholder
@@ -649,6 +689,19 @@ export function makeClassicScreen(
     clearTimeout(timer)
     lcd.setRenderer()
   }
+  function carousel(c: Canvas, albums: Menu[], position: number, back: boolean) {
+    c.fillStyle = gradient(c, 20, 220, '#fff', '#edf2f5', '#fff')
+    c.fillRect(0, 0, 320, 240)
+    const entries = []
+    for (
+      let i = Math.max(0, Math.round(position) - 4);
+      i <= Math.min(albums.length - 1, Math.round(position) + 4);
+      i++
+    )
+      entries.push({ img: art(albums[i]), d: i - position })
+    entries.sort((a, b) => Math.abs(b.d) - Math.abs(a.d))
+    for (const item of entries) if (!back || item.d !== 0) cover(c, flowPlane(item.img), item.d)
+  }
   function flow(albums: Menu[], index: number, direction: Direction) {
     const start = performance.now()
     const from = previous === albums && !direction && !motion.matches ? position : index
@@ -656,25 +709,123 @@ export function makeClassicScreen(
     lcd.setRenderer((c) => {
       const t = Math.min(1, (performance.now() - start) / 230)
       position = index + (from - index) * (1 - t) ** 3
-      c.fillStyle = gradient(c, 20, 220, '#111418', '#35393c', '#050506', '#000')
-      c.fillRect(0, 0, 320, 240)
-      const entries = []
-      for (
-        let i = Math.max(0, Math.round(position) - 4);
-        i <= Math.min(albums.length - 1, Math.round(position) + 4);
-        i++
-      )
-        entries.push({ img: art(albums[i]), d: i - position })
-      entries.sort((a, b) => Math.abs(b.d) - Math.abs(a.d))
-      for (const item of entries) cover(c, flowPlane(item.img), item.d)
+      carousel(c, albums, position, false)
       const album = albums[index]
-      label(c, album.name, 160, 208, 304, 16, 'white')
-      label(c, album.artist ?? album.songs?.[0]?.artist ?? '', 160, 228, 304, 14, '#c6cbd0')
+      label(c, album.name, 160, 204, 304, 17, '#101316')
+      label(c, album.artist ?? album.songs?.[0]?.artist ?? '', 160, 223, 304, 16, '#101316')
       header(c, title.textContent ?? '', state)
       cancelAnimationFrame(frame)
       if (t < 1 && from !== index) frame = requestAnimationFrame(() => lcd.requestPaint())
     })
     lcd.requestPaint(direction === 'back' ? 'unflip' : direction)
+  }
+  function searchList(
+    menu: Menu,
+    index: number,
+    first: number,
+    keyboard: { query: string; cursor: number; keys: string[] } | undefined,
+    p: Settings,
+    direction: Direction,
+  ) {
+    const items = menu.children!
+    lcd.setRenderer((c) => {
+      c.fillStyle = '#fff'
+      c.fillRect(0, 0, 320, 240)
+      header(c, menu.heading ?? p.label('Search'), state)
+      const right = items.length > 4 && !keyboard ? 308 : 320
+      for (let i = first; i < Math.min(first + 4, items.length); i++) {
+        const row = items[i]
+        const y = 20 + 55 * (i - first)
+        const active = !keyboard && i === index
+        if (active) highlight(c, y, 55, right)
+        c.fillStyle = active ? '#ffffff22' : gradient(c, y, 55, '#ebf2f8', '#d7e1ed')
+        c.fillRect(0, y, 55, 55)
+        c.save()
+        c.translate(27, y + 27)
+        c.strokeStyle = c.fillStyle = active ? 'white' : '#9eafc2'
+        c.lineWidth = 4
+        if (!i) {
+          c.beginPath()
+          c.arc(-4, -4, 11, 0, Math.PI * 2)
+          c.moveTo(4, 4)
+          c.lineTo(17, 17)
+          c.stroke()
+        } else if (row.category === 'artist') {
+          c.beginPath()
+          c.arc(0, -9, 9, 0, Math.PI * 2)
+          c.fill()
+          c.fill(new Path2D('M-16 17 Q-16 -9 0 2 Q16 -9 16 17Z'))
+        } else
+          label(
+            c,
+            row.category === 'album' ? '▣' : row.category === 'playlist' ? '☷' : '♫',
+            0,
+            12,
+            45,
+            37,
+            active ? 'white' : '#9eafc2',
+          )
+        c.restore()
+        label(
+          c,
+          i ? row.name : p.label('Search'),
+          64,
+          y + 23,
+          right - 71,
+          16,
+          active ? 'white' : '#151b21',
+          'left',
+        )
+        const count = row.children?.length
+        const detail =
+          row.category === 'artist' && count
+            ? count + ' ' + p.label(count === 1 ? 'Album' : 'Albums')
+            : (row.artist ?? row.songs?.[0]?.artist ?? '')
+        label(c, detail, 64, y + 40, right - 71, 14, active ? 'white' : '#48576b', 'left', false)
+      }
+      if (right < 320) scrollbar(c, right, 20, 4, items.length, first)
+      if (!keyboard) return
+      const { query, cursor, keys } = keyboard
+      c.save()
+      c.shadowColor = '#0006'
+      c.shadowBlur = 9
+      c.shadowOffsetY = 6
+      c.fillStyle = gradient(c, 172, 48, '#627584', '#111e2e', '#030a14')
+      c.beginPath()
+      c.roundRect(18, 172, 284, 48, 5)
+      c.fill()
+      c.shadowColor = 'transparent'
+      c.fillStyle = '#f6fbff'
+      c.beginPath()
+      c.roundRect(26, 182, 66, 25, 4)
+      c.fill()
+      c.font = 'bold 16px Arial'
+      c.textAlign = 'right'
+      c.save()
+      c.clip()
+      c.fillStyle = '#141c2a'
+      const end = Math.min(87, 31 + c.measureText(query).width)
+      c.fillText(query, end, 200)
+      c.fillRect(end + 1, 185, 1, 18)
+      c.restore()
+      c.save()
+      c.beginPath()
+      c.rect(96, 174, 204, 42)
+      c.clip()
+      const offset = Math.max(0, cursor - 10)
+      for (let i = offset; i < Math.min(keys.length, offset + 13); i++) {
+        const x = 107 + (i - offset) * 17
+        const done = keys[i] === 'DONE'
+        if (i === cursor) {
+          c.fillStyle = gradient(c, 181, 28, '#7ec2ff', '#115aaf')
+          c.fillRect(x - 8, 181, done ? 29 : 16, 28)
+        }
+        label(c, done ? '✓' : keys[i].toUpperCase(), x, 200, 16, 16, 'white')
+      }
+      c.restore()
+      c.restore()
+    })
+    lcd.requestPaint(direction)
   }
   function libraryList(
     menu: Menu,
@@ -688,17 +839,26 @@ export function makeClassicScreen(
   ) {
     const count = menu.children?.length ?? menu.songs?.length ?? 0
     lcd.setRenderer((c) => {
-      const top = back ? 60 : 20
+      const top = back ? 71 : 20
       const height = (240 - top) / rows
-      const right = count > rows ? 308 : 320
+      const right = (back ? 256 : 320) - (count > rows ? 12 : 0)
       c.fillStyle = 'white'
       c.fillRect(0, 0, 320, 240)
       header(c, title.textContent ?? '', state)
+      c.save()
       if (back) {
-        c.fillStyle = gradient(c, 20, 40, '#6585ad', '#789ab3')
-        c.fillRect(0, 20, 320, 40)
-        label(c, menu.name, 8, 37, 304, 15, 'white', 'left')
-        label(c, menu.artist ?? menu.songs?.[0]?.artist ?? '', 8, 53, 304, 12, 'white', 'left')
+        if (previous) carousel(c, previous, previous.indexOf(menu), true)
+        header(c, 'Cover Flow', state)
+        c.translate(32, 0)
+        c.shadowBlur = 9
+        c.shadowColor = '#0007'
+        c.fillStyle = '#fff'
+        c.fillRect(0, 28, 256, 212)
+        c.shadowBlur = 0
+        c.fillStyle = gradient(c, 28, 43, '#708fae', '#527699')
+        c.fillRect(0, 28, 256, 43)
+        label(c, menu.name, 8, 48, 240, 17, 'white', 'left')
+        label(c, menu.artist ?? menu.songs?.[0]?.artist ?? '', 8, 64, 240, 13, 'white', 'left')
       }
       for (let i = first; i < Math.min(count, first + rows); i++) {
         const child = menu.children?.[i]
@@ -710,39 +870,95 @@ export function makeClassicScreen(
         if (selected) highlight(c, y, height, right)
         const arrow = child && (child.children || child.songs)
         let x = 6
-        if (!back && child && (child.category === 'album' || child.book || child.artwork)) {
-          artwork(c, art(child), 4, y + 2, height - 4)
+        const game = child?.launches !== undefined
+        const movie = child?.video || (child?.category === 'track' && menu.name === 'Music Videos')
+        if (game && child) {
+          c.save()
+          c.beginPath()
+          c.rect(0, y, height, height)
+          c.clip()
+          c.translate(height / 2, y + height / 2)
+          c.scale(height / 150, height / 150)
+          gameIcon(c, child.name)
+          c.restore()
+          x = height + 7
+        } else if (
+          !back &&
+          child &&
+          (movie || child.category === 'album' || child.book || child.artwork)
+        ) {
+          const still = child.video ? localMedia(child.video, true).still : undefined
+          if (still) {
+            const side = Math.min(still.width, still.height)
+            c.drawImage(
+              still,
+              (still.width - side) / 2,
+              (still.height - side) / 2,
+              side,
+              side,
+              0,
+              y,
+              height,
+              height,
+            )
+          } else artwork(c, art(child), 0, y, height)
           x = height + 7
         }
         const artist =
           song?.artist ?? child?.artist ?? child?.book?.artist ?? child?.songs?.[0]?.artist
-        const second = back
-          ? ''
-          : child?.songs?.[0]?.kind === 'podcast'
-            ? child.songs.length +
-              ' ' +
-              preferences.label(child.songs.length === 1 ? 'Episode' : 'Episodes')
-            : child?.category === 'playlist' && child.songs
-              ? child.songs.length + ' ' + preferences.label('Songs')
-              : menu.name === 'Songs'
-                ? [artist, song?.album ?? child?.albumTitle].filter(Boolean).join(' · ')
-                : artist
+        let duration = child?.duration
+        if (back && song) duration = localMedia(song.file, false).duration
+        if (child?.video) duration = localMedia(child.video, true).duration
+        const translated = preferences.label
+        let second = artist
+        if (back) second = ''
+        else if (child?.genreCounts) {
+          const [artists, albums] = child.genreCounts
+          second =
+            artists +
+            ' ' +
+            translated(artists === 1 ? 'Artist' : 'Artists') +
+            ', ' +
+            albums +
+            ' ' +
+            translated(albums === 1 ? 'Album' : 'Albums')
+        } else if (child?.launches !== undefined) {
+          const plays = child.launches
+          second = translated(
+            plays === 0 ? 'Never Played' : plays === 1 ? 'Played Once' : 'Played # Times',
+          ).replace('#', String(plays))
+        } else if (movie && duration) second = mediaTime(duration)
+        else if (child?.songs?.[0]?.kind === 'podcast')
+          second =
+            child.songs.length + ' ' + translated(child.songs.length === 1 ? 'Episode' : 'Episodes')
+        else if (child?.category === 'playlist' && child.songs)
+          second = child.songs.length + ' ' + translated('Songs')
         const text = song?.title ?? child?.name ?? ''
-        const max = right - x - (arrow ? 21 : 7)
+        if (back && duration)
+          label(c, mediaTime(duration), right - 7, y + height / 2 + 5, 54, 13, main, 'right')
+        if (movie) {
+          c.strokeStyle = main
+          c.lineWidth = 1.5
+          c.strokeRect(right - 19, y + height / 2 - 5, 12, 8)
+          c.fillStyle = main
+          c.fillRect(right - 16, y + height / 2 + 5, 6, 1)
+        }
+        const max = right - x - (back ? 61 : arrow || movie ? 23 : 7)
         label(
           c,
           child?.category === 'playlist' || child?.action ? preferences.label(text) : text,
           x,
-          y + (second ? 18 : height / 2 + 5),
+          y + (second ? height / 2 - 2 : height / 2 + 5),
           max,
           15,
           main,
           'left',
         )
-        if (second) label(c, second, x, y + 34, max, 13, sub, 'left', false)
+        if (second) label(c, second, x, y + height / 2 + 15, max, 13, sub, 'left', false)
         if (arrow && selected) chevron(c, right, y + height / 2)
       }
       if (count > rows) scrollbar(c, right, top, rows, count, first)
+      c.restore()
     })
     lcd.requestPaint(back && direction === 'forward' ? 'flip' : direction)
   }
@@ -813,7 +1029,7 @@ export function makeClassicScreen(
       c.fillStyle = gradient(c, 0, 23, '#fff', '#bacfe7', '#fff')
       c.fill(appleMark)
       c.restore()
-      const used = Math.round(mediaBytes / 2 ** 20) + ' MB ' + preferences.label('Used')
+      const used = (mediaBytes / 2 ** 30).toFixed(1) + ' GB ' + preferences.label('Used')
       const free =
         ((capacity - mediaBytes) / 2 ** 30).toFixed(1) + ' GB ' + preferences.label('Free')
       label(c, used, 63, 80, 118, 14, 'white')
@@ -828,8 +1044,9 @@ export function makeClassicScreen(
         let x = 14
         for (const [bytes, color] of [
           [__AUDIO_BYTES__, '#339bf6'],
-          [__VIDEO_BYTES__, '#9664cc'],
-          [__PHOTO_BYTES__, '#f6b441'],
+          [__VIDEO_BYTES__, '#67b5af'],
+          [__PHOTO_BYTES__, '#99c349'],
+          [__OTHER_BYTES__, '#d29279'],
         ] as const) {
           const width = (bytes * 292) / capacity
           c.fillStyle = color
@@ -837,8 +1054,8 @@ export function makeClassicScreen(
           x += width
         }
         c.restore()
-        ;['Audio', 'Videos', 'Photos', 'Free'].forEach((text, i) => {
-          c.fillStyle = ['#339bf6', '#9664cc', '#f6b441', '#e4effa'][i]
+        ;['Audio', 'Video', 'Photos', 'Other'].forEach((text, i) => {
+          c.fillStyle = ['#339bf6', '#67b5af', '#99c349', '#d29279'][i]
           c.fillRect(9 + i * 77, 173, 11, 11)
           label(c, preferences.label(text), 23 + i * 77, 184, 60, 13, 'white', 'left')
         })
@@ -985,7 +1202,7 @@ export function makeClassicScreen(
     lcd.requestPaint(direction)
   }
   function split(
-    kind: 'menu' | 'extras' | 'settings' | 'games' | 'account' | 'picker',
+    kind: 'menu' | 'extras' | 'settings' | 'account' | 'picker',
     rows: Menu[],
     index: number,
     first: number,
@@ -1002,14 +1219,26 @@ export function makeClassicScreen(
     const video = videoSections.includes(selected.name)
     const podcast = selected.name === 'Podcasts'
     const categories = selected.name === 'Videos' ? (selected.children ?? []) : [selected]
-    const movies = categories.some((item) => item.name === 'Movies' && item.children?.length)
-    const clips = video ? categories.flatMap((category) => category.children ?? []) : []
-    const frames = video ? albums.flatMap((item) => (item.artwork ? [item.artwork] : [])) : []
-    if (movies) frames.push(...moviePosters)
+    const clips = video
+      ? categories.flatMap((category) =>
+          category.name === 'Video Playlists'
+            ? (category.children?.flatMap((list) => list.children ?? []) ?? [])
+            : (category.children ?? []),
+        )
+      : []
+    const frames = Array.from(
+      new Map(
+        clips
+          .filter((clip) => clip.video || clip.artwork)
+          .map((clip) => [clip.video ?? clip.artwork, clip]),
+      ).values(),
+    )
     const count = video ? frames.length : podcast ? 0 : albums.length
     const settings = selected.name.includes('Settings')
+    const shuffle = selected.name === 'Shuffle Songs'
     const moving =
       !watch &&
+      !shuffle &&
       kind === 'menu' &&
       !motion.matches &&
       !settings &&
@@ -1051,13 +1280,14 @@ export function makeClassicScreen(
           timer = window.setTimeout(() => lcd.requestPaint(), document.hidden ? 1000 : 66)
         }
       } else if (picker) settingsPreview(c, picker, preferences, selected.name)
-      else if (
+      else if (selected === preferences.videoSettings) {
+        settingsPreview(c, selected.children![2], preferences)
+      } else if (
         kind === 'settings' ||
         selected.name === 'Settings' ||
         selected.name === 'Slideshow Settings'
       )
         settingsPreview(c, selected, preferences)
-      else if (kind === 'games') gamePreview(c, selected.name, preferences.label(selected.name))
       else if (kind === 'account') {
         c.fillStyle = gradient(c, 0, 240, '#ff6a78', '#e51e44')
         c.fillRect(160, 0, 160, 240)
@@ -1072,6 +1302,19 @@ export function makeClassicScreen(
           () => lcd.requestPaint(),
           60000 - (preferences.now().getTime() % 60000),
         )
+      } else if (shuffle) {
+        settingsBackground(c)
+        label(c, 'iPod', 240, 37, 145, 17, 'white')
+        c.save()
+        c.translate(240, 117)
+        c.scale(1.36, 1.36)
+        c.lineWidth = 8
+        c.strokeStyle = gradient(c, -26, 52, '#f7fdff', '#a7c6e3')
+        c.stroke(new Path2D(settingIcons.Shuffle))
+        c.restore()
+        label(c, albums[0].value!() + ' ' + preferences.label('Songs'), 240, 214, 145, 16, 'white')
+      } else if (!count && !video && !podcast && !photos) {
+        mediaIcon(c, 'Music', preferences.label('No Music'))
       } else if (podcast || (video && !count)) {
         const total = podcast
           ? selected.children?.length
@@ -1084,30 +1327,39 @@ export function makeClassicScreen(
         mediaIcon(c, selected.name, message)
       } else {
         const album = albums[offset]
-        const previewAt = (i: number) => (video ? image(frames[i]) : art(albums[i]))
+        const previewAt = (i: number) => {
+          if (!video) return art(albums[i])
+          const clip = frames[i]
+          return clip.video ? localMedia(clip.video, true).still : image(clip.artwork)
+        }
         function drawPreview(i: number, progress: number) {
           const preview = previewAt(i)
           const size = 240 + progress * 18
-          if (!preview?.naturalWidth || !(video || photos)) {
-            artwork(c, preview, 116 + progress * 22, 120 - size / 2, size)
+          if (!video && !photos) {
+            artwork(
+              c,
+              preview instanceof HTMLImageElement ? preview : undefined,
+              116 + progress * 22,
+              120 - size / 2,
+              size,
+            )
             return
           }
-          // Crop to the pane without stretching. Keep the campaign poster's footer out of view.
-          const campaign = video && frames[i] === film
-          const scale = Math.max(
-            160 / preview.naturalWidth,
-            (campaign ? size + 22 : size) / preview.naturalHeight,
-          )
-          const w = preview.naturalWidth * scale
-          const h = preview.naturalHeight * scale
-          const focus = (campaign ? 0.68 : 0.55) - progress * 0.1
-          c.drawImage(preview, 160 + (160 - w) * focus, campaign ? 0 : (240 - h) / 2, w, h)
+          if (!preview?.width) {
+            c.fillStyle = '#000'
+            c.fillRect(160, 0, 160, 240)
+            return
+          }
+          const scale = Math.max(160 / preview.width, size / preview.height)
+          const w = preview.width * scale
+          const h = preview.height * scale
+          c.drawImage(preview, 160 + (160 - w) * (0.55 - progress * 0.1), (240 - h) / 2, w, h)
         }
         drawPreview(offset, phase)
         if (moving && count > 1 && phase > 0.7) {
           const nextIndex = (offset + 1) % count
           const next = previewAt(nextIndex)
-          if (next?.naturalWidth && phase > 0.78) {
+          if (next?.width && phase > 0.78) {
             c.globalAlpha = (phase - 0.78) / 0.22
             drawPreview(nextIndex, 0)
             c.globalAlpha = 1
@@ -1177,6 +1429,7 @@ export function makeClassicScreen(
     split,
     worldClock,
     timerScreen,
+    searchList,
     libraryList,
     editor,
     deviceInfo,

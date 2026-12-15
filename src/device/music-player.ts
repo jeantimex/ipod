@@ -86,6 +86,9 @@ export function makeMusicPlayer(
   const stars = panel.querySelector<HTMLElement>('.lcd-rating')!
   const shufflePicker = document.createElement('div')
   shufflePicker.className = 'lcd-shuffle-picker'
+  const shuffleGlyph = new Image()
+  shuffleGlyph.src = shuffleIconUrl
+  shuffleGlyph.alt = ''
   const score = document.createElement('span')
   score.className = 'lcd-score'
   if (classic) {
@@ -126,14 +129,17 @@ export function makeMusicPlayer(
     lyrics.follow()
     mode = 'progress'
   }
-  function adjustVolume(delta: number) {
-    mode = 'volume'
-    audio.volume = settings.adjustPlaybackVolume(delta)
+  function returnToProgress(delay: number) {
     clearTimeout(restoreTimer)
     restoreTimer = window.setTimeout(() => {
       resetBar()
       if (!panel.hidden) onChange()
-    }, 2000)
+    }, delay)
+  }
+  function adjustVolume(delta: number) {
+    mode = 'volume'
+    audio.volume = settings.adjustPlaybackVolume(delta)
+    returnToProgress(2000)
     onChange()
   }
 
@@ -355,6 +361,7 @@ export function makeMusicPlayer(
         score.textContent = '★'.repeat(rating)
         shufflePicker.replaceChildren()
         if (mode === 'shuffle') {
+          shufflePicker.append(shuffleGlyph)
           for (const option of shuffleOptions) {
             const item = document.createElement('span')
             item.textContent = settings.label(option)
@@ -461,11 +468,13 @@ export function makeMusicPlayer(
       } else if (mode === 'lyrics' || mode === 'rating' || mode === 'shuffle') resetBar()
       else if (mode === 'seek') mode = cover.naturalWidth ? 'artwork' : 'rating'
       else mode = mode === 'artwork' ? 'rating' : 'seek'
+      if (classic && ['rating', 'shuffle', 'seek'].includes(mode)) returnToProgress(3500)
       onChange()
     },
     resetBar,
     turn(delta: number) {
       if (mode === 'lyrics') return lyrics.turn(delta)
+      if (classic && ['rating', 'shuffle', 'seek'].includes(mode)) returnToProgress(3500)
       if (mode === 'shuffle') {
         const index = shuffleOptions.findIndex((option) => option === settings.shuffle)
         settings.setShuffle(shuffleOptions[Math.max(0, Math.min(2, index + delta))])
