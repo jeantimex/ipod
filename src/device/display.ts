@@ -51,6 +51,7 @@ export interface Menu {
   prepare?: () => void
   action?: () => 'stay' | 'back'
   initialIndex?: () => number
+  editor?: { current: () => number; advance: () => boolean }
   level?: () => number
   adjust?: (delta: number) => void
   heading?: string
@@ -187,11 +188,13 @@ function createMenus(
   const nowPlaying: Menu = { name: 'Now Playing' }
   const about: Menu = { name: 'About' }
   const alarmSounds = ['Beep', ...playlists.map((p) => p.name)]
-  const { clock, checkAlarms } = makeClockMenu(
+  const { clock, alarms, checkAlarms } = makeClockMenu(
     alarmSounds,
     () => settings.hour24,
     onAlarmChange,
     sleepMenu,
+    () => settings.now(),
+    (text) => settings.label(text),
   )
   const calendar = makeCalendar(
     () => locale(),
@@ -202,24 +205,62 @@ function createMenus(
     () => locale(),
   )
   const settingsMenu: Menu = { name: 'Settings' }
-  const rootMenu: Menu = {
-    name: 'iPod',
-    children: [
-      music,
-      ...(classic ? [videosMenu, photosMenu] : [photosMenu, videosMenu]),
-      {
-        name: 'Extras',
-        children: [
+  const gameMenu: Menu = { name: 'Games', category: 'games', children: games }
+  const notes: Menu = {
+    name: 'Notes',
+    children: [{ name: 'A Letter to Steve', pages: letterToSteve }],
+  }
+  if (classic) {
+    calendar.menu.name = 'Calendars'
+    calendar.todo.name = 'To Do’s'
+  }
+  const extrasMenu: Menu = {
+    name: 'Extras',
+    children: classic
+      ? [
           clock,
-          { name: 'Games', category: 'games', children: games },
+          calendar.menu,
+          contacts.menu,
+          alarms,
+          gameMenu,
+          notes,
+          lockMenu,
+          stopwatch.menu,
+          voiceMemosMenu,
+        ]
+      : [
+          clock,
+          gameMenu,
           contacts.menu,
           calendar.menu,
-          { name: 'Notes', children: [{ name: 'A Letter to Steve', pages: letterToSteve }] },
+          notes,
           stopwatch.menu,
           lockMenu,
           voiceMemosMenu,
         ],
-      },
+  }
+  let remoteMusic: { menu: Menu; entries: Menu[] } | undefined
+  let shows: Menu[] = []
+  const podcasts: Menu = {
+    name: 'Podcasts',
+    get children() {
+      return remoteMusic
+        ? []
+        : [
+            ...shows,
+            ...(videosMenu.children?.find((row) => row.name === 'Video Podcasts')?.children ?? []),
+          ]
+    },
+    get notice() {
+      return this.children?.length ? undefined : 'No Podcasts'
+    },
+  }
+  const rootMenu: Menu = {
+    name: 'iPod',
+    children: [
+      music,
+      ...(classic ? [videosMenu, photosMenu, podcasts] : [photosMenu, videosMenu]),
+      extrasMenu,
       settingsMenu,
       shuffleSongs,
       nowPlaying,
@@ -232,9 +273,17 @@ function createMenus(
   videosMenu.children!.push({ name: 'Video Settings', children: [settings.widescreen] })
   Object.assign(calendar.alarms, settings.calendarAlarm)
   const musicEntries = music.children!
+  function setMusicSource(menu?: Menu) {
+    remoteMusic = menu ? { menu, entries: menu.children! } : undefined
+    applyMenuSettings()
+  }
   function applyMenuSettings() {
     contacts.update(settings.contactsSortLastFirst, settings.contactsDisplayLastFirst)
-    music.children = settings.compilations ? [...musicEntries, compilations] : musicEntries
+    if (remoteMusic) remoteMusic.menu.children = settings.configureMusic(remoteMusic.entries)
+    else
+      music.children = settings.configureMusic(
+        settings.compilations ? [...musicEntries, compilations] : musicEntries,
+      )
   }
   applyMenuSettings()
   return {
@@ -245,7 +294,12 @@ function createMenus(
     settings,
     contacts,
     applyMenuSettings,
+    setMusicSource,
+    podcasts,
+    getAlbums: () =>
+      remoteMusic ? remoteMusic.entries.find((entry) => entry.name === 'Albums') : albumMenu,
     rootMenu,
+    extrasMenu,
     nowPlaying,
     about,
     clock,
@@ -280,7 +334,8 @@ function createMenus(
               ]
             : undefined,
         }))
-      const songs = catalog.filter((song) => song.kind !== 'audiobook')
+      shows = albums(catalog.filter((song) => song.kind === 'podcast'))
+      const songs = catalog.filter((song) => song.kind !== 'audiobook' && song.kind !== 'podcast')
       mixes.restore(catalog)
       compilations.children = albums(songs.filter((song) => song.compilation))
       songMenu.songs = songs
@@ -453,7 +508,11 @@ export function addDisplay(
     settings,
     contacts,
     applyMenuSettings,
+    setMusicSource,
+    podcasts,
+    getAlbums,
     rootMenu,
+    extrasMenu,
     nowPlaying,
     about,
     clock,
@@ -529,7 +588,9 @@ export function addDisplay(
     },
     () => current().menu,
   )
-  settingsMenu.children!.splice(1, 0, apple.account)
+  const settingsRows = settingsMenu.children!
+  const afterLegal = settingsRows.findIndex((row) => row.name === 'Legal') + 1
+  settingsRows.splice(classic ? afterLegal : 1, 0, apple.account)
   function playback() {
     return apple.signedIn ? apple : player
   }
@@ -558,6 +619,7 @@ export function addDisplay(
           apple.music.children!.find((item) => item.name === entry.name),
         )
     }
+    if (classic) setMusicSource(apple.signedIn ? apple.music : undefined)
     settings.replaceShortcuts(replacements)
     if (current().menu !== apple.account) {
       if (current().menu.video) {
@@ -602,12 +664,31 @@ export function addDisplay(
     if (settings.clicker) playWheelTick()
   }
   let lightTimer: number | undefined
+  const stopwatchIdleMs = 3 * 60 * 1000
+  let idleStopwatchTimer: number | undefined
+  function checkStopwatchIdle() {
+    idleStopwatchTimer = undefined
+    if (!stopwatch.running || asleep || current().menu === stopwatch.timer) return
+    if (
+      isPlaying() ||
+      current().menu.video ||
+      current().menu === photos.slideshow ||
+      activeGame() ||
+      history.some((entry) => entry.menu === voiceMemos.menu)
+    ) {
+      idleStopwatchTimer = window.setTimeout(checkStopwatchIdle, stopwatchIdleMs)
+      return
+    }
+    stopwatch.toggle()
+    sleep()
+  }
   const alarmBanner = makeAlarmBanner(place, sy, faceZ, onPaint)
   function sleep() {
     if (asleep) return
     endBoot()
     classicScreen?.stop()
     asleep = true
+    clearTimeout(idleStopwatchTimer)
     sleepTimer.cancel()
     clearTimeout(lightTimer)
     clearTimeout(titleTimer)
@@ -644,6 +725,9 @@ export function addDisplay(
     if (screenInitialized) onPaint()
   }
   function wake() {
+    clearTimeout(idleStopwatchTimer)
+    if (classic && stopwatch.running)
+      idleStopwatchTimer = window.setTimeout(checkStopwatchIdle, stopwatchIdleMs)
     endBoot()
     clearTimeout(lightTimer)
     illuminate(settings.light !== 'Off')
@@ -691,7 +775,7 @@ export function addDisplay(
   let stopwatchInterval: number | undefined
   function tickStopwatch() {
     if (document.hidden || lcd.paintingSnapshot) return
-    stopwatch.render()
+    if (!classic) stopwatch.render()
     lcd.requestPaint()
   }
   let clockTimer: number | undefined
@@ -750,7 +834,8 @@ export function addDisplay(
           true
       title.textContent = lock.render()
       announce.textContent = lock.announcement
-      lcd.requestPaint(direction)
+      if (classicScreen) classicScreen.combination(lock.display, settings, direction)
+      else lcd.requestPaint(direction)
       return
     }
     title.textContent = settings.label(menu.heading ?? name)
@@ -805,10 +890,15 @@ export function addDisplay(
       stopwatchInterval = undefined
     }
     if (!stopwatch.panel.hidden) {
-      announce.textContent = stopwatch.render()
       if (stopwatch.running && stopwatchInterval === undefined)
         stopwatchInterval = window.setInterval(tickStopwatch, 66)
-      lcd.requestPaint(direction)
+      if (classicScreen) {
+        announce.textContent = settings.label('Stopwatch') + ', ' + stopwatch.snapshot().laps[0][0]
+        classicScreen.timerScreen(stopwatch, settings, direction)
+      } else {
+        announce.textContent = stopwatch.render()
+        lcd.requestPaint(direction)
+      }
       return
     }
     if (photoLabel) {
@@ -834,31 +924,48 @@ export function addDisplay(
       lcd.requestPaint(direction)
       return
     }
-    if (classicScreen && menu === about && !page.index) {
-      const info: [string, string][] = apple.signedIn
-        ? [['Music', 'Apple Music']]
-        : [
-            [settings.label('Songs'), String(songMenu.songs?.length ?? 0)],
-            [
-              settings.label('Albums'),
-              String(musicEntries.find((entry) => entry.name === 'Albums')?.children?.length ?? 0),
-            ],
-            [
-              settings.label('Videos'),
-              String(
-                videos.menu.children?.reduce(
-                  (n, entry) => n + (entry.children?.filter((item) => item.video).length ?? 0),
-                  0,
-                ),
-              ),
-            ],
-          ]
-      info.push(
+    if (classicScreen && onClock) {
+      announce.textContent =
+        settings.label(name) + ', ' + settings.label(menu.children![index].name)
+      classicScreen.worldClock(menu.children![index], settings, direction)
+      return
+    }
+    if (classicScreen && menu === about) {
+      const videosCount = new Set(
+        videos.menu.children?.flatMap(
+          (category) =>
+            category.children?.flatMap((item) => (item.video ? [item.video] : [])) ?? [],
+        ),
+      ).size
+      const entries: [string, string][] = [
+        [settings.label('Songs'), apple.signedIn ? '—' : String(songMenu.songs?.length ?? 0)],
+        [settings.label('Videos'), apple.signedIn ? '—' : String(videosCount)],
+        [settings.label('Podcasts'), String(podcasts.children!.length)],
         [settings.label('Photos'), String(photos.entries.length)],
-        [settings.label('About'), '1 / 2  ›'],
-      )
-      announce.textContent = info.flat().join(', ')
-      classicScreen.deviceInfo(info, direction)
+        [
+          settings.label('Games'),
+          String(
+            extrasMenu.children!.find((row) => row.category === 'games')?.children?.length ?? 0,
+          ),
+        ],
+        [settings.label('Contacts'), String(contacts.menu.children?.length ?? 0)],
+      ]
+      announce.textContent =
+        settings.label('About') +
+        ' ' +
+        (index + 1) +
+        '/3, ' +
+        (index === 1
+          ? entries.flat().join(', ')
+          : index === 2
+            ? settings.label('Version') +
+              ' ' +
+              __APP_VERSION__ +
+              ', ' +
+              settings.label('Model') +
+              ' A1238'
+            : 'iPod classic 80 GB')
+      classicScreen.deviceInfo(entries, index, settings, direction)
       return
     }
     if (body.hidden) {
@@ -904,6 +1011,25 @@ export function addDisplay(
       list.append(note)
       announce.textContent = settings.label(menu.notice)
       lcd.requestPaint(direction)
+      return
+    }
+    if (menu.editor && classicScreen) {
+      const fields = menu.children!.map((field) => {
+        let value = field.value!()
+        if (field.name === 'Hour' && !settings.hour24 && /^\d+$/.test(value)) {
+          const hour = Number(value)
+          value = String(hour % 12 || 12) + (hour < 12 ? ' AM' : ' PM')
+        }
+        return [settings.label(field.name), value] as const
+      })
+      announce.textContent =
+        settings.label(menu.name) + ', ' + fields[menu.editor.current()].join(' ')
+      classicScreen.editor(settings.label(menu.name), fields, menu.editor.current(), direction)
+      return
+    }
+    if (menu.level && classicScreen) {
+      announce.textContent = settings.label(menu.name) + ' ' + menu.level() + '%'
+      classicScreen.level(menu, settings, direction)
       return
     }
     if (menu.level) {
@@ -989,8 +1115,20 @@ export function addDisplay(
       return
     }
     if (classicScreen && items.length && menu.children) {
+      if (menu === stopwatch.menu) {
+        classicScreen.split('menu', menu.children, index, page.first, [], settings, direction, {
+          watch: stopwatch,
+        })
+        return
+      }
+      if (settings.previewMenus.includes(menu)) {
+        classicScreen.split('picker', menu.children, index, page.first, [], settings, direction, {
+          picker: menu,
+        })
+        return
+      }
       const library = apple.signedIn ? apple.music : music
-      const albums = library.children!.find((entry) => entry.name === 'Albums')
+      const albums = getAlbums()
       if (menu.coverFlow && !menu.children[index].action) {
         classicScreen.flow(menu.children, index, direction)
         return
@@ -1004,12 +1142,13 @@ export function addDisplay(
         menu === videos.menu ||
         menu === apple.videos ||
         menu === photos.menu ||
-        menu === rootMenu.children?.find((entry) => entry.name === 'Extras')
+        menu === extrasMenu
       ) {
         if (menu === library || menu.children[index] === library) albums?.prepare?.()
         let previews = albums?.children ?? []
         const selected = menu.children[index]
         const videoMenu = apple.signedIn ? apple.videos : videos.menu
+        if (selected === photos.menu || selected.name === 'Photo Library') previews = photos.entries
         if (selected === videoMenu || menu === videoMenu) {
           const categories = selected === videoMenu ? videoMenu.children! : [selected]
           const covers = new Set<string>()
@@ -1040,13 +1179,17 @@ export function addDisplay(
             : []
         }
         classicScreen.split(
-          menu === settingsMenu
-            ? 'settings'
-            : menu === apple.account
-              ? 'account'
-              : menu.category === 'games'
-                ? 'games'
-                : 'menu',
+          menu === extrasMenu ||
+            menu.children[index] === extrasMenu ||
+            extrasMenu.children!.includes(menu.children[index])
+            ? 'extras'
+            : menu === settingsMenu
+              ? 'settings'
+              : menu === apple.account
+                ? 'account'
+                : menu.category === 'games'
+                  ? 'games'
+                  : 'menu',
           menu.children,
           index,
           page.first,
@@ -1077,7 +1220,10 @@ export function addDisplay(
     .then(() => refresh())
     .catch((error) => console.warn('Unable to load video library', error))
   void loadLibrary().then((songs) => {
-    const catalog = [...songs, aliceInWonderland]
+    const catalog = [
+      ...songs.filter((song) => classic || song.kind !== 'podcast'),
+      aliceInWonderland,
+    ]
     setLibrary(catalog)
     player.restore(catalog)
     quiz.updateLibrary(songMenu.songs!, player.volume)
@@ -1088,9 +1234,9 @@ export function addDisplay(
   window.addEventListener('keydown', unlockAlarmAudio, { once: true })
   let alarmTimer: number
   let lastCheck = settings.now().getTime()
-  function ringAlarm(city: string, sound: string) {
+  function ringAlarm(title: string, sound: string) {
     if (!wakeFromSleep()) wake()
-    const message = city + ' \u00b7 ' + settings.label('Alarm')
+    const message = title + ' \u00b7 ' + settings.label('Alarm')
     alarmBanner.show(message)
     announce.textContent = message
     const playlist = playlists.find((p) => p.name === sound)
@@ -1136,6 +1282,21 @@ export function addDisplay(
       }
       return
     }
+    if (
+      classic &&
+      !lock.active &&
+      ((activeMenu.video && videos.adjustingBrightness) ||
+        (activeMenu === photos.slideshow && photos.adjustingBrightness) ||
+        (activeMenu === nowPlaying && apple.adjustingBrightness))
+    ) {
+      settings.adjustBrightness(delta)
+      wake()
+      tick()
+      if (activeMenu.video) videos.setBrightness(settings.brightness)
+      else if (activeMenu === photos.slideshow) photos.setBrightness(settings.brightness)
+      else refresh()
+      return
+    }
     if (activeMenu.video && !lock.active) {
       tick()
       if (videos.scrubbing) return videos.seek(delta * 2)
@@ -1176,7 +1337,7 @@ export function addDisplay(
       refresh()
       return
     }
-    if (activeMenu.adjust) {
+    if (activeMenu.adjust && !lock.active) {
       activeMenu.adjust(delta)
       player.applySettings()
       apple.setVolume()
@@ -1192,7 +1353,7 @@ export function addDisplay(
       return
     }
     if (current().menu === stopwatch.timer) {
-      if (stopwatch.step(delta)) {
+      if (!classic && stopwatch.step(delta)) {
         tick()
         refresh()
       }
@@ -1323,6 +1484,23 @@ export function addDisplay(
       if (lock.active) return
       const { menu, index } = current()
       const selected = menu.children?.[index]
+      if (classic && (menu === stopwatch.timer || menu === stopwatch.menu)) {
+        tick()
+        stopwatch.toggle()
+        if (!stopwatch.running && menu === stopwatch.timer) history.pop()
+        current().first = current().index = 0
+        if (stopwatch.running) enter(stopwatch.timer)
+        refresh(stopwatch.running ? 'forward' : 'back')
+        return
+      }
+      if (classic && menu === settings.volume) {
+        tick()
+        history.pop()
+        if (settings.volumeLimit === 1) settings.saveVolumeCode('')
+        else lock.requestCode('', (code) => settings.saveVolumeCode(code))
+        refresh(settings.volumeLimit === 1 ? 'back' : 'forward')
+        return
+      }
       if (menu === photos.slideshow) return photos.toggle()
       if (selected === photos.library) return startSlideshow(0)
       if (menu === photos.library) return startSlideshow(index)
@@ -1392,13 +1570,19 @@ export function addDisplay(
       wake()
       if (lock.active) {
         tick()
-        lock.select()
+        if (lock.select() === 'configured') {
+          if (current().menu !== lock.menu) enter(lock.menu)
+          current().index = 0
+        }
         refresh(lock.active ? undefined : 'back')
         return
       }
       if (current().menu === stopwatch.timer) {
         tick()
-        if (stopwatch.press()) {
+        if (classic) {
+          stopwatch.lap()
+          refresh()
+        } else if (stopwatch.press()) {
           history.pop()
           refresh('back')
         } else refresh()
@@ -1410,8 +1594,28 @@ export function addDisplay(
       }
       const page = current()
       const child = page.menu.children?.[page.index]
+      if (
+        classic &&
+        page.menu === stopwatch.menu &&
+        (child === stopwatch.fresh || child === stopwatch.timer)
+      ) {
+        tick()
+        if (child === stopwatch.fresh) stopwatch.startNew()
+        else if (!stopwatch.running) stopwatch.toggle()
+        page.index = page.first = 0
+        enter(stopwatch.timer)
+        refresh('forward')
+        return
+      }
+      if (page.menu.editor) {
+        const done = page.menu.editor.advance()
+        if (done) history.pop()
+        tick()
+        refresh(done ? 'back' : undefined)
+        return
+      }
       if (classic && page.menu === about) {
-        page.index = 1 - page.index
+        page.index = (page.index + 1) % 3
         tick()
         refresh()
         return
@@ -1424,10 +1628,13 @@ export function addDisplay(
         refresh('forward')
         return
       }
-      if (page.menu === photos.slideshow) return photos.toggle()
+      if (page.menu === photos.slideshow) {
+        if (!classic) return photos.toggle()
+        return photos.setBrightness(photos.adjustingBrightness ? undefined : settings.brightness)
+      }
       const photo = photos.entries.indexOf(page.menu)
       if (photo >= 0) return startSlideshow(photo)
-      if (page.menu.video) return videos.toggleScrubber()
+      if (page.menu.video) return videos.toggleScrubber(classic ? settings.brightness : undefined)
       if (child?.video) {
         tick()
         if (player.active && !player.paused) player.toggle()
@@ -1493,7 +1700,7 @@ export function addDisplay(
         refresh('forward')
         return
       }
-      if (page.menu === settings.volume) {
+      if (!classic && page.menu === settings.volume) {
         settings.volumeOptions.prepare?.()
         page.menu = settings.volumeOptions
         page.index = page.first = 0

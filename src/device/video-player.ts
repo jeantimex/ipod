@@ -1,4 +1,5 @@
-import { paintVideoTimeline } from './video-timeline'
+import { classic } from '../model'
+import { paintBrightness, paintVideoTimeline } from './video-timeline'
 import { makeArcadeScreen } from './arcade-screen'
 import type { Menu } from './display'
 
@@ -29,6 +30,7 @@ export function makeVideos(
             row.categories.includes(category.name),
         )
         .map((row) => ({ name: row.title, video: row.file }))
+      if (classic && !category.children.length) category.notice = 'No ' + category.name
     }
   }
   const { ctx, texture } = makeArcadeScreen()
@@ -38,6 +40,7 @@ export function makeVideos(
   let active = false
   let widescreen = true
   let scrubbing = false
+  let brightness: number | undefined
   let callback: number | undefined
   let message = ''
   function paint() {
@@ -59,7 +62,8 @@ export function makeVideos(
         : video.paused && video.readyState >= 2
           ? translate('Paused')
           : ''
-    if (scrubbing && !message && Number.isFinite(video.duration) && video.duration > 0) {
+    if (brightness !== undefined && !message) paintBrightness(ctx, brightness)
+    else if (scrubbing && !message && Number.isFinite(video.duration) && video.duration > 0) {
       paintVideoTimeline(ctx, video.currentTime, video.duration)
     } else if (label) {
       ctx.fillStyle = 'rgba(0,0,0,.72)'
@@ -107,6 +111,7 @@ export function makeVideos(
       active = true
       widescreen = showWidescreen
       scrubbing = false
+      brightness = undefined
       video.src = import.meta.env.BASE_URL + file
       video.volume = volume
       play()
@@ -119,8 +124,19 @@ export function makeVideos(
     get scrubbing() {
       return scrubbing
     },
-    toggleScrubber() {
-      scrubbing = !scrubbing
+    get adjustingBrightness() {
+      return brightness !== undefined
+    },
+    setBrightness(level: number) {
+      brightness = level
+      paint()
+    },
+    toggleScrubber(level?: number) {
+      if (brightness !== undefined) brightness = undefined
+      else if (scrubbing) {
+        scrubbing = false
+        brightness = level
+      } else scrubbing = true
       paint()
     },
     seek(seconds: number) {

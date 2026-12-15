@@ -4,7 +4,7 @@ import type { Menu } from './display'
 import type { Settings } from './settings'
 import './apple-music.css'
 import { libraryItems, type Resource } from './apple-library'
-import { paintVideoTimeline } from './video-timeline'
+import { paintBrightness, paintVideoTimeline } from './video-timeline'
 
 interface MusicKitInstance {
   isAuthorized: boolean
@@ -131,6 +131,7 @@ export function makeAppleMusic(
   let position = 0
   let playbackError = ''
   let seeking = false
+  let adjustingBrightness = false
   let volumeTimer: number | undefined
   let lastSecond = -1
   const playRows = new WeakMap<Menu, () => void>()
@@ -172,6 +173,7 @@ export function makeAppleMusic(
     installed = undefined
     pendingPause = undefined
     seeking = false
+    adjustingBrightness = false
     clearTimeout(volumeTimer)
     volumeTimer = undefined
     if (signedIn) buildLibrary()
@@ -242,7 +244,10 @@ export function makeAppleMusic(
   function changed() {
     if (!queue.length || !kit) return
     const index = kit.nowPlayingItemIndex
-    if (installed === queue && queue[index]) position = index
+    if (installed === queue && queue[index]) {
+      if (position !== index) adjustingBrightness = false
+      position = index
+    }
     if (kit.isPlaying) playbackError = ''
     refresh()
   }
@@ -278,6 +283,7 @@ export function makeAppleMusic(
     // A reused MusicKit element may still contain the previous video's last frame.
     waitingForFrame = !!isVideo()
     seeking = false
+    adjustingBrightness = false
     clearTimeout(volumeTimer)
     volumeTimer = undefined
     if (playbackError) installed = undefined
@@ -443,8 +449,10 @@ export function makeAppleMusic(
       const show = visible && !!isVideo()
       video.classList.toggle('on-screen', show)
       if (!show) return
+      if (classic) container.style.filter = 'brightness(' + (0.25 + settings.brightness) + ')'
       container.style.opacity = waitingForFrame || playbackError ? '0' : '1'
-      overlay.hidden = !playbackError && (waitingForFrame || (!seeking && !volumeTimer))
+      overlay.hidden =
+        !playbackError && (waitingForFrame || (!seeking && !volumeTimer && !adjustingBrightness))
       const media = container.querySelector('video')
       if (playbackError) {
         controls.clearRect(0, 0, 320, 240)
@@ -458,7 +466,8 @@ export function makeAppleMusic(
       }
       if (overlay.hidden || !kit || !media) return
       controls.clearRect(0, 0, 320, 240)
-      if (seeking) {
+      if (adjustingBrightness) paintBrightness(controls, settings.brightness)
+      else if (seeking) {
         paintVideoTimeline(
           controls,
           kit.currentPlaybackTime ?? media.currentTime,
@@ -517,14 +526,22 @@ export function makeAppleMusic(
     setVolume() {
       if (kit) kit.volume = settings.playbackVolume
     },
+    get adjustingBrightness() {
+      return adjustingBrightness && !!isVideo()
+    },
     nextDisplayMode() {
       clearTimeout(volumeTimer)
       volumeTimer = undefined
-      seeking = !seeking
+      if (adjustingBrightness) adjustingBrightness = false
+      else if (classic && isVideo() && seeking) {
+        seeking = false
+        adjustingBrightness = true
+      } else seeking = !seeking
       refresh()
     },
     resetBar() {
       seeking = false
+      adjustingBrightness = false
       clearTimeout(volumeTimer)
       volumeTimer = undefined
     },

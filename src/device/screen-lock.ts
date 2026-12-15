@@ -1,8 +1,11 @@
+import { classic } from '../model'
 import type { Menu } from './display'
 
-type Mode = 'closed' | 'new' | 'old' | 'confirm' | 'unlock'
+type Mode = 'closed' | 'new' | 'old' | 'confirm' | 'unlock' | 'locked' | 'verify'
 const titles = {
   closed: '',
+  verify: 'Confirm Combination',
+  locked: 'Screen Lock',
   new: 'Enter New Code',
   old: 'Enter Old Code',
   confirm: 'Screen Lock',
@@ -35,7 +38,14 @@ export function makeScreenLock(
   const setup: Menu = { name: code ? 'Change Combination' : 'Set Combination', children: [] }
   const enable: Menu = { name: 'Turn Screen Lock On', children: [] }
   const menu: Menu = { name: 'Screen Lock', children: [setup, enable] }
-  let mode: Mode = locked ? 'unlock' : 'closed'
+  if (classic) {
+    setup.name = 'Reset'
+    enable.name = 'Lock'
+    menu.children = [enable, setup]
+    menu.initialIndex = () => 0
+  }
+  let candidate = ''
+  let mode: Mode = locked ? (classic ? 'locked' : 'unlock') : 'closed'
   let prompt: { expected: string; done: (input: string) => void } | undefined
   let digits = [0, 0, 0, 0],
     cursor = 0,
@@ -44,6 +54,7 @@ export function makeScreenLock(
   function enter(next: Mode) {
     window.clearTimeout(retryTimer)
     retryTimer = undefined
+    if (next !== 'verify') candidate = ''
     mode = next
     digits = next === 'confirm' ? code.split('').map(Number) : [0, 0, 0, 0]
     cursor = 0
@@ -82,18 +93,23 @@ export function makeScreenLock(
       return mode !== 'closed'
     },
     open(item: Menu | undefined) {
-      if (item === setup) enter(code ? 'old' : 'new')
+      if (classic && item === menu && !code) enter('new')
+      else if (classic && item === enable) {
+        locked = true
+        save()
+        enter('locked')
+      } else if (item === setup) enter(code ? 'old' : 'new')
       else if (item === enable) enter(code ? 'confirm' : 'new')
       else return false
       return true
     },
     turn(delta: number) {
-      if (retryTimer !== undefined) return
+      if (retryTimer !== undefined || mode === 'locked') return
       if (mode === 'confirm') cancel = delta > 0
       else digits[cursor] = (((digits[cursor] + delta) % 10) + 10) % 10
     },
     move(delta: number) {
-      if (retryTimer === undefined && mode !== 'confirm')
+      if (retryTimer === undefined && mode !== 'confirm' && mode !== 'locked')
         cursor = Math.max(0, Math.min(3, cursor + delta))
     },
     back() {
@@ -104,6 +120,10 @@ export function makeScreenLock(
     },
     select() {
       if (retryTimer !== undefined) return
+      if (mode === 'locked') {
+        enter('unlock')
+        return
+      }
       if (mode === 'confirm') {
         if (!cancel) {
           locked = true
@@ -122,12 +142,16 @@ export function makeScreenLock(
         prompt = undefined
         enter('closed')
         done(input)
-      } else if (!prompt && mode === 'new') {
+      } else if (!prompt && classic && mode === 'new') {
+        candidate = input
+        enter('verify')
+      } else if ((!prompt && mode === 'new') || (mode === 'verify' && candidate === input)) {
         code = input
-        setup.name = 'Change Combination'
+        if (!classic) setup.name = 'Change Combination'
         save()
         enter('closed')
-      } else if (prompt || input !== code) {
+        if (classic) return 'configured'
+      } else if (mode === 'verify' || prompt || input !== code) {
         const retryMode = mode
         retryTimer = window.setTimeout(() => {
           enter(retryMode)
@@ -154,8 +178,19 @@ export function makeScreenLock(
       ticksGroup.setAttribute('transform', `rotate(${digits[cursor] * 36} 100 100)`)
       return translate(titles[mode])
     },
+    get display() {
+      return {
+        digits,
+        cursor,
+        mode,
+        cancel,
+        incorrect: retryTimer !== undefined,
+        message: translate(titles[mode]),
+      }
+    },
     get announcement() {
       if (retryTimer !== undefined) return translate('Incorrect combination')
+      if (mode === 'locked') return translate('Screen Lock')
       if (mode === 'confirm') return translate(cancel ? 'Cancel' : 'Lock')
       return `${translate(titles[mode])}, ${translate('Digit')} ${cursor + 1} ${translate('of 4')}, ${digits[cursor]}`
     },

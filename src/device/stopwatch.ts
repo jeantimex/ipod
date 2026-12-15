@@ -1,3 +1,4 @@
+import { classic } from '../model'
 import type { Menu } from './display'
 
 interface Session {
@@ -41,11 +42,48 @@ export function makeStopwatch(
   const timer: Menu = { name: 'Timer', heading: 'Stopwatch', children: [] }
   const menu: Menu = { name: 'Stopwatch', children: [timer] }
   const sessions = loadSessions()
+  const fresh: Menu = { name: 'New Timer', children: [] }
+  const currentLog: Menu = {
+    name: 'Current Log',
+    children: [],
+    prepare() {
+      const ms = elapsed()
+      this.children = [
+        { name: 'Total', value: () => precise(ms) },
+        ...[...laps, ms - lapStart].map((lap, i) => ({
+          name: translate('Lap') + ' ' + (i + 1),
+          value: () => precise(lap),
+        })),
+      ]
+    },
+  }
+  const clearLogs: Menu = {
+    name: 'Clear Logs',
+    initialIndex: () => 0,
+    children: [
+      { name: 'Cancel', action: () => 'back' },
+      {
+        name: 'Clear',
+        action() {
+          sessions.length = 0
+          persist()
+          return 'back'
+        },
+      },
+    ],
+  }
   const deleteActions = new Map<Menu, Session>()
   function rebuild() {
     deleteActions.clear()
     menu.children = [
-      timer,
+      ...(classic
+        ? [
+            ...(state === 'ready' ? [] : [timer]),
+            fresh,
+            ...(sessions.length ? [clearLogs] : []),
+            ...(state === 'ready' ? [] : [currentLog]),
+          ]
+        : [timer]),
       ...sessions.map((session) => {
         const total = session.laps.reduce((sum, lap) => sum + lap, 0)
         const detail: Menu = { name: '', children: [] }
@@ -56,6 +94,12 @@ export function makeStopwatch(
             dateStyle: 'short',
             timeStyle: 'short',
           })
+          if (classic) {
+            const date = new Date(session.date)
+            detail.heading = detail.name
+            detail.name = date.toLocaleDateString(locale(), { dateStyle: 'short' })
+            detail.value = () => date.toLocaleTimeString(locale(), { timeStyle: 'short' })
+          }
           detail.children = [
             { name: 'Total', value: () => precise(total) },
             {
@@ -87,7 +131,6 @@ export function makeStopwatch(
       /* Keep this session in memory. */
     }
   }
-  rebuild()
   const panel = document.createElement('section')
   panel.className = 'lcd-stopwatch'
   panel.innerHTML =
@@ -111,9 +154,53 @@ export function makeStopwatch(
     laps = []
     state = 'ready'
   }
+  function toggle() {
+    if (state === 'running') {
+      accumulated = elapsed()
+      state = 'paused'
+    } else {
+      if (state === 'ready') startDate = Date.now()
+      anchor = performance.now()
+      state = 'running'
+    }
+    if (classic) {
+      timer.name = state === 'running' ? 'Timer' : 'Resume'
+      rebuild()
+    }
+  }
+  function lap() {
+    const ms = elapsed()
+    laps.push(ms - lapStart)
+    lapStart = ms
+  }
+  function saveSession() {
+    const ms = elapsed()
+    sessions.unshift({ date: startDate, laps: [...laps, ms - lapStart] })
+    clear()
+    persist()
+  }
+  rebuild()
   return {
     menu,
     timer,
+    fresh,
+    toggle,
+    lap,
+    startNew() {
+      if (state !== 'ready') saveSession()
+      toggle()
+    },
+    snapshot() {
+      const ms = elapsed()
+      return {
+        ms,
+        total: time(ms) + '.' + pad(Math.floor((ms % 1000) / 10)),
+        running: state === 'running',
+        laps: [...laps.slice(-2), ms - lapStart]
+          .reverse()
+          .map((v, i) => [translate('Lap') + ' ' + (laps.length + 1 - i), precise(v)] as const),
+      }
+    },
     panel,
     get running() {
       return state === 'running'
@@ -132,23 +219,10 @@ export function makeStopwatch(
       return true
     },
     press() {
-      const ms = elapsed()
-      if (selected === 0) {
-        if (state === 'running') {
-          accumulated = ms
-          state = 'paused'
-        } else {
-          if (state === 'ready') startDate = Date.now()
-          anchor = performance.now()
-          state = 'running'
-        }
-      } else if (state === 'running') {
-        laps.push(ms - lapStart)
-        lapStart = ms
-      } else if (state === 'paused') {
-        sessions.unshift({ date: startDate, laps: [...laps, ms - lapStart] })
-        persist()
-        clear()
+      if (selected === 0) toggle()
+      else if (state === 'running') lap()
+      else if (state === 'paused') {
+        saveSession()
         return true
       } else clear()
       return false

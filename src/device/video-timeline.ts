@@ -36,3 +36,25 @@ export function paintVideoTimeline(
   ctx.fillText('−' + time(remaining), left + width, 222)
   ctx.restore()
 }
+
+export function paintBrightness(ctx: CanvasRenderingContext2D, brightness: number) {
+  ctx.save()
+  ctx.fillStyle = '#081123db'
+  ctx.beginPath()
+  ctx.roundRect(18, 184, 284, 38, 7)
+  ctx.fill()
+  ctx.fillStyle = '#fff'
+  ctx.textAlign = 'center'
+  ctx.font = '16px Arial'
+  ctx.fillText('☀', 39, 209)
+  ctx.font = '26px Arial'
+  ctx.fillText('☀', 279, 212)
+  ctx.fillStyle = '#16253d'
+  ctx.fillRect(60, 199, 198, 9)
+  const fill = ctx.createLinearGradient(0, 200, 0, 207)
+  fill.addColorStop(0, '#e4f4ff')
+  fill.addColorStop(1, '#66baf4')
+  ctx.fillStyle = fill
+  ctx.fillRect(61, 200, 196 * brightness, 7)
+  ctx.restore()
+}

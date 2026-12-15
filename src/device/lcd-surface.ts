@@ -41,12 +41,17 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
   let pendingDirection: 'forward' | 'back' | 'flip' | 'unflip' | undefined
   let animation = 0
   let hasFrame = false
+  let splitLayout = false,
+    splitFrame = false
   function publish() {
     texture.needsUpdate = true
     onPaint()
   }
   function updated() {
     const direction = pendingDirection
+    const slideList = splitFrame && splitLayout
+    const changeLayout = splitFrame !== splitLayout
+    splitFrame = splitLayout
     pendingDirection = undefined
     if (!direction && animation && !motion.matches) return // The next frame samples the updated list.
     cancelAnimationFrame(animation)
@@ -61,7 +66,10 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
     outgoingCtx.drawImage(frame, 0, 0)
     const start = performance.now()
     const { width, height } = frame
-    const header = root.querySelector('header')!.offsetHeight
+    const header =
+      changeLayout && (direction === 'forward' || direction === 'back')
+        ? 0
+        : root.querySelector('header')!.offsetHeight
     const rowsHeight = height - header
     if (direction === 'flip' || direction === 'unflip') {
       // Turn only the selected sleeve. Its reverse expands to the full track list.
@@ -99,22 +107,51 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
       return
     }
     const sign = direction === 'forward' ? 1 : -1
+    // Split menus slide below the left title bar. The right pane stays anchored.
+    const slideWidth = slideList ? width / 2 : width
     function slide(now: number) {
       const t = motion.matches ? 1 : Math.min(1, (now - start) / 180)
-      const shift = sign * Math.round(width * t * (2 - t))
-      frameCtx.drawImage(canvas, 0, 0, width, header, 0, 0, width, header)
-      frameCtx.drawImage(outgoing, 0, header, width, rowsHeight, -shift, header, width, rowsHeight)
+      const shift = sign * Math.round(slideWidth * t * (2 - t))
+      if (slideList)
+        frameCtx.drawImage(
+          canvas,
+          slideWidth,
+          0,
+          slideWidth,
+          height,
+          slideWidth,
+          0,
+          slideWidth,
+          height,
+        )
+      if (header) frameCtx.drawImage(canvas, 0, 0, slideWidth, header, 0, 0, slideWidth, header)
+      frameCtx.save()
+      frameCtx.beginPath()
+      frameCtx.rect(0, header, slideWidth, rowsHeight)
+      frameCtx.clip()
+      frameCtx.drawImage(
+        outgoing,
+        0,
+        header,
+        slideWidth,
+        rowsHeight,
+        -shift,
+        header,
+        slideWidth,
+        rowsHeight,
+      )
       frameCtx.drawImage(
         canvas,
         0,
         header,
-        width,
+        slideWidth,
         rowsHeight,
-        sign * width - shift,
+        sign * slideWidth - shift,
         header,
-        width,
+        slideWidth,
         rowsHeight,
       )
+      frameCtx.restore()
       publish()
       animation = t < 1 ? requestAnimationFrame(slide) : 0
     }
@@ -189,7 +226,8 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
   return {
     texture,
     requestPaint,
-    setRenderer(render?: typeof custom) {
+    setRenderer(render?: typeof custom, layout: 'full' | 'split' = 'full') {
+      splitLayout = layout === 'split'
       custom = render
     },
     paintSelection(list: HTMLElement, track: HTMLElement) {

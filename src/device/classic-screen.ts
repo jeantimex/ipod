@@ -1,4 +1,8 @@
-import type { Settings } from './settings'
+import type { makeScreenLock } from './screen-lock'
+import type { makeStopwatch } from './stopwatch'
+import { drawExtra, drawWorldClock, drawStopwatch } from './classic-extras'
+import { appleMark } from './apple-mark'
+import { equalizers, type Settings } from './settings'
 import type { Menu } from './display'
 import type { makeLcdSurface } from './lcd-surface'
 import photo from '../assets/photos/breakdance-blue.webp'
@@ -8,12 +12,41 @@ import hipHop from '../assets/photos/hip-hop-green.webp'
 import stereo from '../assets/photos/stereo-rock-jump.webp'
 import saturday from '../assets/photos/saturday-blue.webp'
 
-const filmPosters: Record<string, string[]> = {
-  Videos: [film, rock, hipHop, stereo, saturday],
-  Movies: [rock, hipHop, photo, stereo, saturday],
-  'Music Videos': [stereo, film, hipHop],
-  'TV Shows': [saturday, photo, rock],
-  'Video Podcasts': [hipHop, stereo, saturday],
+const moviePosters = [film, rock, hipHop, photo, stereo, saturday]
+const videoSections = ['Videos', 'Movies', 'Music Videos', 'TV Shows', 'Video Podcasts']
+
+function mediaIcon(c: Canvas, name: string, caption: string) {
+  c.save()
+  c.fillStyle = gradient(c, 0, 240, '#8dbaca', '#366175', '#102631')
+  c.fillRect(160, 0, 160, 240)
+  c.translate(240, 102)
+  c.shadowColor = '#001a34aa'
+  c.shadowBlur = 4
+  c.shadowOffsetY = 2
+  c.strokeStyle = c.fillStyle = '#f3fdff'
+  c.lineWidth = 5
+  c.lineCap = 'round'
+  if (name === 'Podcasts' || name === 'Video Podcasts') {
+    for (const radius of [20, 33, 46]) {
+      c.beginPath()
+      c.arc(0, -5, radius, Math.PI * 0.64, Math.PI * 2.36)
+      c.stroke()
+    }
+    c.beginPath()
+    c.arc(0, -5, 10, 0, 2 * Math.PI)
+    c.fill()
+    c.fill(new Path2D('M-12 15 Q-13 8 0 8 Q13 8 12 15 L8 43 Q0 49 -8 43Z'))
+  } else if (name === 'TV Shows') {
+    c.lineWidth = 9
+    c.strokeRect(-45, -35, 90, 65)
+    c.strokeRect(-18, 39, 36, 1)
+  } else {
+    c.strokeRect(-45, -36, 90, 72)
+    for (const x of [-37, 31]) for (let y = -29; y < 30; y += 13) c.fillRect(x, y, 6, 7)
+    c.fill(new Path2D('M-10 -17 L16 0 L-10 17Z'))
+  }
+  label(c, caption, 0, 76, 146, 15, 'white')
+  c.restore()
 }
 
 type Canvas = CanvasRenderingContext2D
@@ -130,22 +163,28 @@ function label(
   c.fillText(value, x, y, width)
 }
 
-function header(c: Canvas, title: string, indicator: HTMLElement, width = 320) {
+function header(c: Canvas, title: string, indicator: HTMLElement, width = 320, dark = false) {
   const { state, hold } = indicator.dataset
-  c.fillStyle = gradient(c, 0, 20, '#fff', '#e6e7e8', '#a1a6ac')
-  c.fillRect(0, 0, width, 20)
-  c.fillStyle = '#686e74'
-  c.fillRect(0, 19, width, 1)
-  label(
-    c,
-    title,
-    6,
-    15,
-    width - (state === 'idle' && hold !== 'true' ? 40 : 68),
-    13.5,
-    '#111',
-    'left',
-  )
+  if (dark) {
+    c.fillStyle = gradient(c, 0, 20, '#283c60', '#08162e')
+    c.fillRect(0, 0, 320, 20)
+    label(c, title, 160, 15, 210, 14, 'white')
+  } else {
+    c.fillStyle = gradient(c, 0, 20, '#fff', '#e6e7e8', '#a1a6ac')
+    c.fillRect(0, 0, width, 20)
+    c.fillStyle = '#686e74'
+    c.fillRect(0, 19, width, 1)
+    label(
+      c,
+      title,
+      6,
+      15,
+      width - (state === 'idle' && hold !== 'true' ? 40 : 68),
+      13.5,
+      '#111',
+      'left',
+    )
+  }
   c.save()
   c.translate(width - 320, 0)
   c.fillStyle = '#434b52'
@@ -239,29 +278,6 @@ function cover(c: Canvas, plane: HTMLCanvasElement, distance: number) {
   }
 }
 
-function gear(c: Canvas) {
-  c.save()
-  c.translate(242, 127)
-  c.fillStyle = gradient(c, -60, 120, '#e9eef1', '#899298', '#c9d1da')
-  c.strokeStyle = '#707987'
-  c.lineWidth = 1
-  c.beginPath()
-  for (let i = 0; i < 64; i++) {
-    const angle = (i * Math.PI) / 32
-    const r = i % 4 < 2 ? 60 : 50
-    c.lineTo(r * Math.cos(angle), r * Math.sin(angle))
-  }
-  c.closePath()
-  c.moveTo(24, 0)
-  c.arc(0, 0, 24, 0, 2 * Math.PI)
-  c.shadowColor = '#0006'
-  c.shadowBlur = 10
-  c.shadowOffsetY = 5
-  c.fill('evenodd')
-  c.stroke()
-  c.restore()
-}
-
 function highlight(c: Canvas, y: number, height: number, width: number) {
   c.fillStyle = gradient(c, y, height, '#44bdfc', '#2299e0', '#2871b2')
   c.fillRect(0, y, width, Math.ceil(height))
@@ -284,78 +300,238 @@ function scrollbar(c: Canvas, x: number, top: number, rows: number, count: numbe
   c.fillRect(x + 1, top + ((h - thumb) * first) / (count - rows), 10, thumb)
 }
 
-const hints: Record<string, string> = {
-  About: 'View the model and library details.',
-  'Apple Music': 'Sign in to use your Apple Music library. Sign out to return to local music.',
-  'Main Menu': 'Choose the items shown on the main menu.',
-  Shuffle: 'Play songs or albums in random order.',
-  Repeat: 'Repeat one song or the entire list.',
-  'Volume Limit': 'Set the maximum playback volume.',
-  'Backlight Timer': 'Choose how long the backlight stays on.',
-  Brightness: 'Adjust the brightness of the display.',
-  Audiobooks: 'Change the playback speed for audiobooks.',
-  EQ: 'Choose an equalizer preset for music.',
-  Compilations: 'Show compilations in the Music menu.',
-  'Sound Check': 'Use track gain to even out volume.',
-  Clicker: 'Turn the Click Wheel sound on or off.',
-  'Date & Time': 'Set the clock, time zone and time format.',
-  Contacts: 'Choose the order of contact names.',
-  Language: 'Choose a language for the menus.',
-  Legal: 'View trademark and license information.',
-  'Reset All Settings': 'Restore the default settings.',
-}
-const chineseHints: Record<string, string> = {
-  About: '查看机型和资料库信息。',
-  'Apple Music': '登录后使用 Apple Music 资料库。退出后恢复本地音乐和视频。',
-  'Main Menu': '选择要在主菜单中显示的项目。',
-  Shuffle: '随机播放歌曲或专辑。',
-  Repeat: '重复播放一首歌或整个列表。',
-  'Volume Limit': '限制播放时的最大音量。',
-  'Backlight Timer': '设置背光保持点亮的时间。',
-  Brightness: '调节屏幕亮度。',
-  Audiobooks: '调整有声书的播放速度。',
-  EQ: '为音乐选择均衡器预设。',
-  Compilations: '在音乐菜单中显示精选集。',
-  'Sound Check': '平衡不同歌曲的音量。',
-  Clicker: '打开或关闭点按轮的声音。',
-  'Date & Time': '设置时钟、时区和时间格式。',
-  Contacts: '选择联系人姓名的显示顺序。',
-  Language: '选择菜单使用的语言。',
-  Legal: '查看商标和许可信息。',
-  'Reset All Settings': '恢复默认设置。',
-}
-function help(c: Canvas, row: Menu, preferences: Settings) {
-  c.fillStyle = gradient(c, 0, 240, '#f9fafb', '#d7dee5')
+function settingsBackground(c: Canvas) {
+  const light = c.createRadialGradient(195, -30, 5, 220, 0, 257)
+  light.addColorStop(0, '#83b8f2')
+  light.addColorStop(0.58, '#274c86')
+  light.addColorStop(1, '#091934')
+  c.fillStyle = light
   c.fillRect(160, 0, 160, 240)
-  c.save()
-  c.translate(240, 66)
-  c.scale(0.58, 0.58)
-  c.translate(-242, -127)
-  gear(c)
-  c.restore()
-  label(c, preferences.label(row.name), 240, 128, 144, 15, '#2c3641')
-  const value = row.value?.()
-  const chinese = preferences.locale === 'zh-CN'
-  const detail = chinese
-    ? chineseHints[row.name]
-    : preferences.locale === 'en'
-      ? hints[row.name]
-      : undefined
-  if (value) label(c, preferences.label(value), 240, 148, 142, 14, '#505f6c')
-  if (!detail) return
-  c.font = '13px Arial'
-  let line = '',
-    y = value ? 171 : 154
-  for (const word of detail.split(chinese ? '' : ' ')) {
-    if (c.measureText(line + word).width > 134) {
-      c.fillText(line.trim(), 240, y)
-      line = ''
-      y += 16
-    }
-    line += word + (chinese ? '' : ' ')
-  }
-  c.fillText(line.trim(), 240, y)
+  c.shadowColor = '#081321aa'
+  c.shadowBlur = 3
+  c.shadowOffsetY = 1
 }
+
+const capacity = 80e9
+const mediaBytes = __AUDIO_BYTES__ + __VIDEO_BYTES__ + __PHOTO_BYTES__
+function devicePreview(c: Canvas) {
+  label(c, 'iPod', 240, 37, 144, 17, 'white')
+  c.save()
+  c.translate(198, 63)
+  c.scale(3.5, 3.5)
+  c.shadowBlur = 6
+  c.shadowOffsetY = 3
+  c.fillStyle = gradient(c, 0, 23, '#fff', '#f6fcff', '#b1c8da', '#eaf6ff')
+  c.fill(appleMark)
+  c.restore()
+  c.beginPath()
+  c.roundRect(175, 169, 130, 12, 6)
+  c.fillStyle = gradient(c, 169, 12, '#030d1a', '#192e45', '#34526a')
+  c.fill()
+  c.shadowColor = 'transparent'
+  c.clip()
+  c.fillStyle = gradient(c, 169, 12, '#fff', '#aad9ff', '#3a92c9')
+  c.fillRect(175, 169, Math.max(4, (130 * mediaBytes) / capacity), 12)
+}
+
+const settingIcons: Record<string, string> = {
+  'Slideshow Settings':
+    'M-26 -19 H26 V19 H-26 Z M-25 14 L-10 -2 L-1 7 L8 -5 L25 14 M-9 -10 A3 3 0 1 1 -9.1 -10',
+  Compilations:
+    'M-24 -14 H14 V24 H-24 Z M-18 -21 H21 V17 M-13 11 V-2 L4 -6 V8 M-13 11 h-5 M4 8 h-5',
+  Widescreen: 'M-27 -16 H27 V16 H-27 Z',
+  Shuffle:
+    'M-26 -15 H-19 C-4 -15 3 15 15 15 H26 M18 7 L26 15 L18 23 M-26 15 H-19 Q-13 15 -7 7 M6 -7 Q11 -15 16 -15 H26 M18 -23 L26 -15 L18 -7',
+  Repeat:
+    'M-24 5 V-4 Q-24 -16 -12 -16 H22 L14 -24 M22 -16 L14 -8 M24 -5 V4 Q24 16 12 16 H-22 L-14 24 M-22 16 L-14 8',
+  'Sort By': 'M-24 -18 H4 M-24 -5 H-4 M-24 8 H-12 M15 -18 V20 M6 11 L15 20 L24 11',
+  'Sound Check': 'M-25 0 L-18 0 -13 -14 -6 16 1 -22 7 21 13 -11 18 0 H25',
+  Clicker:
+    'M0 -25 A25 25 0 1 1 -0.1 -25 M0 -9 A9 9 0 1 1 -0.1 -9 M-20 0 H-16 M16 0 H20 M-3 -17 H3 M-3 17 H3',
+  Contacts: 'M0 -22 A10 10 0 1 1 -0.1 -22 M-20 20 Q-20 3 0 3 Q20 3 20 20 Z',
+  Legal: 'M-16 -23 H6 L16 -13 V23 H-16 Z M-8 -6 H8 M-8 3 H8 M-8 12 H3',
+  'Reset Settings': 'M0 -24 A24 24 0 1 0 17 -17 M16 -7 L15 -18 L26 -20 M0 -2 A2 2 0 1 0 0.1 -2',
+}
+function settingTile(c: Canvas, name: string, preferences: Settings, value: string) {
+  const wide = name === 'EQ'
+  c.beginPath()
+  c.roundRect(wide ? -68 : -40, -40, wide ? 136 : 80, 80, 6)
+  c.clip()
+  c.fillStyle = gradient(c, -40, 80, '#53678c', '#0d1a34', '#05091a')
+  c.fillRect(-68, -40, 136, 80)
+  c.lineWidth = 4
+  c.lineJoin = c.lineCap = 'round'
+  c.strokeStyle = c.fillStyle = gradient(c, -27, 54, '#fff', '#e4f5ff', '#88b7d6')
+  if (name === 'Backlight Timer' || name === 'Date & Time') {
+    c.beginPath()
+    c.arc(0, 0, 24, 0, Math.PI * 2)
+    c.stroke()
+    if (name === 'Backlight Timer') {
+      const seconds = value === 'Always On' ? 60 : parseInt(value) || 0
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.arc(0, 0, 24, -Math.PI / 2, Math.PI * (seconds / 30 - 0.5))
+      c.fill()
+    } else {
+      const [h, m] = preferences
+        .now()
+        .toLocaleTimeString('en-GB', {
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: preferences.zone,
+        })
+        .split(':')
+        .map(Number)
+      const hour = ((h + m / 60) * Math.PI) / 6
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.lineTo(13 * Math.sin(hour), -13 * Math.cos(hour))
+      c.stroke()
+      const minute = (m * Math.PI) / 30
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.lineTo(20 * Math.sin(minute), -20 * Math.cos(minute))
+      c.stroke()
+    }
+  } else if (name === 'Brightness') {
+    c.beginPath()
+    c.arc(0, 0, 14, 0, Math.PI * 2)
+    c.fill()
+    for (let i = 0; i < 12; i++) {
+      c.rotate(Math.PI / 6)
+      c.fillRect(-1.5, -27, 3, 7)
+    }
+  } else if (name === 'Main Menu' || name === 'Music Menu') {
+    c.fillStyle = '#fff'
+    c.fillRect(-25, -22, 50, 44)
+    for (let i = 0; i < 4; i++) {
+      c.fillStyle = i === 1 ? '#318ddd' : '#9daeba'
+      c.fillRect(-22, -18 + i * 10, i === 1 ? 44 : 30 - i * 3, 6)
+    }
+  } else if (name === 'EQ') {
+    // Interpolate the player's three EQ bands across the eight display bars.
+    const [low, mid, high] = equalizers[value] ?? equalizers.Off
+    for (let i = 0; i < 8; i++) {
+      const gain = i < 4 ? low + ((mid - low) * i) / 3 : mid + ((high - mid) * (i - 4)) / 3
+      const height = 25 + gain * 3
+      c.fillRect(i * 15 - 58, 23 - height, 12, height)
+    }
+  } else if (name === 'Volume Limit') {
+    c.fill(
+      new Path2D('M-29 -7 H-22 L-7 -24 V24 L-22 7 H-29 Z M12 17 V-7 H6 L16 -20 L26 -7 H20 V17 Z'),
+    )
+    c.beginPath()
+    c.ellipse(-6, 0, 8, 23, 0, 0, Math.PI * 2)
+    c.fillStyle = '#233456'
+    c.fill()
+    c.lineWidth = 3
+    c.stroke()
+  } else if (name === 'Audiobooks') {
+    c.fill(new Path2D('M-17 -21 L12 -16 V23 L-17 17 Z M-15 -23 L21 -23 V15 L16 20 V-19 Z'))
+  } else if (name === 'Apple Music') {
+    label(c, '♫', 0, 18, 65, 57, 'white')
+  } else if (settingIcons[name]) {
+    if (name === 'Shuffle' || name === 'Reset Settings') c.lineWidth = 7
+    c.stroke(new Path2D(settingIcons[name]))
+  }
+  c.fillStyle = gradient(c, -40, 40, '#fff3', '#fff1')
+  c.fillRect(-68, -40, 136, 40)
+}
+
+// Fade the mirrored icon on its own surface so the pane gradient remains visible.
+const tile = document.createElement('canvas')
+tile.width = 272
+tile.height = 160
+const tileContext = tile.getContext('2d')!
+function drawSettingIcon(c: Canvas, name: string, preferences: Settings, value: string) {
+  const t = tileContext
+  t.clearRect(0, 0, tile.width, tile.height)
+  t.save()
+  t.translate(136, 80)
+  t.scale(2, 2)
+  settingTile(t, name, preferences, value)
+  t.restore()
+  c.drawImage(tile, 172, 80, 136, 80)
+  t.save()
+  t.globalCompositeOperation = 'destination-in'
+  t.fillStyle = gradient(t, 76, 84, '#0000', '#0006')
+  t.fillRect(0, 0, tile.width, tile.height)
+  t.restore()
+  c.save()
+  c.shadowColor = 'transparent'
+  c.translate(172, 160)
+  c.scale(1, -1)
+  c.drawImage(tile, 0, -80, 136, 80)
+  c.restore()
+}
+
+function settingsPreview(c: Canvas, row: Menu, preferences: Settings, choice?: string) {
+  c.save()
+  settingsBackground(c)
+  const { name } = row
+  if (name === 'About' || name === 'Settings') {
+    c.save()
+    devicePreview(c)
+    c.restore()
+    const free = ((capacity - mediaBytes) / 2 ** 30).toFixed(1)
+    label(c, free + ' GB ' + preferences.label('Free'), 240, 214, 150, 16, 'white')
+  } else if (name === 'Language') {
+    const welcome = preferences.label('Welcome')
+    const words = ['Bienvenue', '欢迎', 'Willkommen', 'ようこそ', 'Welcome'].filter(
+      (word) => word !== welcome,
+    )
+    c.shadowColor = 'transparent'
+    c.fillStyle = '#e1eaff55'
+    c.textAlign = 'left'
+    c.font = '21px Georgia, serif'
+    c.fillText(words[0], 176, 47)
+    c.fillText(words[2], 230, 184)
+    c.font = '34px serif'
+    c.fillText(words[1], 254, 93)
+    label(c, welcome, 244, 128, 150, 22, 'white')
+  } else {
+    label(c, preferences.label(name), 240, 37, 150, 16, 'white')
+    let value = row.value?.() ?? ''
+    if (choice) value = choice
+    else if (name === 'Backlight Timer') value = preferences.light
+    else if (name === 'Slideshow Settings') value = row.children?.[0].value?.() ?? ''
+    else if (name === 'Brightness') value = Math.round(preferences.brightness * 100) + '%'
+    else if (name === 'Date & Time')
+      value = preferences.now().toLocaleTimeString(preferences.locale, {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: !preferences.hour24,
+        timeZone: preferences.zone,
+      })
+    else if (name === 'Main Menu' || name === 'Music Menu') value = 'Customize'
+    else if (name === 'Apple Music') value = row.children?.[0]?.name ?? ''
+    else if (name === 'Reset Settings') value = 'Reset All Settings'
+    else if (row.initialIndex) value = row.children?.[row.initialIndex()]?.name ?? ''
+    else if (name === 'Contacts') value = row.children?.[0]?.value?.() ?? ''
+    drawSettingIcon(c, name, preferences, value)
+    if (name === 'Volume Limit' || (name === 'Shuffle' && value !== 'Off')) {
+      const caption = preferences.label(
+        name === 'Volume Limit'
+          ? 'Set or Lock Volume Limit'
+          : value === 'Albums'
+            ? 'Shuffle Albums in Playlist'
+            : 'Shuffle All Songs',
+      )
+      c.font = 'bold 14px Arial'
+      let split = caption.length
+      while (split && c.measureText(caption.slice(0, split)).width > 145) split--
+      const space = caption.lastIndexOf(' ', split)
+      if (space > 0 && split < caption.length) split = space
+      label(c, caption.slice(0, split), 240, split === caption.length ? 214 : 206, 150, 14, 'white')
+      label(c, caption.slice(split).trim(), 240, 222, 150, 14, 'white')
+    } else {
+      const caption = preferences.label(name === 'Audiobooks' ? value + ' Playback' : value)
+      label(c, caption, 240, 214, 150, caption.length > 14 ? 14 : 16, 'white')
+    }
+  }
+  c.restore()
+}
+
 function gamePreview(c: Canvas, name: string, caption: string) {
   c.fillStyle = gradient(c, 0, 240, '#52657a', '#172537')
   c.fillRect(160, 0, 160, 240)
@@ -387,24 +563,41 @@ function gamePreview(c: Canvas, name: string, caption: string) {
       label(c, ['♥', '♠', '♦'][i + 1], 0, 11, 52, 36, i ? '#b61931' : '#111')
       c.restore()
     }
-  } else {
-    c.rotate(-0.24)
-    c.fillStyle = 'white'
-    c.beginPath()
-    c.roundRect(-40, -40, 80, 80, 15)
-    c.fill()
-    c.fillStyle = '#252634'
-    for (const [x, y] of [
-      [-22, -22],
-      [22, -22],
-      [0, 0],
-      [-22, 22],
-      [22, 22],
-    ]) {
+  } else if (name === 'Music Quiz') {
+    label(c, '♫', -13, 24, 100, 92, '#fafcff')
+    label(c, '?', 33, -9, 50, 53, '#80cfff')
+  } else if (name === 'Parachute') {
+    c.translate(0, -10)
+    c.strokeStyle = '#d9e7f5'
+    c.lineWidth = 2
+    for (let i = 0; i < 4; i++) {
+      const x = -56 + 28 * i
+      c.fillStyle = i % 2 ? '#fff4e2' : '#f56149'
       c.beginPath()
-      c.arc(x, y, 7, 0, Math.PI * 2)
+      c.moveTo(x, 0)
+      c.quadraticCurveTo(x * 0.62, -52, 0, -52)
+      c.quadraticCurveTo((x + 28) * 0.62, -52, x + 28, 0)
+      c.quadraticCurveTo(x + 14, -10, x, 0)
       c.fill()
     }
+    for (const x of [-56, -28, 28, 56]) {
+      c.beginPath()
+      c.moveTo(x, 0)
+      c.lineTo(0, 40)
+      c.stroke()
+    }
+    c.fillStyle = '#dca05d'
+    c.fillRect(-11, 39, 22, 20)
+  } else {
+    Array.from(name).forEach((symbol, i) => {
+      const x = (i % 2) * 48 - 24,
+        y = Math.floor(i / 2) * 48 - 24
+      c.fillStyle = i % 2 ? '#b34337' : '#2979c6'
+      c.beginPath()
+      c.roundRect(x - 22, y - 22, 44, 44, 7)
+      c.fill()
+      label(c, symbol, x, y + 10, 40, 29, 'white')
+    })
   }
   c.restore()
   label(c, caption, 240, 203, 144, 15, 'white')
@@ -525,11 +718,15 @@ export function makeClassicScreen(
           song?.artist ?? child?.artist ?? child?.book?.artist ?? child?.songs?.[0]?.artist
         const second = back
           ? ''
-          : child?.category === 'playlist' && child.songs
-            ? child.songs.length + ' ' + preferences.label('Songs')
-            : menu.name === 'Songs'
-              ? [artist, song?.album ?? child?.albumTitle].filter(Boolean).join(' · ')
-              : artist
+          : child?.songs?.[0]?.kind === 'podcast'
+            ? child.songs.length +
+              ' ' +
+              preferences.label(child.songs.length === 1 ? 'Episode' : 'Episodes')
+            : child?.category === 'playlist' && child.songs
+              ? child.songs.length + ' ' + preferences.label('Songs')
+              : menu.name === 'Songs'
+                ? [artist, song?.album ?? child?.albumTitle].filter(Boolean).join(' · ')
+                : artist
         const text = song?.title ?? child?.name ?? ''
         const max = right - x - (arrow ? 21 : 7)
         label(
@@ -574,56 +771,250 @@ export function makeClassicScreen(
     })
     lcd.requestPaint(direction)
   }
-  function deviceInfo(entries: [string, string][], direction: Direction) {
+  function panel(heading: string, direction: Direction, paint: (c: Canvas) => void) {
     lcd.setRenderer((c) => {
-      c.fillStyle = 'white'
-      c.fillRect(0, 0, 320, 240)
-      header(c, title.textContent ?? '', state)
-      label(c, 'iPod classic', 160, 55, 300, 20, '#252932')
-      label(c, '80 GB  ·  2007  ·  A1238', 160, 76, 300, 13, '#5a6470')
-      entries.forEach(([key, value], i) => {
-        const y = 92 + i * 28
-        c.fillStyle = i % 2 ? '#fff' : '#eef2f5'
-        c.fillRect(0, y, 320, 28)
-        label(c, key, 10, y + 19, 142, 14, '#222', 'left')
-        label(c, value, 310, y + 19, 155, 14, '#505c67', 'right')
-      })
+      c.fillStyle = gradient(c, 20, 220, '#669de7', '#365b92', '#142541')
+      c.fillRect(0, 20, 320, 220)
+      header(c, heading, state, 320, true)
+      paint(c)
     })
     lcd.requestPaint(direction)
   }
+  function editor(
+    title: string,
+    fields: (readonly [string, string])[],
+    active: number,
+    direction: Direction,
+  ) {
+    panel(title, direction, (c) => {
+      fields.forEach(([name, value], i) => {
+        const x = 160 + (i - (fields.length - 1) / 2) * 98
+        label(c, name, x, 95, 92, 15, 'white')
+        c.fillStyle = i === active ? gradient(c, 108, 44, '#80ccff', '#1270cc') : '#162e51'
+        c.beginPath()
+        c.roundRect(x - 44, 108, 88, 44, 6)
+        c.fill()
+        label(c, value.padStart(2, '0'), x, 138, 80, 24, 'white')
+      })
+    })
+  }
+  function deviceInfo(
+    entries: [string, string][],
+    page: number,
+    preferences: Settings,
+    direction: Direction,
+  ) {
+    panel('iPod', direction, (c) => {
+      c.fillStyle = gradient(c, 53, 45, '#152d5433', '#16346077')
+      c.fillRect(0, 53, 320, 45)
+      c.save()
+      c.translate(128, 44)
+      c.scale(2.65, 2.65)
+      c.fillStyle = gradient(c, 0, 23, '#fff', '#bacfe7', '#fff')
+      c.fill(appleMark)
+      c.restore()
+      const used = Math.round(mediaBytes / 2 ** 20) + ' MB ' + preferences.label('Used')
+      const free =
+        ((capacity - mediaBytes) / 2 ** 30).toFixed(1) + ' GB ' + preferences.label('Free')
+      label(c, used, 63, 80, 118, 14, 'white')
+      label(c, free, 257, 80, 118, 14, 'white')
+      if (page === 0) {
+        c.fillStyle = gradient(c, 127, 24, '#bbcee1', '#fff', '#a2b9cf')
+        c.beginPath()
+        c.roundRect(14, 127, 292, 24, 12)
+        c.fill()
+        c.save()
+        c.clip()
+        let x = 14
+        for (const [bytes, color] of [
+          [__AUDIO_BYTES__, '#339bf6'],
+          [__VIDEO_BYTES__, '#9664cc'],
+          [__PHOTO_BYTES__, '#f6b441'],
+        ] as const) {
+          const width = (bytes * 292) / capacity
+          c.fillStyle = color
+          c.fillRect(x, 127, width, 24)
+          x += width
+        }
+        c.restore()
+        ;['Audio', 'Videos', 'Photos', 'Free'].forEach((text, i) => {
+          c.fillStyle = ['#339bf6', '#9664cc', '#f6b441', '#e4effa'][i]
+          c.fillRect(9 + i * 77, 173, 11, 11)
+          label(c, preferences.label(text), 23 + i * 77, 184, 60, 13, 'white', 'left')
+        })
+      } else if (page === 1) {
+        entries.forEach(([key, value], i) => {
+          const x = i < 3 ? 10 : 171,
+            y = 141 + (i % 3) * 24
+          label(c, key, x, y, 100, 14, 'white', 'left')
+          label(c, value, x + 138, y, 65, 14, 'white', 'right')
+        })
+      } else {
+        ;[
+          ['Version', __APP_VERSION__],
+          ['Serial Number', '—'],
+          ['Model', 'A1238'],
+        ].forEach(([key, value], i) => {
+          label(c, preferences.label(key), 25, 138 + i * 25, 160, 15, 'white', 'left')
+          label(c, value, 295, 138 + i * 25, 100, 15, 'white', 'right')
+        })
+      }
+      for (let i = 0; i < 3; i++) {
+        c.fillStyle = page === i ? 'white' : '#0b193c'
+        c.beginPath()
+        c.arc(145 + i * 15, 222, 4, 0, 2 * Math.PI)
+        c.fill()
+      }
+    })
+  }
+  function level(menu: Menu, p: Settings, direction: Direction) {
+    const volume = menu === p.volume
+    panel(p.label(menu.name), direction, (c) => {
+      c.fillStyle = gradient(c, 114, 39, '#395071', '#0a1427', '#182c49')
+      c.beginPath()
+      c.roundRect(21, 114, 278, 39, 6)
+      c.fill()
+      for (const x of [44, 276]) {
+        c.save()
+        c.translate(x, 133)
+        c.fillStyle = c.strokeStyle = '#edf4ff'
+        c.lineWidth = 2
+        if (volume) {
+          c.fill(new Path2D('M-9 -4 H-5 L1 -10 V10 L-5 4 H-9 Z'))
+          if (x > 160) c.stroke(new Path2D('M4 -4 Q8 0 4 4 M8 -7 Q15 0 8 7'))
+        } else {
+          c.font = (x > 160 ? 26 : 16) + 'px Arial'
+          c.textAlign = 'center'
+          c.fillText('☀', 0, 7)
+        }
+        c.restore()
+      }
+      const fraction = menu.level!() / 100
+      c.fillStyle = '#091021'
+      c.fillRect(66, 128, 188, 9)
+      c.fillStyle = gradient(c, 129, 6, '#d8f3ff', '#6bb7fa')
+      c.fillRect(67, 129, 186 * (volume ? p.playbackVolume : fraction), 6)
+      if (volume) {
+        const x = 67 + 186 * fraction
+        c.fillStyle = '#fff'
+        c.beginPath()
+        c.moveTo(x, 138)
+        c.lineTo(x - 5, 145)
+        c.lineTo(x + 5, 145)
+        c.fill()
+        label(c, p.label('Press Play to Lock Volume Limit'), 160, 213, 300, 16, 'white')
+      }
+    })
+  }
+  function combination(
+    lock: ReturnType<typeof makeScreenLock>['display'],
+    p: Settings,
+    direction: Direction,
+  ) {
+    panel(
+      p.label(
+        lock.mode === 'locked'
+          ? 'Screen Lock'
+          : lock.mode === 'verify'
+            ? 'Confirm Combination'
+            : 'Enter Combination',
+      ),
+      direction,
+      (c) => {
+        c.save()
+        if (lock.mode === 'locked') c.translate(95, 10)
+        c.lineWidth = 11
+        c.strokeStyle = gradient(c, 53, 55, '#fbfdff', '#8ca3bf', '#334761')
+        c.beginPath()
+        c.arc(65, 91, 31, Math.PI, 2 * Math.PI)
+        c.lineTo(96, 118)
+        c.moveTo(34, 91)
+        c.lineTo(34, 118)
+        c.stroke()
+        const metal = c.createLinearGradient(18, 0, 112, 0)
+        metal.addColorStop(0, '#78838a')
+        metal.addColorStop(0.44, '#e8e7d7')
+        metal.addColorStop(1, '#8d9794')
+        c.fillStyle = metal
+        c.beginPath()
+        c.roundRect(19, 101, 92, 75, 6)
+        c.fill()
+        if (lock.mode === 'locked') {
+          c.fillStyle = '#32363f'
+          c.beginPath()
+          c.arc(65, 130, 9, 0, 2 * Math.PI)
+          c.fill()
+          c.fillRect(61, 130, 8, 27)
+        }
+        c.restore()
+        if (lock.mode === 'locked') return
+        c.fillStyle = gradient(c, 112, 42, '#273b5d', '#040e23', '#182b4c')
+        c.fillRect(111, 112, 188, 42)
+        lock.digits.forEach((digit, i) => {
+          const x = 135 + 46 * i
+          if (lock.mode !== 'confirm' && i === lock.cursor) {
+            c.fillStyle = gradient(c, 113, 40, '#1a407e', '#579fff', '#143567')
+            c.fillRect(x - 20, 113, 40, 40)
+          }
+          label(c, String(digit), x, 144, 35, 30, lock.incorrect ? '#ff7c78' : 'white')
+        })
+        const text = lock.incorrect
+          ? p.label('Incorrect combination')
+          : lock.mode === 'confirm'
+            ? p.label(lock.cancel ? 'Cancel' : 'Lock')
+            : lock.message
+        label(c, text, 160, 213, 300, 16, 'white')
+      },
+    )
+  }
   let previewRow: Menu | undefined
   let previewStart = 0
+  function timerScreen(watch: ReturnType<typeof makeStopwatch>, p: Settings, direction: Direction) {
+    panel(p.label('Stopwatch'), direction, (c) => {
+      const snapshot = watch.snapshot()
+      label(c, snapshot.total, 160, 89, 302, 46, 'white')
+      snapshot.laps.forEach(([lap, duration], i) => {
+        const y = 130 + i * 34
+        label(c, lap, 26, y, 115, 17, '#dceaff', 'left')
+        label(c, duration, 294, y, 155, 19, 'white', 'right')
+      })
+    })
+  }
+  function worldClock(row: Menu, preferences: Settings, direction: Direction) {
+    lcd.setRenderer((c) => drawWorldClock(c, row, preferences))
+    lcd.requestPaint(direction)
+  }
   function split(
-    kind: 'menu' | 'settings' | 'games' | 'account',
+    kind: 'menu' | 'extras' | 'settings' | 'games' | 'account' | 'picker',
     rows: Menu[],
     index: number,
     first: number,
     albums: Menu[],
     preferences: Settings,
     direction: Direction,
+    preview?: { picker: Menu } | { watch: ReturnType<typeof makeStopwatch> },
   ) {
+    const picker = preview && 'picker' in preview ? preview.picker : undefined
+    const watch = preview && 'watch' in preview ? preview.watch : undefined
+    const isSettings = kind === 'settings' || kind === 'picker'
     const selected = rows[index]
     const photos = selected.name === 'Photos' || selected.name === 'Photo Library'
-    const posters = filmPosters[selected.name]
-    const video = !!posters
-    const covers = video ? albums.flatMap((item) => (item.artwork ? [item.artwork] : [])) : []
-    const frames =
-      selected.name === 'Videos' && covers.length
-        ? [film, ...covers, ...posters.slice(1)]
-        : covers.length
-          ? covers
-          : posters
-    const count = video ? frames.length : albums.length
+    const video = videoSections.includes(selected.name)
+    const podcast = selected.name === 'Podcasts'
+    const categories = selected.name === 'Videos' ? (selected.children ?? []) : [selected]
+    const movies = categories.some((item) => item.name === 'Movies' && item.children?.length)
+    const clips = video ? categories.flatMap((category) => category.children ?? []) : []
+    const frames = video ? albums.flatMap((item) => (item.artwork ? [item.artwork] : [])) : []
+    if (movies) frames.push(...moviePosters)
+    const count = video ? frames.length : podcast ? 0 : albums.length
     const settings = selected.name.includes('Settings')
-    const extras = ['Extras', 'Clock', 'Stopwatch', 'Calendar'].includes(selected.name)
     const moving =
+      !watch &&
       kind === 'menu' &&
       !motion.matches &&
       !settings &&
-      !extras &&
-      selected.name !== 'Games' &&
       selected.name !== 'Now Playing' &&
-      (photos || count > 0)
+      count > 0
     if (previewRow !== selected) {
       previewRow = selected
       previewStart = performance.now()
@@ -635,6 +1026,13 @@ export function makeClassicScreen(
         count === 1 && video
           ? (1 - Math.cos((elapsed * Math.PI) / 8000)) / 2
           : (elapsed % 8000) / 8000
+      if (selected.name === 'Date & Time') {
+        clearTimeout(timer)
+        timer = window.setTimeout(
+          () => lcd.requestPaint(),
+          60000 - (preferences.now().getTime() % 60000),
+        )
+      }
       if (moving) {
         clearTimeout(timer)
         timer = window.setTimeout(() => lcd.requestPaint(), document.hidden ? 1000 : 65)
@@ -645,48 +1043,48 @@ export function makeClassicScreen(
       c.beginPath()
       c.rect(160, 0, 160, 240)
       c.clip()
-      if (kind === 'settings') help(c, selected, preferences)
-      else if (kind === 'games' || selected.name === 'Games')
-        gamePreview(c, selected.name, preferences.label(selected.name))
+      if (watch) {
+        const { ms, total, running } = watch.snapshot()
+        drawStopwatch(c, ms, total, running)
+        if (running) {
+          clearTimeout(timer)
+          timer = window.setTimeout(() => lcd.requestPaint(), document.hidden ? 1000 : 66)
+        }
+      } else if (picker) settingsPreview(c, picker, preferences, selected.name)
+      else if (
+        kind === 'settings' ||
+        selected.name === 'Settings' ||
+        selected.name === 'Slideshow Settings'
+      )
+        settingsPreview(c, selected, preferences)
+      else if (kind === 'games') gamePreview(c, selected.name, preferences.label(selected.name))
       else if (kind === 'account') {
         c.fillStyle = gradient(c, 0, 240, '#ff6a78', '#e51e44')
         c.fillRect(160, 0, 160, 240)
         label(c, '♫', 240, 126, 120, 74, 'white')
         label(c, 'Apple Music', 240, 160, 146, 17, 'white')
-      } else if (settings) gear(c)
-      else if (extras) {
-        const now = preferences.now()
-        const [hours, minutes] = now
-          .toLocaleTimeString('en-GB', {
-            timeZone: preferences.zone,
-            hour: '2-digit',
-            minute: '2-digit',
-          })
-          .split(':')
-          .map(Number)
+      } else if (selected.name === 'Video Settings') {
+        settingsPreview(c, selected.children![0], preferences)
+      } else if (kind === 'extras') {
+        drawExtra(c, selected, preferences)
         clearTimeout(timer)
-        timer = window.setTimeout(() => lcd.requestPaint(), 60000 - (now.getTime() % 60000))
-        c.translate(240, 130)
-        c.strokeStyle = '#333b45'
-        c.lineWidth = 5
-        c.beginPath()
-        c.arc(0, 0, 65, 0, 2 * Math.PI)
-        c.stroke()
-        for (let i = 0; i < 12; i++) {
-          c.rotate(Math.PI / 6)
-          c.fillStyle = '#31353a'
-          c.fillRect(-1, -59, 2, 7)
-        }
-        c.save()
-        c.rotate(((hours + minutes / 60) * Math.PI) / 6)
-        c.fillRect(-2, -35, 4, 41)
-        c.restore()
-        c.rotate((minutes * Math.PI) / 30)
-        c.fillRect(-1.5, -50, 3, 56)
+        timer = window.setTimeout(
+          () => lcd.requestPaint(),
+          60000 - (preferences.now().getTime() % 60000),
+        )
+      } else if (podcast || (video && !count)) {
+        const total = podcast
+          ? selected.children?.length
+          : clips.filter((item) => item.video || item.category === 'track').length
+        const message =
+          clips.find((item) => item.status)?.name ??
+          (total
+            ? total + ' ' + preferences.label(selected.name)
+            : preferences.label('No ' + selected.name))
+        mediaIcon(c, selected.name, message)
       } else {
         const album = albums[offset]
-        const previewAt = (i: number) =>
-          photos ? image(photo) : video ? image(frames[i]) : art(albums[i])
+        const previewAt = (i: number) => (video ? image(frames[i]) : art(albums[i]))
         function drawPreview(i: number, progress: number) {
           const preview = previewAt(i)
           const size = 240 + progress * 18
@@ -706,7 +1104,7 @@ export function makeClassicScreen(
           c.drawImage(preview, 160 + (160 - w) * focus, campaign ? 0 : (240 - h) / 2, w, h)
         }
         drawPreview(offset, phase)
-        if (moving && !photos && count > 1 && phase > 0.7) {
+        if (moving && count > 1 && phase > 0.7) {
           const nextIndex = (offset + 1) % count
           const next = previewAt(nextIndex)
           if (next?.naturalWidth && phase > 0.78) {
@@ -728,7 +1126,7 @@ export function makeClassicScreen(
       divider.addColorStop(1, '#0000')
       c.fillStyle = divider
       c.fillRect(160, 0, 18, 240)
-      const right = rows.length > 9 ? 148 : 160
+      const right = !isSettings && rows.length > 9 ? 148 : 160
       for (let i = first; i < Math.min(first + 9, rows.length); i++) {
         const y = 20 + Math.round((220 * (i - first)) / 9)
         if (i === index) {
@@ -743,22 +1141,47 @@ export function makeClassicScreen(
           )
             chevron(c, right, y + 12)
         }
-        const value = rows[i].value?.()
-        const color = i === index ? 'white' : '#101114'
+        const value = picker ? '' : rows[i].value?.()
+        const color = i === index ? 'white' : isSettings ? '#192034' : '#101114'
         const suffix = value ? preferences.label(value) : ''
-        const space = suffix ? Math.min(60, suffix.length * 7 + 5) : 0
-        label(c, preferences.label(rows[i].name), 5, y + 17, right - 22 - space, 15, color, 'left')
-        if (suffix) label(c, suffix, right - 18, y + 17, space, 12, color, 'right', false)
+        const space = suffix ? Math.min(66, suffix.length * (kind === 'settings' ? 9 : 7) + 5) : 0
+        label(
+          c,
+          preferences.label(rows[i].name),
+          picker ? 10 : 5,
+          y + 17,
+          right - (isSettings ? 16 : 22) - space,
+          isSettings ? 14.5 : 15,
+          color,
+          'left',
+        )
+        if (suffix)
+          label(
+            c,
+            suffix,
+            right - (kind === 'settings' ? 7 : 18),
+            y + 17,
+            space,
+            kind === 'settings' ? 14 : 12,
+            kind === 'settings' && i !== index ? '#14529f' : color,
+            'right',
+            kind === 'settings',
+          )
       }
       if (right < 160) scrollbar(c, right, 20, 9, rows.length, first)
       header(c, title.textContent ?? '', state, 160)
-    })
+    }, 'split')
     lcd.requestPaint(direction)
   }
   return {
     split,
+    worldClock,
+    timerScreen,
     libraryList,
+    editor,
     deviceInfo,
+    combination,
+    level,
     status,
     flow,
     stop,

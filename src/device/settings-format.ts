@@ -50,3 +50,27 @@ export function makeDateSettings(
     }),
   }
 }
+
+// Classic edits the highlighted component with the wheel. Center advances to the next.
+export function wheelEditor(row: Menu): Menu {
+  const fields = row.children!
+  let active = 0
+  return {
+    ...row,
+    initialIndex: () => 0,
+    prepare() {
+      active = 0
+    },
+    editor: {
+      current: () => active,
+      advance: () => ++active === fields.length,
+    },
+    adjust(delta) {
+      const field = fields[active]
+      field.prepare!()
+      const choices = field.children!
+      const next = (field.initialIndex!() + delta) % choices.length
+      choices.at(next)!.action!()
+    },
+  }
+}

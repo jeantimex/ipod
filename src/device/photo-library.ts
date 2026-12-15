@@ -43,7 +43,10 @@ export function makePhotoLibrary(
   finish: () => void,
   startMusic: (name: string) => ((paused: boolean) => void) | undefined,
 ) {
-  const entries = collection.map(([, name]): Menu => ({ name }))
+  const entries = collection.map(([file, name]): Menu => ({
+    name,
+    artwork: new URL(`../assets/photos/${file}.webp`, import.meta.url).href,
+  }))
   const library: Menu = { name: 'Photo Library', children: entries }
   function option(name: string, choices: string[], fallback: string): Menu {
     const key = 'photos.' + name
@@ -138,6 +141,7 @@ export function makePhotoLibrary(
   function stop() {
     animation.stop()
     window.clearTimeout(timer)
+    brightness.hidden = true
     order = []
     controlMusic?.(true)
     controlMusic = undefined
@@ -148,11 +152,17 @@ export function makePhotoLibrary(
   grid.className = 'lcd-photo-grid'
   const viewer = document.createElement('div')
   viewer.className = 'lcd-photo-full'
-  panel.append(grid, viewer)
+  const brightness = document.createElement('div')
+  brightness.className = 'lcd-photo-brightness'
+  brightness.hidden = true
+  const fill = document.createElement('div')
+  brightness.append(fill)
+  panel.append(grid, viewer, brightness)
 
   // Load the gallery on its first visit. The same local assets serve both views.
   const images: HTMLImageElement[] = []
   function transition(from: number, to: number, reverse: boolean) {
+    if (!brightness.hidden) return
     const effect = transitions.value!()
     // An explicit choice in the iPod menu takes precedence over the default.
     const explicit = readPreference('photos.Transitions') === effect
@@ -169,14 +179,14 @@ export function makePhotoLibrary(
     if (fullIndex < 0) animation.stop()
     if (panel.hidden) return ''
     if (!images.length) {
-      for (const [file, name] of collection) {
+      for (const { name, artwork } of entries) {
         const cell = document.createElement('div')
         const img = new Image()
         img.alt = name
         img.onload = () => {
           if (!panel.hidden) repaint()
         }
-        img.src = new URL(`../assets/photos/${file}.webp`, import.meta.url).href
+        img.src = artwork!
         images.push(img)
         cell.append(img)
         grid.append(cell)
@@ -211,6 +221,15 @@ export function makePhotoLibrary(
     library,
     entries,
     slideshow,
+    get adjustingBrightness() {
+      return !brightness.hidden
+    },
+    setBrightness(level?: number) {
+      animation.stop()
+      brightness.hidden = level === undefined
+      fill.style.width = (level ?? 0) * 100 + '%'
+      repaint()
+    },
     setMusicChoices,
     transition,
     start,

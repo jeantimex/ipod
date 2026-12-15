@@ -38,6 +38,7 @@ export function makeMusicPlayer(
   let original: Song[] = [],
     shuffleMode = settings.shuffle
   function order(mode: string) {
+    if (original[0]?.kind === 'podcast') return original.slice()
     if (mode === 'Songs') return shuffled(original)
     if (mode !== 'Albums') return original.slice()
     const groups = new Map<string, Song[]>()
@@ -149,10 +150,15 @@ export function makeMusicPlayer(
   // The queue can change before load() runs. Keep the bookmark tied to the
   // audio source currently on the element, even when switching playlists.
   let loadedSong: Song | undefined
-  function bookmarkBook() {
-    if (loadedSong?.kind === 'audiobook') {
+  function bookmarkKey(song?: Song) {
+    if (song?.kind === 'audiobook') return 'book.' + song.file
+    if (song?.kind === 'podcast') return 'podcast.' + song.file
+  }
+  function saveBookmark() {
+    const key = bookmarkKey(loadedSong)
+    if (key) {
       const seconds = audio.ended ? 0 : (pendingSeek ?? audio.currentTime)
-      savePreference('book.' + loadedSong.file, String(seconds))
+      savePreference(key, String(seconds))
     }
   }
   function chapterIndex(song: Song) {
@@ -164,13 +170,12 @@ export function makeMusicPlayer(
   let lastSave = 0
   function savePlayback() {
     if (!queue[position]) return
-    bookmarkBook()
+    saveBookmark()
     savePreference(
       'playback',
       JSON.stringify({
         file: queue[position].file,
-        seconds:
-          audio.ended && loadedSong?.kind === 'audiobook' ? 0 : (pendingSeek ?? audio.currentTime),
+        seconds: audio.ended && bookmarkKey(loadedSong) ? 0 : (pendingSeek ?? audio.currentTime),
         queue: queue.map((song) => song.file),
         original: original.map((song) => song.file),
       }),
@@ -190,12 +195,13 @@ export function makeMusicPlayer(
   })
   function load(index: number, resumeAt?: number, chapterStart?: number) {
     const keepLyrics = mode === 'lyrics'
-    bookmarkBook()
+    saveBookmark()
     resetBar()
     position = index
     const song = queue[index]
     loadedSong = song
-    const bookmark = song.kind === 'audiobook' ? Number(readPreference('book.' + song.file)) : 0
+    const key = bookmarkKey(song)
+    const bookmark = key ? Number(readPreference(key)) : 0
     pendingSeek =
       chapterStart ?? resumeAt ?? (Number.isFinite(bookmark) && bookmark > 0 ? bookmark : undefined)
     rating = songRating(song)
@@ -244,7 +250,7 @@ export function makeMusicPlayer(
   }
   audio.onended = () => {
     if (!audio.ended || !queue[position]) return
-    if (loadedSong?.kind === 'audiobook') savePlayback()
+    if (bookmarkKey(loadedSong)) savePlayback()
     else onSongFinished(queue[position])
     if (settings.repeat === 'One') load(position)
     else if (position + 1 < queue.length) load(position + 1)
@@ -335,7 +341,7 @@ export function makeMusicPlayer(
       repeatIcon.hidden = settings.repeat === 'Off'
       repeatIcon.dataset.mode = settings.repeat === 'One' ? 'one' : 'all'
       repeatIcon.setAttribute('aria-label', settings.repeat === 'One' ? 'Repeat one' : 'Repeat all')
-      shuffleIcon.hidden = settings.shuffle === 'Off'
+      shuffleIcon.hidden = settings.shuffle === 'Off' || queue[position]?.kind === 'podcast'
       shuffleIcon.dataset.mode = settings.shuffle === 'Albums' ? 'albums' : 'songs'
       shuffleIcon.setAttribute(
         'aria-label',
@@ -377,10 +383,10 @@ export function makeMusicPlayer(
       shuffleMode = settings.shuffle
       queue = order(shuffle ? 'Songs' : shuffleMode)
       const first = shuffle ? 0 : queue.indexOf(songs[index])
-      if (!shuffle && shuffleMode !== 'Off')
-        queue = [...queue.slice(first), ...queue.slice(0, first)]
+      const rotate = !shuffle && shuffleMode !== 'Off' && songs[index].kind !== 'podcast'
+      if (rotate) queue = [...queue.slice(first), ...queue.slice(0, first)]
       const startedQueue = original
-      load(shuffle || shuffleMode !== 'Off' ? 0 : first, undefined, chapterStart)
+      load(shuffle || rotate ? 0 : first, undefined, chapterStart)
       // A slideshow may control its own playlist until another source (such as an alarm) takes over.
       return (paused: boolean) => {
         if (original !== startedQueue || audio.ended || audio.error) return

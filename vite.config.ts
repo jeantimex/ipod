@@ -1,4 +1,14 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import { defineConfig } from 'vite'
+
+// Only bundled media occupies the simulated disk. Streamed titles stay online.
+function folderBytes(root: string) {
+  return readdirSync(root, { recursive: true, withFileTypes: true }).reduce(
+    (sum, file) => sum + (file.isFile() ? statSync(join(file.parentPath, file.name)).size : 0),
+    0,
+  )
+}
 
 export default defineConfig({
   plugins: [
@@ -15,6 +25,10 @@ export default defineConfig({
     },
   ],
   define: {
+    __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version),
+    __PHOTO_BYTES__: folderBytes('src/assets/photos'),
+    __AUDIO_BYTES__: folderBytes('public/music') + folderBytes('public/audiobooks'),
+    __VIDEO_BYTES__: folderBytes('public/videos'),
     __BUILD_TIMESTAMP__: JSON.stringify(new Date().toISOString()),
   },
 })

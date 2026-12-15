@@ -32,6 +32,7 @@ export function makeCalendar(
     children: [month, todo, alarms],
   }
   let selected = new Date()
+  let today = ''
   let events: AgendaEvent[] = []
   let source: Promise<string> | undefined
   let revision = 0
@@ -140,6 +141,7 @@ export function makeCalendar(
           .map((p) => [p.type, Number(p.value)]),
       )
       selected = new Date(parts.year, parts.month - 1, parts.day, 12)
+      today = dayKey(selected)
     },
     step(delta: number) {
       selected.setDate(selected.getDate() + delta)
@@ -159,6 +161,7 @@ export function makeCalendar(
       for (const cell of cells) {
         const inMonth = date.getMonth() === monthIndex
         cell.classList.toggle('outside', !inMonth)
+        cell.classList.toggle('today', dayKey(date) === today)
         cell.classList.toggle('chosen', inMonth && date.getDate() === selected.getDate())
         cell.classList.toggle('has-events', eventsOn(date).length > 0)
         cell.textContent = String(date.getDate())

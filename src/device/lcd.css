@@ -940,3 +940,69 @@
   font-family: Arial, sans-serif;
   font-size: 29px;
 }
+
+.classic .lcd-photo-brightness {
+  box-sizing: content-box;
+  position: absolute;
+  left: 36px;
+  bottom: 36px;
+  width: 392px;
+  height: 14px;
+  padding: 31px 88px;
+  border-radius: 14px;
+  background: #081123db;
+}
+.classic .lcd-photo-brightness::before,
+.classic .lcd-photo-brightness::after {
+  content: '☀';
+  position: absolute;
+  color: white;
+  top: 0;
+  line-height: 76px;
+}
+.classic .lcd-photo-brightness::before {
+  left: 30px;
+  font-size: 32px;
+}
+.classic .lcd-photo-brightness::after {
+  right: 20px;
+  font-size: 52px;
+}
+.classic .lcd-photo-brightness div {
+  height: 100%;
+  background: linear-gradient(#e4f4ff, #66baf4);
+}
+
+.classic .lcd-calendar {
+  height: 440px;
+  padding: 0;
+  grid-template-rows: 32px repeat(6, minmax(0, 1fr));
+  background: #b2c1d0;
+  gap: 2px;
+}
+.classic .lcd-calendar span {
+  background: linear-gradient(#fdfefe, #d6e0eb);
+  color: #41546b;
+  align-self: stretch;
+  line-height: 32px;
+  font-size: 24px;
+}
+.classic .lcd-calendar div {
+  border: 0;
+  border-radius: 0;
+  text-align: center;
+  padding: 10px 0 0;
+  background: linear-gradient(#fff, #e5ecf5);
+  color: #23364d;
+}
+.classic .lcd-calendar .outside {
+  color: #97a4b1;
+  background: #dbe2eb;
+}
+.classic .lcd-calendar .today {
+  box-shadow: inset 0 0 0 4px #347db8;
+}
+.classic .lcd-calendar .chosen {
+  background: linear-gradient(#50bfff, #2668ae);
+  color: white;
+}

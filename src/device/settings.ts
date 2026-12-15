@@ -1,6 +1,7 @@
 import { readPreference, savePreference } from '../preferences'
+import { classic } from '../model'
 import type { Menu } from './display'
-import { makeDateSettings } from './settings-format'
+import { makeDateSettings, wheelEditor } from './settings-format'
 import { translate, type LocaleCode } from './locales'
 
 const languageLocales: Record<string, LocaleCode> = {
@@ -39,6 +40,32 @@ export const equalizers: Record<string, readonly number[]> = {
   'Treble Reducer': [0, 0, -5],
   'Vocal Booster': [-1, 4, 1],
 }
+// Manual DST selects the winter or summer offset of the chosen city.
+// Automatic retains the IANA zone so historical and future transitions still apply.
+const seasonalOffsets = new Map<string, string>()
+function seasonalZone(id: string, year: number, daylight: boolean) {
+  const key = [id, year, daylight].join(':')
+  const previous = seasonalOffsets.get(key)
+  if (previous) return previous
+  const format = new Intl.DateTimeFormat('en-US', { timeZone: id, timeZoneName: 'longOffset' })
+  const offsets = [0, 6].map((month) => {
+    const offset = format
+      .formatToParts(Date.UTC(year, month, 15))
+      .find((part) => part.type === 'timeZoneName')!
+      .value.slice(3)
+    return offset ? Number(offset.replace(':', '')) : 0
+  })
+  const n = daylight ? Math.max(...offsets) : Math.min(...offsets)
+  const digits = String(Math.abs(n)).padStart(4, '0')
+  const result = (n < 0 ? '-' : '+') + digits.slice(0, 2) + ':' + digits.slice(2)
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: result })
+  } catch {
+    return id
+  }
+  seasonalOffsets.set(key, result)
+  return result
+}
 export function makeSettings(root: Menu, menu: Menu, about: Menu) {
   const key = 'settings.v1'
   let saved: Record<string, string> = {}
@@ -63,7 +90,10 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
     const p = pref(id, options, initial)
     return {
       name,
-      value: p.get,
+      value:
+        classic && (id.startsWith('menu.') || id.startsWith('music.'))
+          ? () => (p.get() === 'On' ? '✓' : '')
+          : p.get,
       action() {
         p.cycle()
         return 'stay'
@@ -176,15 +206,42 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
       'Australia/Sydney',
     ]),
   ]
-  const zone = () => (zones.includes(saved['Set Time Zone']) ? saved['Set Time Zone'] : localZone)
+  const selectedZone = () =>
+    zones.includes(saved['Set Time Zone']) ? saved['Set Time Zone'] : localZone
+  const timeZoneMenu = choices('Set Time Zone', zones, localZone)
+  const dst = toggle('DST', ['Automatic', 'On', 'Off'])
+  if (classic) {
+    timeZoneMenu.name = 'Time Zone'
+    const city = (zone: string) => zone.split('/').pop()!.replaceAll('_', ' ')
+    timeZoneMenu.value = () => city(selectedZone())
+    for (const row of timeZoneMenu.children!) row.name = city(row.name)
+  }
+  const zone = () => {
+    const id = selectedZone()
+    if (!classic || !saved.DST || saved.DST === 'Automatic') return id
+    return seasonalZone(id, now().getUTCFullYear(), saved.DST === 'On')
+  }
   const offset = () => Number(saved.clockOffset) || 0
   const now = () => new Date(Date.now() + offset())
   const dateMenu = makeDateSettings(now, zone, (delta) => {
     saved.clockOffset = String(offset() + delta)
     persist()
   })
+  const dateTimeRows = classic
+    ? [
+        wheelEditor({ name: 'Date', children: dateMenu.children!.slice(0, 3) }),
+        wheelEditor({ name: 'Time', children: dateMenu.children!.slice(3) }),
+        timeZoneMenu,
+        dst,
+        {
+          name: '24 Hour Clock',
+          value: () => (saved.Time === '24-hour' ? 'On' : 'Off'),
+          action: toggle('Time', ['12-hour', '24-hour']).action,
+        },
+      ]
+    : [timeZoneMenu, dateMenu, toggle('Time', ['12-hour', '24-hour'])]
   const reset: Menu = {
-    name: 'Reset All Settings',
+    name: classic ? 'Reset Settings' : 'Reset All Settings',
     initialIndex: () => 0,
     children: [
       { name: 'Cancel', action: () => 'back' },
@@ -202,49 +259,66 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
       },
     ],
   }
+  const musicMenu: Menu = { name: 'Music Menu', children: [] }
+  function configureMusic(entries: Menu[]) {
+    if (!classic) return entries
+    musicMenu.children = entries.map(({ name }) =>
+      toggle(name, ['Off', 'On'], 'On', 'music.' + name),
+    )
+    return entries.filter((entry) => saved['music.' + entry.name] !== 'Off')
+  }
+  const sort = toggle('Sort', ['First Last', 'Last, First'])
+  const contacts: Menu = {
+    name: 'Contacts',
+    children: [sort, toggle('Display', ['First Last', 'Last, First'])],
+  }
+  const sortBy: Menu = {
+    name: 'Sort By',
+    value: () => (saved.Sort === 'Last, First' ? 'Last' : 'First'),
+    action: sort.action,
+  }
+  const compilations = toggle('Compilations')
+  // The two models share preferences but offer different timer durations.
+  const durations = classic ? [2, 5, 10, 20, 30] : [2, 5, 10, 15, 20]
+  const backlight = choices(
+    'Backlight Timer',
+    ['Off', ...durations.map((seconds) => seconds + ' Seconds'), 'Always On'],
+    'Always On',
+  )
+  const eq = choices('EQ', Object.keys(equalizers), 'Off', 'stay')
+  const audiobooks = choices('Audiobooks', ['Slower', 'Normal', 'Faster'], 'Normal')
   menu.children = [
     about,
-    main,
+    ...(classic ? [] : [main]),
     toggle('Shuffle', ['Off', 'Songs', 'Albums']),
     toggle('Repeat', ['Off', 'One', 'All']),
+    ...(classic ? [main, musicMenu] : []),
     volume,
-    choices(
-      'Backlight Timer',
-      ['Off', '2 Seconds', '5 Seconds', '10 Seconds', '15 Seconds', '20 Seconds', 'Always On'],
-      'Always On',
-    ),
+    backlight,
     brightness,
-    choices('Audiobooks', ['Slower', 'Normal', 'Faster'], 'Normal'),
-    choices('EQ', Object.keys(equalizers), 'Off', 'stay'),
-    toggle('Compilations'),
+    audiobooks,
+    eq,
+    ...(classic ? [] : [compilations]),
     toggle('Sound Check'),
     toggle('Clicker', ['Off', 'On'], 'On'),
     {
       name: 'Date & Time',
-      children: [
-        choices('Set Time Zone', zones, localZone),
-        dateMenu,
-        toggle('Time', ['12-hour', '24-hour']),
-        toggle('Time in Title'),
-      ],
+      children: [...dateTimeRows, toggle('Time in Title')],
     },
-    {
-      name: 'Contacts',
-      children: [
-        toggle('Sort', ['First Last', 'Last, First']),
-        toggle('Display', ['First Last', 'Last, First']),
-      ],
-    },
+    ...(classic ? [sortBy] : [contacts]),
     choices('Language', Object.keys(languageLocales)),
     {
       name: 'Legal',
       notice:
         'iPod is a trademark of Apple Inc. This independent recreation is built with Three.js, licensed under the MIT License.',
     },
+    ...(classic ? [contacts, compilations] : []),
     reset,
   ]
   rebuild()
   return {
+    configureMusic,
+    previewMenus: [backlight, eq, audiobooks],
     replaceShortcuts(items: Map<Menu, Menu | undefined>) {
       replacements = items
       rebuild()
@@ -293,11 +367,14 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
     get volumeLimit() {
       return volume.level!() / 100
     },
+    adjustBrightness(delta: number) {
+      brightness.adjust!(delta)
+    },
     get brightness() {
       return brightness.level!() / 100
     },
     get light() {
-      return saved['Backlight Timer'] ?? 'Always On'
+      return backlight.children![backlight.initialIndex!()].name
     },
     get clicker() {
       return saved.Clicker !== 'Off'
@@ -324,7 +401,11 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
     get locale(): LocaleCode {
       return languageLocales[saved.Language] ?? 'en'
     },
-    label: (s: string) => translate(languageLocales[saved.Language] ?? 'en', s),
+    label: (s: string) =>
+      translate(
+        languageLocales[saved.Language] ?? 'en',
+        classic && s === 'Backlight Timer' ? 'Backlight' : s,
+      ),
   }
 }
 export type Settings = ReturnType<typeof makeSettings>

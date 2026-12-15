@@ -9,7 +9,7 @@ export interface Song {
   genre?: string
   composer?: string
   language?: string
-  kind?: 'audiobook'
+  kind?: 'audiobook' | 'podcast'
   chapters?: { title: string; start: number }[]
   gainDb?: number
   compilation?: boolean
