@@ -1,3 +1,5 @@
+import { coverFlowMenu } from './classic-screen'
+import { classic } from '../model'
 import type { Menu } from './display'
 import type { Settings } from './settings'
 import './apple-music.css'
@@ -312,7 +314,9 @@ export function makeAppleMusic(
       if (loaded || !signedIn) return
       loaded = true
       const generation = session
-      menu.children = [{ name: cn('Loading…', '正在载入…'), action: () => 'stay' }]
+      menu.children = [
+        { name: cn('Loading…', '正在载入…'), status: 'loading', action: () => 'stay' },
+      ]
       const resources: Resource[] = []
       try {
         let next: string | undefined = library + path
@@ -344,13 +348,32 @@ export function makeAppleMusic(
           const title = item.attributes.name
           if (kind !== 'tracks') {
             const sub = kind === 'artists' ? 'albums' : 'tracks'
-            return collection(
+            const child = collection(
               title,
               kind + '/' + encodeURIComponent(item.id) + '/' + sub,
               kind === 'artists' ? 'albums' : 'tracks',
             )
+            if (classic)
+              child.category =
+                kind === 'artists' ? 'artist' : kind === 'playlists' ? 'playlist' : 'album'
+            if (classic && (kind === 'albums' || kind === 'playlists')) {
+              child.artwork = item.attributes.artwork?.url
+                ?.replace('{w}', '320')
+                .replace('{h}', '320')
+              child.artist = item.attributes.artistName
+            }
+            return child
           }
           const row: Menu = { name: title }
+          if (classic) {
+            row.category = 'track'
+            row.artist = item.attributes.artistName
+            row.albumTitle = item.attributes.albumName
+            if (path === 'music-videos')
+              row.artwork = item.attributes.artwork?.url
+                ?.replace('{w}', '480')
+                .replace('{h}', '480')
+          }
           playRows.set(row, () => void start(items, index))
           return row
         })
@@ -359,6 +382,7 @@ export function makeAppleMusic(
         menu.children = [
           {
             name: cn('Library unavailable. Retry', '资料库不可用，重试'),
+            status: 'error',
             action() {
               loaded = false
               void load()
@@ -373,10 +397,12 @@ export function makeAppleMusic(
     return menu
   }
   function buildLibrary() {
+    const albums = collection('Albums', 'albums', 'albums')
     music.children = [
+      ...(classic ? [coverFlowMenu(albums)] : []),
       collection('Playlists', 'playlists', 'playlists'),
       collection('Artists', 'artists', 'artists'),
-      collection('Albums', 'albums', 'albums'),
+      albums,
       collection('Songs', 'songs'),
     ]
     videos.children = [collection('Music Videos', 'music-videos')]

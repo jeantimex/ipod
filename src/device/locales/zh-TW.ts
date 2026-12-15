@@ -101,6 +101,9 @@ const characters: Record<string, string> = {
 }
 
 const overrides: Partial<Record<keyof typeof en, string>> = {
+  'Browse Album': '瀏覽專輯',
+  'Browse Artist': '瀏覽藝人',
+  'Add to On-The-Go': '加入 On-The-Go',
   Videos: '影片',
   Extras: '其他',
   Settings: '設定',

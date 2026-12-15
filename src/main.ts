@@ -1,5 +1,18 @@
 import { readPreference, savePreference } from './preferences'
 import { startViewer } from './studio/viewer'
+import { classic } from './model'
+const currentModel = document.querySelectorAll('.models a')[classic ? 1 : 0]
+currentModel.setAttribute('aria-current', 'page')
+currentModel.addEventListener('click', (event) => event.preventDefault())
+if (classic) {
+  document.title = 'iPod classic \u00b7 6th generation'
+  document.getElementById('product-name')!.textContent = 'iPod classic'
+  document.querySelector('.caption p')!.firstChild!.textContent = '6th generation '
+  document.querySelector('[data-finish="u2"]')!.remove()
+  const silver = document.querySelector<HTMLButtonElement>('[data-finish="white"]')!
+  silver.title = 'Silver'
+  silver.setAttribute('aria-label', silver.title)
+}
 const stage = document.getElementById('stage')!
 const canvas = document.getElementById('scene') as HTMLCanvasElement
 const startup = document.getElementById('startup')!

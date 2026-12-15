@@ -38,7 +38,7 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 8
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
-  let pendingDirection: 'forward' | 'back' | undefined
+  let pendingDirection: 'forward' | 'back' | 'flip' | 'unflip' | undefined
   let animation = 0
   let hasFrame = false
   function publish() {
@@ -63,6 +63,41 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
     const { width, height } = frame
     const header = root.querySelector('header')!.offsetHeight
     const rowsHeight = height - header
+    if (direction === 'flip' || direction === 'unflip') {
+      // Turn only the selected sleeve. Its reverse expands to the full track list.
+      const opening = direction === 'flip'
+      const sleeve = opening ? outgoing : canvas
+      const tracks = opening ? canvas : outgoing
+      function flip(now: number) {
+        const t = motion.matches ? 1 : Math.min(1, (now - start) / 320)
+        const progress = opening ? t : 1 - t
+        const scale = Math.cos(Math.PI * progress)
+        const w = Math.round((scale > 0 ? 276 : width) * Math.abs(scale))
+        frameCtx.drawImage(sleeve, 0, 0)
+        frameCtx.fillStyle = '#141618'
+        frameCtx.fillRect(182, 68, 276, 276)
+        if (w && scale > 0)
+          frameCtx.drawImage(sleeve, 182, 68, 276, 276, (width - w) / 2, 68, w, 276)
+        if (w && scale < 0) {
+          const h = Math.round(276 + (rowsHeight - 276) * Math.abs(scale))
+          frameCtx.drawImage(
+            tracks,
+            0,
+            header,
+            width,
+            rowsHeight,
+            (width - w) / 2,
+            header + Math.round(28 * (1 + scale)),
+            w,
+            h,
+          )
+        }
+        publish()
+        animation = t < 1 ? requestAnimationFrame(flip) : 0
+      }
+      flip(start)
+      return
+    }
     const sign = direction === 'forward' ? 1 : -1
     function slide(now: number) {
       const t = motion.matches ? 1 : Math.min(1, (now - start) / 180)
@@ -118,9 +153,20 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
       painting = false
     }
   }
-  function requestPaint(direction?: 'forward' | 'back') {
+  let custom: ((ctx: CanvasRenderingContext2D) => void) | undefined
+  function requestPaint(direction?: typeof pendingDirection) {
     if (direction) pendingDirection = direction
     revision++
+    if (custom) {
+      directRevision = revision
+      paintedHeader = ''
+      ctx.save()
+      ctx.scale(2, 2)
+      custom(ctx)
+      ctx.restore()
+      updated()
+      return
+    }
     if (native) canvas.requestPaint!()
     else void fallback()
   }
@@ -128,7 +174,7 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
     let painted = -1
     canvas.append(root)
     canvas.addEventListener('paint', () => {
-      if (!native || painted === revision) return
+      if (!native || custom || painted === revision) return
       try {
         ctx.drawElementImage!(root, 0, 0, 640, 480)
         painted = revision
@@ -143,6 +189,9 @@ export function makeLcdSurface(root: HTMLElement, onPaint: () => void) {
   return {
     texture,
     requestPaint,
+    setRenderer(render?: typeof custom) {
+      custom = render
+    },
     paintSelection(list: HTMLElement, track: HTMLElement) {
       if (native || !hasFrame || pendingDirection || paintedHeader !== header.outerHTML) {
         requestPaint()

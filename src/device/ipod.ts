@@ -1,5 +1,6 @@
+import { classic } from '../model'
 import * as T from 'three'
-import { slab, topCenterZ } from './case-geometry'
+import { slab, topCenterZ, body, rearJoint, frontZ } from './case-geometry'
 import { surface, artwork } from './materials'
 import { makeDock } from './dock'
 import { finishRearShell, u2SteelColor } from './rear-shell'
@@ -56,14 +57,56 @@ function makeWheelGrain() {
   tex.needsUpdate = true
   return tex
 }
+// Fine, deterministic variation across the satin aluminium. The soft falloff
+// represents the studio's overhead lighting. Specular highlights move with the case.
+function satinFinish() {
+  const w = 512,
+    h = 864
+  const texture = artwork(w, h, (c) => {
+    const pixels = c.createImageData(w, h)
+    let seed = 32771
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        const grain = ((seed >>> 24) / 255 - 0.5) * 18
+        const rim = Math.max(0, 1 - Math.min(x, y, w - 1 - x, h - 1 - y) / 26)
+        const shade = 248 - (38 * y) / h - (6 * x) / w + grain - 60 * rim * rim
+        const i = 4 * (y * w + x)
+        pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = shade
+        pixels.data[i + 3] = 255
+      }
+    }
+    c.putImageData(pixels, 0, 0)
+  })
+  return texture
+}
 export type Finish = keyof typeof finishes
 export function makeIpod(
   onDisplayPaint: () => void,
   waveColor: (layer: number) => string,
   environment: T.Texture | null,
 ) {
-  const initial = finishes.white
+  const palette = classic
+    ? {
+        white: {
+          face: 0xf1f2f4,
+          wheel: 0xf9faf9,
+          center: 0xf1f2f4,
+          wheelEdge: 0xa1a3a4,
+          centerEdge: 0x999b9e,
+        },
+        black: {
+          face: 0x63646a,
+          wheel: 0x29292b,
+          center: 0x63646a,
+          wheelEdge: 0x151516,
+          centerEdge: 0x171718,
+        },
+      }
+    : finishes
+  const initial = palette.white
   const model = new T.Group()
+  const { width, height, corner, wheelRadius, lcdWidth } = body
   function place(mesh: T.Mesh, x: number, y: number, z: number) {
     mesh.position.set(x, y, z)
     model.add(mesh)
@@ -74,12 +117,27 @@ export function makeIpod(
   steel.envMap = environment
   steel.envMapRotation.set(0.12, 0.035, -0.32)
   steel.envMapIntensity = 1.22
-  const shell = slab(6.1, 10.4, 0.32, 0.695, 0.225, steel, true, 0.275, 0.009)
+  const shell = slab(
+    width,
+    height,
+    corner - 0.225,
+    0.375 - rearJoint,
+    0.225,
+    steel,
+    true,
+    body.backFillet,
+    0.009,
+  )
   const setRearEdition = finishRearShell(shell, steel)
-  place(shell, 0, 0, -0.32)
-  place(slab(6.09, 10.39, 0.531, 0.008, 0.009, surface(0x55585a, 0.7, 0.28)), 0, 0, 0.39)
-  // Satin-finished polycarbonate center button, slightly softer than the mirror-gloss faceplate.
-  const plastic = new T.MeshPhysicalMaterial({
+  place(shell, 0, 0, rearJoint)
+  place(
+    slab(width - 0.01, height - 0.01, corner - 0.014, 0.008, 0.009, surface(0x55585a, 0.7, 0.28)),
+    0,
+    0,
+    0.39,
+  )
+  // Classic uses the same satin finish on the center button as on the face.
+  const centerMaterial = new T.MeshPhysicalMaterial({
     color: initial.center,
     metalness: 0,
     ior: 1.585,
@@ -97,12 +155,12 @@ export function makeIpod(
     clearcoat: 1,
     clearcoatRoughness: 0.03,
   })
-  const sy = 2.56,
-    faceZ = 0.404 + 0.12 + 0.074
+  const sy = classic ? 2.72 : 2.56,
+    faceZ = frontZ
   const outline = new T.Shape()
-  const x = 2.62,
+  const x = lcdWidth / 2 + 0.1,
     y = 2.01,
-    r = 0.09
+    r = classic ? 0.13 : 0.09
   outline.moveTo(-x + r, -y)
   outline.lineTo(x - r, -y)
   outline.quadraticCurveTo(x, -y, x, -y + r)
@@ -116,33 +174,65 @@ export function makeIpod(
     .getPoints(16)
     .slice(0, -1)
     .map((p) => new T.Vector2(p.x, p.y + sy))
+  const bevel = classic ? 0.186 : 0.074
+  const front = classic ? new T.MeshPhysicalMaterial({ color: initial.face }) : faceplateMaterial
+  if (classic) {
+    const grain = makeWheelGrain()
+    front.map = satinFinish()
+    centerMaterial.map = front.map.clone()
+    centerMaterial.map.rotation = -Math.PI / 2
+    centerMaterial.map.center.set(0.5, 0.5)
+    centerMaterial.map.repeat.set(0.86, 0.86)
+    for (const metal of [front, centerMaterial]) {
+      metal.metalness = 0.68
+      metal.envMap = environment
+      metal.envMapIntensity = 1.16
+      metal.roughness = 1
+      metal.roughnessMap = grain
+      metal.bumpMap = grain
+      metal.bumpScale = 0.003
+      metal.clearcoat = 0.06
+      metal.clearcoatRoughness = 0.36
+    }
+  }
   const face = slab(
-    6.09,
-    10.39,
-    0.466,
-    0.12,
-    0.074,
-    faceplateMaterial,
+    width - 0.01,
+    height - 0.01,
+    corner - 0.005 - bevel,
+    0.194 - bevel,
+    bevel,
+    front,
     false,
     0.009,
-    0.074,
+    bevel,
     aperture,
+    classic ? 0.395 : bevel,
   )
-  // The pigmented backing is less visible through the rounded clear edge.
-  // Attenuate only the diffuse color so the hardcoat still catches a bright rim.
-  const normals = face.geometry.getAttribute('normal')
-  const tint = new Float32Array(normals.count * 3)
-  for (let i = 0; i < normals.count; i++) {
-    const edge = 1 - Math.max(0, normals.getZ(i))
-    tint.set([1 - 0.39 * edge, 1 - 0.35 * edge, 1 - 0.32 * edge], i * 3)
+  if (classic) {
+    const pos = face.geometry.getAttribute('position')
+    const uv = new T.BufferAttribute(new Float32Array(pos.count * 2), 2)
+    for (let i = 0; i < pos.count; i++)
+      uv.setXY(i, pos.getX(i) / width + 0.5, pos.getY(i) / height + 0.5)
+    face.geometry.setAttribute('uv', uv)
   }
-  face.geometry.setAttribute('color', new T.BufferAttribute(tint, 3))
+  if (!classic) {
+    // The pigmented backing is less visible through the rounded clear edge.
+    // Attenuate only the diffuse color so the hardcoat still catches a bright rim.
+    const normals = face.geometry.getAttribute('normal')
+    const tint = new Float32Array(normals.count * 3)
+    for (let i = 0; i < normals.count; i++) {
+      const edge = 1 - Math.max(0, normals.getZ(i))
+      tint.set([1 - 0.39 * edge, 1 - 0.35 * edge, 1 - 0.32 * edge], i * 3)
+    }
+    face.geometry.setAttribute('color', new T.BufferAttribute(tint, 3))
+  }
   place(face, 0, 0, 0.404)
   const window = new T.Path()
-  window.moveTo(-2.52, -1.89)
-  window.lineTo(-2.52, 1.89)
-  window.lineTo(2.52, 1.89)
-  window.lineTo(2.52, -1.89)
+  const half = lcdWidth / 2
+  window.moveTo(-half, -half * 0.75)
+  window.lineTo(-half, half * 0.75)
+  window.lineTo(half, half * 0.75)
+  window.lineTo(half, -half * 0.75)
   window.closePath()
   outline.holes.push(window)
   const bezelMaterial = new T.MeshPhysicalMaterial({
@@ -178,8 +268,9 @@ export function makeIpod(
     })
     return place(new T.Mesh(geometry, shade), 0, y, z)
   }
-  const wy = -2.12
-  const outerShadow = contactEdge(2.09, 0.045, wy, 0.599)
+  const wy = classic ? -2.13 : -2.12
+  const ratio = wheelRadius / 2.1
+  const outerShadow = contactEdge(wheelRadius - 0.01, 0.045, wy, 0.599)
   const wheelGrain = makeWheelGrain()
   const wheelEdge = surface(initial.wheelEdge, 0, 0.34),
     wheel = new T.MeshPhysicalMaterial({
@@ -191,8 +282,8 @@ export function makeIpod(
       bumpMap: wheelGrain,
       bumpScale: 0.0012,
     })
-  disc(2.1, wy, 0.596, wheelEdge)
-  const wheelFace = disc(2.074, wy, 0.607, wheel)
+  disc(wheelRadius, wy, 0.596, wheelEdge)
+  const wheelFace = disc(wheelRadius - (classic ? 0.012 : 0.026), wy, 0.607, wheel)
   const printMask = artwork(768, 768, (c) => {
     c.fillStyle = '#000'
     c.fillRect(0, 0, 768, 768)
@@ -233,7 +324,12 @@ export function makeIpod(
     depthWrite: false,
     fog: false,
   })
-  const labels = place(new T.Mesh(new T.PlaneGeometry(4.12, 4.12), whiteInk), 0, wy, 0.618)
+  const labels = place(
+    new T.Mesh(new T.PlaneGeometry(4.12 * ratio, 4.12 * ratio), whiteInk),
+    0,
+    wy,
+    0.618,
+  )
   const rocker = new T.Group()
   rocker.position.set(0, wy, 0.607)
   model.add(rocker)
@@ -255,16 +351,17 @@ export function makeIpod(
     rocker.rotation.set(-tilt.y * 0.004, tilt.x * 0.004, 0)
     // Deepen only the part of the existing seam under the pressed quadrant.
     for (let i = 0; i < shadeColors.count; i++) {
-      const facing = (tilt.x * shadePositions.getX(i) + tilt.y * shadePositions.getY(i)) / 2.1
+      const facing =
+        (tilt.x * shadePositions.getX(i) + tilt.y * shadePositions.getY(i)) / wheelRadius
       shadeColors.setW(i, restingShade[4 * i + 3] * (1 + 2 * Math.max(0, facing)))
     }
     shadeColors.needsUpdate = true
     return true
   }
-  contactEdge(0.757, 0.038, wy, 0.615)
+  contactEdge(0.757 * ratio, 0.038, wy, 0.615)
   const centerEdge = surface(initial.centerEdge)
-  const centerRim = disc(0.763, wy, 0.623, centerEdge)
-  const centerCap = disc(0.737, wy, 0.635, plastic)
+  const centerRim = disc(0.763 * ratio, wy, 0.623, centerEdge)
+  const centerCap = disc(0.737 * ratio, wy, 0.635, centerMaterial)
   let centerDown = false,
     pressDepth = 0,
     releaseAfter = 0
@@ -277,19 +374,22 @@ export function makeIpod(
     centerRim.position.z = 0.623 - 0.009 * pressDepth
     return true
   }
-  const finishMaterials = { face: faceplateMaterial, wheel, wheelEdge, center: plastic, centerEdge }
+  const finishMaterials = { face: front, wheel, wheelEdge, center: centerMaterial, centerEdge }
   const finishColors = (Object.keys(finishMaterials) as (keyof typeof initial)[]).map((key) => ({
     color: finishMaterials[key].color,
-    white: new T.Color(finishes.white[key]),
-    black: new T.Color(finishes.black[key]),
+    white: new T.Color(palette.white[key]),
+    black: new T.Color(palette.black[key]),
     u2: new T.Color(finishes.u2[key]),
   }))
   const standardSteel = new T.Color(steelColor)
   const blackChromeSteel = new T.Color(u2SteelColor)
   const neutralTint = new T.Color(0xffffff)
+  const silverInk = new T.Color(0x909eae)
+  const lightInk = whiteInk.color.clone()
   function setFinishBlend(blend: number) {
     const stage = Math.min(1, blend)
     const eased = T.MathUtils.smootherstep(stage, 0, 1)
+    if (classic) whiteInk.color.lerpColors(silverInk, lightInk, eased)
     for (const { color, white, black, u2 } of finishColors) {
       if (blend <= 1) color.lerpColors(white, black, eased)
       else color.lerpColors(black, u2, T.MathUtils.smootherstep(blend - 1, 0, 1))
@@ -312,7 +412,7 @@ export function makeIpod(
   }
   const { holdParts, toggleHold, updateHold, isLocked, setU2Blend } = addTopControls(place)
   const { group: dock, setFinishBlend: setDockFinish } = makeDock()
-  dock.position.set(0, -5.2, topCenterZ)
+  dock.position.set(0, -height / 2, topCenterZ)
   model.add(dock)
   return {
     model,
@@ -321,7 +421,10 @@ export function makeIpod(
     setFinishBlend,
     showBootScreen: menu.showBootScreen,
     holdParts,
-    toggleHold,
+    toggleHold() {
+      toggleHold()
+      menu.setHold(isLocked())
+    },
     updateHold,
     updateCenterPress,
     updateWheelPress,
@@ -339,7 +442,7 @@ export function makeIpod(
       // Even a tap completed between frames gets a visible downstroke.
       if (down) releaseAfter = performance.now() + 65
     },
-    wheel: { y: wy, z: 0.614, radius: 2.1, centerRadius: 0.763 },
+    wheel: { y: wy, z: 0.614, radius: wheelRadius, centerRadius: 0.763 * ratio },
     get asleep() {
       return menu.asleep
     },

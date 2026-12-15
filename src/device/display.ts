@@ -1,3 +1,6 @@
+import { body as dimensions } from './case-geometry'
+import { coverFlowMenu, makeClassicScreen } from './classic-screen'
+import { classic } from '../model'
 import { makeBullsAndCows } from './bulls-and-cows'
 import { makeSleepTimer } from './sleep-timer'
 import { makeAlarmBanner } from './alarm-banner'
@@ -35,6 +38,12 @@ import '@fontsource/source-sans-3/latin-600.css'
 
 // The reference LCD fits nine menu rows below the title bar.
 export interface Menu {
+  category?: 'album' | 'artist' | 'playlist' | 'track' | 'games'
+  coverFlow?: boolean
+  status?: 'loading' | 'error'
+  albumTitle?: string
+  artwork?: string
+  artist?: string
   name: string
   value?: () => string
   pages?: string[]
@@ -59,6 +68,7 @@ export interface Menu {
 function albums(tracks: Song[]): Menu[] {
   return Array.from(new Set(tracks.map((song) => song.album)), (name) => ({
     name,
+    category: 'album',
     songs: tracks.filter((song) => song.album === name).sort((a, b) => a.track - b.track),
   }))
 }
@@ -83,7 +93,11 @@ function browseBy(
   }
   return [...groups]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([name, songs]) => ({ name, children: children(songs) }))
+    .map(([name, songs]) => ({
+      name,
+      category: field === 'artist' ? 'artist' : undefined,
+      children: children(songs),
+    }))
 }
 
 function createMenus(
@@ -117,6 +131,10 @@ function createMenus(
     },
   }
   const mixes = makeOnTheGo((mix) => {
+    if (classic) {
+      mix.category = 'playlist'
+      search.addPlaylist(mix)
+    }
     playlists.push(mix)
     alarmSounds.push(mix.name)
     setPhotoMusicChoices(playlists.map((entry) => entry.name))
@@ -143,9 +161,11 @@ function createMenus(
     recentlyPlayed.songs = recent
     mostPlayed.songs = most
   }
+  if (classic) for (const playlist of playlists) playlist.category = 'playlist'
   const music: Menu = {
     name: 'Music',
     children: [
+      ...(classic ? [coverFlowMenu(albumMenu)] : []),
       { name: 'Playlists', children: playlists },
       artistMenu,
       albumMenu,
@@ -186,13 +206,12 @@ function createMenus(
     name: 'iPod',
     children: [
       music,
-      photosMenu,
-      videosMenu,
+      ...(classic ? [videosMenu, photosMenu] : [photosMenu, videosMenu]),
       {
         name: 'Extras',
         children: [
           clock,
-          { name: 'Games', children: games },
+          { name: 'Games', category: 'games', children: games },
           contacts.menu,
           calendar.menu,
           { name: 'Notes', children: [{ name: 'A Letter to Steve', pages: letterToSteve }] },
@@ -275,7 +294,12 @@ function createMenus(
       artistMenu.children = browseBy(songs, 'artist', albums)
       genres.children = browseBy(songs, 'genre', (tracks) => browseBy(tracks, 'artist', albums))
       composers.children = browseBy(songs, 'composer', albums)
-      search.setLibrary(songs, artistMenu.children, albumMenu.children)
+      search.setLibrary(
+        songs,
+        artistMenu.children,
+        albumMenu.children,
+        classic ? [...playlists, ...books.children] : [],
+      )
     },
   }
 }
@@ -289,7 +313,7 @@ export function addDisplay(
   waveColor: (layer: number) => string,
 ) {
   const root = document.createElement('div')
-  root.className = 'ipod-lcd'
+  root.className = classic ? 'ipod-lcd classic' : 'ipod-lcd'
   const header = document.createElement('header')
   const title = document.createElement('span'),
     battery = document.createElement('i')
@@ -311,6 +335,7 @@ export function addDisplay(
   body.append(list, track)
   root.append(header, body)
   const lcd = makeLcdSurface(root, onPaint)
+  const classicScreen = classic ? makeClassicScreen(lcd, title, state) : undefined
   const display = new T.MeshPhysicalMaterial({
     color: 0x050608,
     emissive: 0xffffff,
@@ -321,7 +346,10 @@ export function addDisplay(
     clearcoat: faceplate.clearcoat,
     clearcoatRoughness: faceplate.clearcoatRoughness,
   })
-  const screen = new T.Mesh(new T.PlaneGeometry(5.04, 3.78), display)
+  const screen = new T.Mesh(
+    new T.PlaneGeometry(dimensions.lcdWidth, dimensions.lcdWidth * 0.75),
+    display,
+  )
   place(screen, 0, sy, faceZ)
   let bootTexture: T.CanvasTexture | undefined
   let bootTimeout: number | undefined
@@ -506,6 +534,15 @@ export function addDisplay(
     return apple.signedIn ? apple : player
   }
   function switchSource() {
+    classicScreen?.reset()
+    if (classic) {
+      const groups = apple.signedIn
+        ? apple.music.children!.filter((entry) => !entry.coverFlow && entry !== search.menu)
+        : undefined
+      search.useCollections(groups)
+      if (groups && !apple.music.children!.includes(search.menu))
+        apple.music.children!.push(search.menu)
+    }
     if (player.active && !player.paused) player.toggle()
     player.resetBar()
     player.applySettings()
@@ -569,6 +606,7 @@ export function addDisplay(
   function sleep() {
     if (asleep) return
     endBoot()
+    classicScreen?.stop()
     asleep = true
     sleepTimer.cancel()
     clearTimeout(lightTimer)
@@ -620,7 +658,7 @@ export function addDisplay(
       <img alt="jeantimex’s GitHub avatar" width="104" height="104">
       <div><h2>iPod 3D</h2><p>By jeantimex</p></div>
     </div>
-    <p>A tribute to the 2005 iPod, modeled in code with Three.js. Spin the click wheel to browse your music and play a song.</p>
+    <p>A tribute to the ${classic ? '2007 iPod classic' : '2005 iPod'}, modeled in code with Three.js. Spin the click wheel to browse your music and play a song.</p>
     <p class="lcd-about-release">Released <time datetime="2026-12-06">December 6, 2026</time><br>
       Built <time datetime="${__BUILD_TIMESTAMP__}"></time></p>
   `
@@ -661,6 +699,7 @@ export function addDisplay(
   function refresh(direction?: 'forward' | 'back', selectionChanged = false) {
     if (asleep || bootTexture) return
     const page = current()
+    classicScreen?.stop()
     const showingVideo = page.menu === nowPlaying && apple.playingVideo && !lock.active
     apple.updateVideo(showingVideo)
     if (page.menu === topRated) {
@@ -730,7 +769,20 @@ export function addDisplay(
     }
     const onClock = menu === clock
     list.classList.toggle('lcd-clocks', onClock)
-    const visibleRows = onClock ? 4 : 9
+    const flowBack = classic && history.at(-2)?.menu.coverFlow === true && menu.category === 'album'
+    const firstChild = menu.children?.[0]
+    const detailed =
+      classic &&
+      menu !== rootMenu &&
+      !menu.coverFlow &&
+      !firstChild?.action &&
+      (firstChild?.category === 'album' ||
+        firstChild?.category === 'playlist' ||
+        firstChild?.category === 'track' ||
+        (!!firstChild?.book && !menu.book) ||
+        !!menu.songs?.length ||
+        menu === search.results)
+    const visibleRows = onClock ? 4 : flowBack ? 7 : detailed ? 5 : 9
     window.clearTimeout(clockTimer)
     const now = settings.now()
     if (onClock) clockTimer = window.setTimeout(refresh, 60000 - (now.getTime() % 60000))
@@ -770,7 +822,9 @@ export function addDisplay(
       return
     }
     if (!search.panel.hidden) {
-      announce.textContent = search.render()
+      announce.textContent = classic
+        ? [settings.label('Search'), search.render()].join(', ')
+        : search.render()
       lcd.requestPaint(direction)
       return
     }
@@ -778,6 +832,33 @@ export function addDisplay(
       title.textContent = calendar.render()
       announce.textContent = calendar.dateLabel
       lcd.requestPaint(direction)
+      return
+    }
+    if (classicScreen && menu === about && !page.index) {
+      const info: [string, string][] = apple.signedIn
+        ? [['Music', 'Apple Music']]
+        : [
+            [settings.label('Songs'), String(songMenu.songs?.length ?? 0)],
+            [
+              settings.label('Albums'),
+              String(musicEntries.find((entry) => entry.name === 'Albums')?.children?.length ?? 0),
+            ],
+            [
+              settings.label('Videos'),
+              String(
+                videos.menu.children?.reduce(
+                  (n, entry) => n + (entry.children?.filter((item) => item.video).length ?? 0),
+                  0,
+                ),
+              ),
+            ],
+          ]
+      info.push(
+        [settings.label('Photos'), String(photos.entries.length)],
+        [settings.label('About'), '1 / 2  ›'],
+      )
+      announce.textContent = info.flat().join(', ')
+      classicScreen.deviceInfo(info, direction)
       return
     }
     if (body.hidden) {
@@ -889,6 +970,93 @@ export function addDisplay(
       list.append(message)
     }
     announce.textContent = [name, items[index]].filter(Boolean).join(', ')
+    if (classicScreen && firstChild?.status) {
+      classicScreen.status(firstChild.name, firstChild.status, direction)
+      return
+    }
+    if (classicScreen && items.length && (detailed || flowBack)) {
+      if (flowBack) title.textContent = 'Cover Flow'
+      classicScreen.libraryList(
+        menu,
+        index,
+        page.first,
+        visibleRows,
+        flowBack,
+        direction,
+        flashed?.menu === menu && flashed.index === index,
+        settings,
+      )
+      return
+    }
+    if (classicScreen && items.length && menu.children) {
+      const library = apple.signedIn ? apple.music : music
+      const albums = library.children!.find((entry) => entry.name === 'Albums')
+      if (menu.coverFlow && !menu.children[index].action) {
+        classicScreen.flow(menu.children, index, direction)
+        return
+      }
+      if (
+        menu === settingsMenu ||
+        menu === apple.account ||
+        menu.category === 'games' ||
+        menu === rootMenu ||
+        menu === library ||
+        menu === videos.menu ||
+        menu === apple.videos ||
+        menu === photos.menu ||
+        menu === rootMenu.children?.find((entry) => entry.name === 'Extras')
+      ) {
+        if (menu === library || menu.children[index] === library) albums?.prepare?.()
+        let previews = albums?.children ?? []
+        const selected = menu.children[index]
+        const videoMenu = apple.signedIn ? apple.videos : videos.menu
+        if (selected === videoMenu || menu === videoMenu) {
+          const categories = selected === videoMenu ? videoMenu.children! : [selected]
+          const covers = new Set<string>()
+          for (const category of categories) {
+            if (category.name !== 'Music Videos') continue
+            category.prepare?.()
+            const local = apple.signedIn
+              ? undefined
+              : new Map(songMenu.songs?.map((song) => [song.title, song.cover]))
+            for (const clip of category.children ?? []) {
+              const file = local?.get(clip.name)
+              const url = clip.artwork ?? (file && import.meta.env.BASE_URL + file)
+              if (url) covers.add(url)
+            }
+          }
+          previews = Array.from(covers, (artwork) => ({ name: 'Music Videos', artwork }))
+        }
+        if (menu.children[index] === nowPlaying) {
+          const song = apple.signedIn ? apple.display : player.currentSong
+          previews = song
+            ? [
+                {
+                  name: song.title,
+                  artist: song.artist,
+                  artwork: apple.signedIn ? song.cover : import.meta.env.BASE_URL + song.cover,
+                },
+              ]
+            : []
+        }
+        classicScreen.split(
+          menu === settingsMenu
+            ? 'settings'
+            : menu === apple.account
+              ? 'account'
+              : menu.category === 'games'
+                ? 'games'
+                : 'menu',
+          menu.children,
+          index,
+          page.first,
+          previews,
+          settings,
+          direction,
+        )
+        return
+      }
+    }
     if (selectionChanged && !onClock && items.length) lcd.paintSelection(list, track)
     else lcd.requestPaint(direction)
   }
@@ -1052,6 +1220,11 @@ export function addDisplay(
   }
   return {
     screen,
+    setHold(locked: boolean) {
+      if (!classic) return
+      state.dataset.hold = String(locked)
+      if (!asleep && !bootTexture) lcd.requestPaint()
+    },
     videoLayer: apple.video,
     sleep,
     wakeFromSleep,
@@ -1063,10 +1236,38 @@ export function addDisplay(
     centerHoldAction() {
       const page = current()
       const { menu, index } = page
-      const song = menu.songs?.[index] ?? search.song(menu.children?.[index])
+      const now = classic && menu === nowPlaying && !apple.signedIn ? player.currentSong : undefined
+      const song = now ?? menu.songs?.[index] ?? search.song(menu.children?.[index])
       if (lock.active || !song) return
       return () => {
         if (lock.active || current() !== page || page.index !== index) return
+        if (now) {
+          const tracks = songMenu.songs ?? []
+          const album = albums(tracks).find((entry) => entry.name === now.album)
+          const artist = musicEntries
+            .find((entry) => entry.name === 'Artists')
+            ?.children?.find((entry) => entry.name === now.artist)
+          const options: Menu[] = []
+          if (album) options.push({ songs: album.songs, name: 'Browse Album', heading: album.name })
+          if (artist)
+            options.push({ children: artist.children, name: 'Browse Artist', heading: artist.name })
+          options.push(
+            {
+              name: 'Add to On-The-Go',
+              action() {
+                onTheGo.songs!.push(now)
+                persistOnTheGo()
+                return 'back'
+              },
+            },
+            { name: 'Cancel', action: () => 'back' },
+          )
+          wake()
+          tick()
+          enter({ name: now.title, children: options })
+          refresh('forward')
+          return
+        }
         const songs = onTheGo.songs!
         if (menu === onTheGo) {
           songs.splice(index, 1)
@@ -1183,6 +1384,7 @@ export function addDisplay(
         return
       }
       if (history.some((entry) => entry.menu === voiceMemos.menu)) return step(delta)
+      if (current().menu.coverFlow) return step(delta)
       if (playback().active) playback().skip(delta)
       else step(delta)
     },
@@ -1208,6 +1410,12 @@ export function addDisplay(
       }
       const page = current()
       const child = page.menu.children?.[page.index]
+      if (classic && page.menu === about) {
+        page.index = 1 - page.index
+        tick()
+        refresh()
+        return
+      }
       if (apple.signedIn && apple.play(child)) return
       if (child?.book && !child.children) return playBook(child)
       if (page.menu === calendar.month) {
@@ -1261,7 +1469,10 @@ export function addDisplay(
       if (page.menu === search.menu) {
         tick()
         const done = search.press()
-        if (done) history.push({ menu: search.results, index: 0, first: 0 })
+        if (done) {
+          if (classic) history.pop()
+          history.push({ menu: search.results, index: 0, first: 0 })
+        }
         refresh(done ? 'forward' : undefined)
         return
       }
@@ -1352,6 +1563,12 @@ export function addDisplay(
       if (lock.active) {
         lock.back()
         refresh(lock.active ? undefined : 'back')
+        return
+      }
+      if (classic && current().menu === search.menu && search.results.children?.length) {
+        tick()
+        history[history.length - 1] = { menu: search.results, index: 0, first: 0 }
+        refresh('forward')
         return
       }
       if (activeGame()?.back?.()) {

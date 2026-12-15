@@ -1,23 +1,28 @@
 ﻿import type { Menu } from './display'
 import type { Song } from './library'
+import { classic } from '../model'
 
 const keys = [...'abcdefghijklmnopqrstuvwxyz0123456789', '←', 'DONE']
 const fold = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
 
 export function makeMusicSearch(translate: (text: string) => string = (text) => text) {
   const results: Menu = { name: 'Search', children: [] }
+  let collections: Menu[] | undefined
+  let remoteRows: Menu[][] = []
   const menu: Menu = {
     name: 'Search',
     children: [],
     prepare() {
       query = ''
       cursor = 0
+      collections?.forEach((group) => group.prepare?.())
       filter()
     },
   }
   let query = '',
     cursor = 0
   let entries: { text: string; item: Menu }[] = []
+  let localEntries: typeof entries = []
   const tracks = new Map<Menu, Song>()
   const panel = document.createElement('section')
   panel.className = 'lcd-search'
@@ -43,10 +48,22 @@ export function makeMusicSearch(translate: (text: string) => string = (text) => 
     preview.replaceChildren()
     for (const item of results.children.slice(0, 6)) {
       const row = document.createElement('div')
-      row.textContent = item.name
+      const icon =
+        item.category === 'album'
+          ? '▣'
+          : item.category === 'playlist'
+            ? '☷'
+            : item.category === 'artist'
+              ? '♬'
+              : '♪'
+      row.textContent = classic ? icon + '  ' + item.name : item.name
       preview.append(row)
     }
-    if (term && !results.children.length) preview.textContent = translate('No results')
+    if (!results.children.length) {
+      const status = collections?.find((group) => group.children?.[0]?.action)?.children?.[0]
+      if (status) preview.textContent = status.name
+      else if (term) preview.textContent = translate('No results')
+    }
     // Keep the end of a long query and the insertion caret visible in both LCD renderers.
     field.textContent = query
   }
@@ -54,14 +71,28 @@ export function makeMusicSearch(translate: (text: string) => string = (text) => 
     menu,
     results,
     panel,
-    setLibrary(songs: Song[], artists: Menu[], albums: Menu[]) {
+    useCollections(groups?: Menu[]) {
+      collections = groups
+      remoteRows = []
+      entries = groups ? [] : localEntries
+      query = ''
+      filter()
+    },
+    addPlaylist(item: Menu) {
+      localEntries.push({ item, text: fold(item.name) })
+    },
+    setLibrary(songs: Song[], artists: Menu[], albums: Menu[], extras: Menu[] = []) {
       tracks.clear()
       const titles = songs.map((song) => {
-        const item = { name: song.title }
+        const item: Menu = { name: song.title, category: 'track', artist: song.artist }
         tracks.set(item, song)
         return item
       })
-      entries = [...titles, ...artists, ...albums].map((item) => ({ text: fold(item.name), item }))
+      localEntries = [...titles, ...artists, ...albums, ...extras].map((item) => ({
+        text: fold(item.name),
+        item,
+      }))
+      if (!collections) entries = localEntries
       filter()
     },
     song(item?: Menu) {
@@ -85,6 +116,14 @@ export function makeMusicSearch(translate: (text: string) => string = (text) => 
       return false
     },
     render() {
+      if (collections?.some((group, i) => group.children !== remoteRows[i])) {
+        remoteRows = collections.map((group) => group.children ?? [])
+        entries = remoteRows
+          .flat()
+          .filter((item) => !item.action)
+          .map((item) => ({ text: fold(item.name), item }))
+        filter()
+      }
       buttons.forEach((button, i) => {
         button.classList.toggle('active', i === cursor)
         if (keys[i] === 'DONE') button.textContent = translate('Done')

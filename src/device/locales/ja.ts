@@ -2,6 +2,9 @@ import type en from './en'
 
 const ja: Record<keyof typeof en, string> = {
   iPod: 'iPod',
+  'Browse Album': 'アルバムを見る',
+  'Browse Artist': 'アーティストを見る',
+  'Add to On-The-Go': 'On-The-Go に追加',
   '1A2B': '1A2B',
   'San Jose': 'サンノゼ',
   Sydney: 'シドニー',

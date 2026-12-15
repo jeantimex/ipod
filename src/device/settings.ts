@@ -283,6 +283,10 @@ export function makeSettings(root: Menu, menu: Menu, about: Menu) {
     get shuffle() {
       return saved.Shuffle ?? 'Off'
     },
+    setShuffle(value: 'Off' | 'Songs' | 'Albums') {
+      saved.Shuffle = value
+      persist()
+    },
     get repeat() {
       return saved.Repeat ?? 'Off'
     },

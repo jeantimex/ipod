@@ -742,3 +742,201 @@
   border-radius: 50%;
   background: currentColor;
 }
+
+/* Classic uses a left-aligned title and reserves the right hand end for status. */
+.classic header {
+  padding: 0 142px 0 12px;
+  font:
+    bold 27px/40px Arial,
+    sans-serif;
+  height: 40px;
+  text-align: left;
+  color: #111;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  background: linear-gradient(#fff, #e6e7e8 48%, #b1b6ba 90%, #91969a);
+}
+.classic header i {
+  top: 9px;
+  right: 20px;
+  width: 39px;
+  height: 20px;
+}
+.classic .lcd-play-state {
+  left: auto;
+  right: 70px;
+  top: 7px;
+  width: 23px;
+}
+.classic .lcd-sleep-indicator {
+  left: auto;
+  right: 123px;
+}
+.classic header:has(.lcd-play-state[data-hold='true'])::after {
+  position: absolute;
+  content: '';
+  right: 102px;
+  top: 7px;
+  width: 15px;
+  height: 20px;
+  border: 3px solid #51575e;
+  border-bottom-width: 13px;
+  border-radius: 9px 9px 1px 1px;
+}
+.classic .lcd-playing:not([data-mode='artwork']):not([data-mode='lyrics']) {
+  position: relative;
+  padding: 0;
+  height: 440px;
+  background: white;
+  font-family: Arial, sans-serif;
+  color: #101010;
+}
+.classic .lcd-playing:not([data-mode='artwork']) .lcd-record img:first-child,
+.lcd-playing[data-mode='artwork'] .classic-record {
+  display: none;
+}
+.classic .lcd-playing[data-mode='artwork'] .lcd-record {
+  height: 440px;
+}
+.classic .lcd-playing:not([data-mode='artwork']) .lcd-record {
+  position: absolute;
+  top: 28px;
+  left: 20px;
+  right: 12px;
+  height: 292px;
+}
+.lcd-record .classic-record {
+  flex: none;
+  width: 276px;
+  height: 354px;
+  margin-bottom: -62px;
+}
+.classic-record:not([src]) {
+  visibility: hidden;
+}
+.classic .lcd-credits {
+  gap: 6px;
+  margin-left: 20px;
+  color: #505050;
+  font-size: 25px;
+  min-width: 0;
+  padding-bottom: 28px;
+}
+.classic .lcd-credits strong {
+  font-size: 31px;
+  color: #111;
+}
+.classic .lcd-credits > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.classic .lcd-score {
+  height: 30px;
+  letter-spacing: 3px;
+}
+.classic .lcd-counter {
+  display: contents;
+}
+.classic .lcd-track-count {
+  position: absolute;
+  left: 316px;
+  right: 10px;
+  top: 226px;
+  font-size: 25px;
+  line-height: 30px;
+}
+.classic .lcd-play-modes {
+  position: absolute;
+  right: 16px;
+  top: 2px;
+  color: #444;
+}
+.classic .lcd-play-modes i {
+  width: 37px;
+  height: 37px;
+}
+.classic .lcd-playing .lcd-level {
+  position: absolute;
+  top: 372px;
+  left: 116px;
+  right: 116px;
+  margin: 0;
+  height: 30px;
+  background: linear-gradient(#ddd, #fafafa 45%, #dbdbdb 55%, #eee);
+  box-shadow: 0 6px 8px #0001;
+}
+.classic .lcd-playing .lcd-level > div {
+  background: linear-gradient(#a7d8fe, #64b9ff 47%, #3597f4 53%, #77bdff);
+}
+.classic .lcd-times {
+  position: absolute;
+  top: 372px;
+  left: 6px;
+  right: 6px;
+  margin: 0;
+  font-size: 25px;
+  line-height: 32px;
+}
+.classic .lcd-times span {
+  width: 104px;
+  text-align: center;
+}
+.classic .lcd-playing[data-mode='seek'] .lcd-level > div::after {
+  top: 2px;
+  right: -12px;
+  bottom: auto;
+  width: 21px;
+  height: 21px;
+  transform: rotate(45deg);
+  border-radius: 1px;
+  background: linear-gradient(135deg, #fafcff, #547bac);
+}
+.classic .lcd-playing[data-mode='volume'] .lcd-level {
+  left: 78px;
+  right: 78px;
+}
+.classic .lcd-playing[data-mode='volume'] .lcd-level::before,
+.classic .lcd-playing[data-mode='volume'] .lcd-level::after {
+  content: '';
+  position: absolute;
+  left: -45px;
+  width: 26px;
+  height: 28px;
+  background: #444;
+  clip-path: polygon(0 35%, 36% 35%, 92% 0, 92% 100%, 36% 65%, 0 65%);
+}
+.classic .lcd-playing[data-mode='volume'] .lcd-level::after {
+  left: auto;
+  right: -50px;
+  top: 0;
+  transform: scale(1.4);
+}
+.classic .lcd-playing[data-mode='rating'] .lcd-rating,
+.classic .lcd-shuffle-picker:not(:empty) {
+  position: absolute;
+  top: 360px;
+  width: 100%;
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.classic .lcd-shuffle-picker span {
+  font-size: 26px;
+  padding: 7px 20px;
+  border-radius: 8px;
+}
+.classic .lcd-playing[data-mode='shuffle'] :is(.lcd-level, .lcd-times) {
+  display: none;
+}
+.classic .lcd-menu-body {
+  height: 440px;
+  background: white;
+  color: #101114;
+}
+.classic .lcd-menu-list:not(.lcd-clocks) {
+  font-family: Arial, sans-serif;
+  font-size: 29px;
+}

@@ -2,6 +2,9 @@ import type en from './en'
 
 const es: Record<keyof typeof en, string> = {
   iPod: 'iPod',
+  'Browse Album': 'Explorar álbum',
+  'Browse Artist': 'Explorar artista',
+  'Add to On-The-Go': 'Añadir a On-The-Go',
   '1A2B': '1A2B',
   'San Jose': 'San José',
   Sydney: 'Sídney',

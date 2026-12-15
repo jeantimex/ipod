@@ -1,3 +1,4 @@
+import { classic } from '../model'
 import * as T from 'three'
 import { cutDockFace } from './dock'
 // Estimated from iFixit guide 604, step 1, scaled to the 61 mm case width.
@@ -10,8 +11,32 @@ export const holdDimensions = {
   travel: 2,
   depth: 0.55,
 }
+// Apple iPod classic (2007) 80 GB. Enclosure in cm, excluding the buttons.
+// Corner and wheel radii estimated from Apple's 374 x 627 px front silhouette
+// https://cdsassets.apple.com/live/7WUAS350/images/ipod/ipod-classic/ipod-6th-classic-gen.png
+export const body = classic
+  ? {
+      width: 6.18,
+      height: 10.35,
+      thickness: 1.05,
+      corner: 0.61,
+      backFillet: 0.208,
+      wheelRadius: 1.91,
+      lcdWidth: 5.08,
+    }
+  : {
+      width: 6.1,
+      height: 10.4,
+      thickness: 1.193,
+      corner: 0.545,
+      backFillet: 0.275,
+      wheelRadius: 2.1,
+      lcdWidth: 5.04,
+    }
+export const frontZ = 0.598
+export const rearJoint = frontZ - body.thickness + body.backFillet
 // Midline of the flat steel top, between its rear and front fillets.
-export const topCenterZ = (-0.32 + 0.375) / 2
+export const topCenterZ = (rearJoint + 0.375) / 2
 export const holdX = -1.7
 export const jackX = 2.26,
   jackRadius = 0.24
@@ -44,7 +69,7 @@ function cutTopOpenings(geometry: T.BufferGeometry, topFace: number) {
           nx = Math.cos(angle),
           ny = Math.sin(angle)
         const x = holdX + (side === 0 ? halfStraight : -halfStraight) + radius * nx
-        const y = -(topCenterZ + 0.32) + radius * ny
+        const y = -(topCenterZ - rearJoint) + radius * ny
         loop.push(vertices.length / 3)
         vertices.push(x, top - drop / 10, -y)
         outline.push(new T.Vector2(x, y))
@@ -59,7 +84,7 @@ function cutTopOpenings(geometry: T.BufferGeometry, topFace: number) {
   for (let i = 0; i < 96; i++) {
     const angle = (2 * Math.PI * i) / 96
     const x = jackX + jackRadius * Math.cos(angle),
-      z = topCenterZ + 0.32 + jackRadius * Math.sin(angle)
+      z = topCenterZ - rearJoint + jackRadius * Math.sin(angle)
     jackOutline.push(new T.Vector2(x, -z))
     jackIndices.push(vertices.length / 3)
     vertices.push(x, top, z)
@@ -99,6 +124,7 @@ export function slab(
   backBevel = bevel,
   frontBevel = bevel,
   frontOpening?: T.Vector2[],
+  shoulder = frontBevel,
 ) {
   const positions: number[] = []
   const normals: number[] = []
@@ -119,9 +145,10 @@ export function slab(
     const radial = Math.cos(angle),
       vertical = Math.sin(angle)
     const exponent = holdPocket && angle < 0 ? 2 / 2.45 : 1
-    const radius = r + bevel - fillet * (1 - radial ** exponent)
+    const horizontal = angle > 0 ? shoulder : fillet
+    const radius = r + bevel - horizontal * (1 - radial ** exponent)
     const z = baseZ + fillet * Math.sign(vertical) * Math.abs(vertical) ** exponent
-    const nr = radial ** (2 - exponent),
+    const nr = radial ** (2 - exponent) * (fillet / horizontal),
       nz = Math.sign(vertical) * Math.abs(vertical) ** (2 - exponent)
     const length = Math.hypot(nr, nz)
     for (let corner = 0; corner < 4; corner++) {

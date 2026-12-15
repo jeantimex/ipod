@@ -1,4 +1,6 @@
 import { makeLyrics } from './lyrics'
+import { classic } from '../model'
+import { classicRecord } from './classic-screen'
 import { readPreference, savePreference } from '../preferences'
 import type { Song } from './library'
 import type { MusicSpectrum } from './music-spectrum'
@@ -68,7 +70,9 @@ export function makeMusicPlayer(
   let position = -1
   let error = ''
   let rating = 0
-  let mode: 'progress' | 'volume' | 'seek' | 'artwork' | 'rating' | 'lyrics' = 'progress'
+  let mode: 'progress' | 'volume' | 'seek' | 'artwork' | 'rating' | 'lyrics' | 'shuffle' =
+    'progress'
+  const shuffleOptions = ['Off', 'Songs', 'Albums'] as const
   let restoreTimer: number | undefined
   let paintedSecond = -1
   const panel = document.createElement('section')
@@ -79,6 +83,14 @@ export function makeMusicPlayer(
     <div class="lcd-rating" role="img"></div>
     <div class="lcd-times"><span></span><span></span></div>`
   const stars = panel.querySelector<HTMLElement>('.lcd-rating')!
+  const shufflePicker = document.createElement('div')
+  shufflePicker.className = 'lcd-shuffle-picker'
+  const score = document.createElement('span')
+  score.className = 'lcd-score'
+  if (classic) {
+    panel.querySelector('.lcd-credits')!.append(score)
+    panel.append(shufflePicker)
+  }
   for (let i = 0; i < 5; i++) stars.append(document.createElement('span'))
   const lyrics = makeLyrics(
     () => audio.currentTime,
@@ -88,6 +100,7 @@ export function makeMusicPlayer(
   )
   panel.append(lyrics.panel)
   const cover = panel.querySelector('img')!
+  const updateRecord = classic ? classicRecord(cover, onChange) : undefined
 
   cover.onload = onChange
   cover.onerror = () => {
@@ -264,6 +277,9 @@ export function makeMusicPlayer(
     get volume() {
       return Math.min(audio.volume, settings.volumeLimit)
     },
+    get currentSong() {
+      return queue[position]
+    },
     get active() {
       return position >= 0
     },
@@ -277,6 +293,8 @@ export function makeMusicPlayer(
     },
     render(remote?: ReturnType<typeof makeAppleMusic>['display']) {
       if (remote) {
+        score.textContent = ''
+        shufflePicker.replaceChildren()
         track.textContent = remote.title
         performer.textContent = remote.artist ?? ''
         record.textContent = remote.album ?? ''
@@ -287,6 +305,7 @@ export function makeMusicPlayer(
           cover.src = remote.cover
         }
         if (!remote.cover) cover.removeAttribute('src')
+        updateRecord?.()
         panel.dataset.mode = remote.seeking
           ? 'seek'
           : remote.volume !== undefined
@@ -303,6 +322,7 @@ export function makeMusicPlayer(
       const song = queue[position]
       const artwork = import.meta.env.BASE_URL + song.cover
       if (cover.getAttribute('src') !== artwork) cover.src = artwork
+      updateRecord?.()
       record.textContent = song.album
       const chapter = chapterIndex(song)
       track.textContent = song.chapters?.[chapter]?.title ?? song.title
@@ -325,6 +345,18 @@ export function makeMusicPlayer(
       paintedSecond = Math.floor(audio.currentTime)
       panel.dataset.duration = String(audio.duration)
       panel.dataset.mode = mode
+      if (classic) {
+        score.textContent = '★'.repeat(rating)
+        shufflePicker.replaceChildren()
+        if (mode === 'shuffle') {
+          for (const option of shuffleOptions) {
+            const item = document.createElement('span')
+            item.textContent = settings.label(option)
+            item.classList.toggle('selected', settings.shuffle === option)
+            shufflePicker.append(item)
+          }
+        }
+      }
       if (mode === 'lyrics') lyrics.render()
       if (mode === 'rating') {
         Array.from(stars.children).forEach((star, i) => {
@@ -416,10 +448,11 @@ export function makeMusicPlayer(
     nextDisplayMode() {
       clearTimeout(restoreTimer)
       const path = queue[position].lyrics
-      if (mode === 'rating' && path) {
+      if (classic && mode === 'rating') mode = 'shuffle'
+      else if ((mode === 'rating' || mode === 'shuffle') && path) {
         mode = 'lyrics'
         void lyrics.open(path)
-      } else if (mode === 'lyrics' || mode === 'rating') resetBar()
+      } else if (mode === 'lyrics' || mode === 'rating' || mode === 'shuffle') resetBar()
       else if (mode === 'seek') mode = cover.naturalWidth ? 'artwork' : 'rating'
       else mode = mode === 'artwork' ? 'rating' : 'seek'
       onChange()
@@ -427,6 +460,13 @@ export function makeMusicPlayer(
     resetBar,
     turn(delta: number) {
       if (mode === 'lyrics') return lyrics.turn(delta)
+      if (mode === 'shuffle') {
+        const index = shuffleOptions.findIndex((option) => option === settings.shuffle)
+        settings.setShuffle(shuffleOptions[Math.max(0, Math.min(2, index + delta))])
+        applySettings()
+        onChange()
+        return
+      }
       if (mode === 'rating') {
         const next = Math.max(0, Math.min(5, rating + delta))
         if (next !== rating) {

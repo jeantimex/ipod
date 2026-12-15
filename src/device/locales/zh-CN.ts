@@ -4,6 +4,9 @@ import type en from './en'
 const zhCN: Record<keyof typeof en, string> = {
   iPod: 'iPod',
   Music: '音乐',
+  'Browse Album': '浏览专辑',
+  'Browse Artist': '浏览艺人',
+  'Add to On-The-Go': '加入 On-The-Go',
   Photos: '照片',
   Videos: '视频',
   Extras: '附加功能',

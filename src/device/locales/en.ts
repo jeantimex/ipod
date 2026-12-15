@@ -2,6 +2,9 @@
 const en = {
   iPod: 'iPod',
   Music: 'Music',
+  'Browse Album': 'Browse Album',
+  'Browse Artist': 'Browse Artist',
+  'Add to On-The-Go': 'Add to On-The-Go',
   Photos: 'Photos',
   Videos: 'Videos',
   Extras: 'Extras',

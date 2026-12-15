@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { surface, artwork, type PlaceMesh } from './materials'
-import { jackRadius, jackX, holdDimensions, holdX, topCenterZ, slab } from './case-geometry'
+import { body, jackRadius, jackX, holdDimensions, holdX, topCenterZ, slab } from './case-geometry'
 export function addTopControls(place: PlaceMesh) {
   // Trace the fitted collar down into the bore. The mouth is scaled from the
   // installed jack in iFixit guide 604; concealed dimensions are approximate.
@@ -19,7 +19,7 @@ export function addTopControls(place: PlaceMesh) {
     collarSection.map(([r, y]) => new T.Vector2(r, y)),
     128,
   )
-  place(new T.Mesh(collar, surface(0xd8dade, 1, 0.13)), jackX, 5.2, topCenterZ)
+  place(new T.Mesh(collar, surface(0xd8dade, 1, 0.13)), jackX, body.height / 2, topCenterZ)
 
   // Vertex tint approximates the light loss inside the narrow socket under IBL.
   const boreSection = [
@@ -46,7 +46,7 @@ export function addTopControls(place: PlaceMesh) {
       new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.12, roughness: 0.64 }),
     ),
     jackX,
-    5.2,
+    body.height / 2,
     topCenterZ,
   )
 
@@ -73,7 +73,7 @@ export function addTopControls(place: PlaceMesh) {
   tongue.computeVertexNormals()
   const contactMaterial = surface(0xc2a062, 0.94, 0.28)
   contactMaterial.side = T.DoubleSide
-  place(new T.Mesh(tongue, contactMaterial), jackX, 5.2, topCenterZ)
+  place(new T.Mesh(tongue, contactMaterial), jackX, body.height / 2, topCenterZ)
   function topMark(
     x: number,
     width: number,
@@ -90,7 +90,7 @@ export function addTopControls(place: PlaceMesh) {
     })
     const mesh = new T.Mesh(new T.PlaneGeometry(width, height), ink)
     mesh.rotation.x = -Math.PI / 2
-    place(mesh, x, 5.201, topCenterZ)
+    place(mesh, x, body.height / 2 + 0.001, topCenterZ)
   }
   topMark(-0.75, 0.49, 0.245, (c) => {
     c.fillStyle = '#8a8984'
@@ -143,7 +143,15 @@ export function addTopControls(place: PlaceMesh) {
     part.rotation.x = -Math.PI / 2
     return place(part, x, top - thickness / 10 - edge, topCenterZ)
   }
-  const pocketFloor = holdPart(12.75, 3.25, 0.2, 0.004, surface(0x464440, 0, 0.54), holdX, 5.149)
+  const pocketFloor = holdPart(
+    12.75,
+    3.25,
+    0.2,
+    0.004,
+    surface(0x464440, 0, 0.54),
+    holdX,
+    body.height / 2 - 0.051,
+  )
   const standardCapColor = new T.Color(0xc8cacd)
   const u2CapColor = new T.Color(0x36393f)
   const capMaterial = surface(standardCapColor, 0.96, 0.34)
@@ -155,7 +163,7 @@ export function addTopControls(place: PlaceMesh) {
     0.022,
     capMaterial,
     holdX - throwDistance / 2,
-    5.225,
+    body.height / 2 + 0.025,
   )
   const orangeFlag = new T.Color(0xcf4118)
   const redFlag = new T.Color(0xc8102e)
@@ -165,7 +173,15 @@ export function addTopControls(place: PlaceMesh) {
     ior: 1.52,
     roughness: 0.34,
   })
-  const flag = holdPart(4.4, 3.15, 0.15, 0.006, flagMaterial, holdX - 0.417, 5.164)
+  const flag = holdPart(
+    4.4,
+    3.15,
+    0.15,
+    0.006,
+    flagMaterial,
+    holdX - 0.417,
+    body.height / 2 - 0.036,
+  )
   flag.visible = false
   let locked = false
   let travel = 0

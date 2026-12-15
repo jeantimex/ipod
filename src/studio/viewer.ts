@@ -1,3 +1,4 @@
+import { classic } from '../model'
 import { hasSavedIpodState, readPreference, savePreference } from '../preferences'
 import { makeFloorReflection } from './floor-reflection'
 import { makeWaves } from '../waves/waves'
@@ -34,6 +35,7 @@ export function startViewer(
       audioSettled = true
       viewDirty = true
     })
+  let viewDirty = true
   let displayReady = false
   let reflection: ReturnType<typeof makeFloorReflection>
   const device = makeIpod(
@@ -96,7 +98,6 @@ export function startViewer(
   scene.add(waves.group)
   const shadow = addFloor(scene, floor, waves.theme)
   camera.position.set(0, 0, 24)
-  let viewDirty = true
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const orbit = bindOrbit(
     canvas,
@@ -187,13 +188,14 @@ export function startViewer(
       onReady()
     }
   }
+  const finishKey = classic ? 'classic.finish' : 'finish'
   const swatches = Array.from(document.querySelectorAll<HTMLButtonElement>('.swatch[data-finish]'))
   const finishValues: Record<string, number> = { white: 0, black: 1, u2: 2 }
-  let finishBlend = finishValues[readPreference('finish') ?? 'white'] ?? 0,
+  let finishBlend = finishValues[readPreference(finishKey) ?? 'white'] ?? 0,
     finishTarget = finishBlend
   device.setFinishBlend(finishBlend)
   const editionYear = document.getElementById('edition-year')
-  if (editionYear) editionYear.textContent = finishBlend === 2 ? '2006' : '2005'
+  if (editionYear) editionYear.textContent = classic ? '2007' : finishBlend === 2 ? '2006' : '2005'
   for (const button of swatches) {
     button.setAttribute(
       'aria-pressed',
@@ -201,8 +203,9 @@ export function startViewer(
     )
     button.onclick = () => {
       finishTarget = finishValues[button.dataset.finish ?? 'white'] ?? 0
-      savePreference('finish', button.dataset.finish ?? 'white')
-      if (editionYear) editionYear.textContent = finishTarget === 2 ? '2006' : '2005'
+      savePreference(finishKey, button.dataset.finish ?? 'white')
+      if (editionYear)
+        editionYear.textContent = classic ? '2007' : finishTarget === 2 ? '2006' : '2005'
       for (const option of swatches) option.setAttribute('aria-pressed', String(option === button))
     }
   }
