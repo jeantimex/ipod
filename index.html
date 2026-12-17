@@ -4,20 +4,34 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#e3e9ef" />
-    <title>iPod · 5th generation</title>
+    <title>iPod JS – 3D iPod Simulator in JavaScript and Three.js</title>
+    <meta name="description" content="Try a 3D iPod Video in your browser. Turn the click wheel, explore iPod OS menus, play music and videos, and try the games on the 2005 fifth-generation iPod." />
+    <meta name="robots" content="max-image-preview:large" />
+    <link rel="canonical" href="https://jeantimex.github.io/ipod/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="iPod JS" />
+    <meta property="og:title" content="iPod JS – 3D iPod Simulator in JavaScript and Three.js" />
+    <meta property="og:description" content="Try a 3D iPod Video in your browser. Turn the click wheel, explore iPod OS menus, play music and videos, and try the games on the 2005 fifth-generation iPod." />
+    <meta property="og:url" content="https://jeantimex.github.io/ipod/" />
+    <meta property="og:image" content="https://jeantimex.github.io/ipod/ipod-video.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="White fifth-generation iPod playing Take California in the 3D simulator" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"iPod Video simulator","applicationCategory":"MultimediaApplication","operatingSystem":"Any","browserRequirements":"JavaScript and WebGL 2","url":"https://jeantimex.github.io/ipod/","image":"https://jeantimex.github.io/ipod/ipod-video.jpg","description":"Try a 3D iPod Video in your browser. Turn the click wheel, explore iPod OS menus, play music and videos, and try the games on the 2005 fifth-generation iPod.","author":{"@type":"Person","name":"jeantimex","url":"https://github.com/jeantimex"},"isAccessibleForFree":true}</script>
     <link rel="icon" href="/ipod/ipod-icon.png" type="image/png" sizes="32x32" />
-    <script type="module" crossorigin src="/ipod/assets/index-gRVN3po3.js"></script>
-    <link rel="stylesheet" crossorigin href="/ipod/assets/index-DU7Vx3qc.css">
+    <script type="module" crossorigin src="/ipod/assets/index-DN68DswS.js"></script>
+    <link rel="stylesheet" crossorigin href="/ipod/assets/index-yvcIpYMn.css">
   </head>
   <body>
-    <div class="startup" id="startup" role="status" aria-label="Loading the iPod">
+    <div data-nosnippet class="startup" id="startup" role="status" aria-label="Loading the iPod">
       <div class="startup-device" aria-hidden="true">
         <div class="startup-lcd"><i></i><i></i><i></i><i></i><i></i></div>
         <div class="startup-wheel"></div>
       </div>
       <span>Loading iPod…</span>
     </div>
-    <main inert>
+    <main>
       <section class="viewer" aria-labelledby="product-name">
         <button
           id="theme-switch"
@@ -39,7 +53,10 @@
         </button>
         <div class="caption">
           <h1 id="product-name">iPod 3D</h1>
-          <p>5th generation <span>/</span> <span id="edition-year">2005</span></p>
+          <p>
+            5th generation <span>/</span>
+            <span id="edition-year">2005</span>
+          </p>
           <div class="finish" role="group" aria-label="Finish">
             <button
               type="button"
@@ -72,6 +89,29 @@
             <a href="/ipod/classic/">iPod classic (2007)</a>
           </nav>
         </div>
+        <details class="guide">
+          <summary><span aria-hidden="true">?</span> <span>Simulator guide</span></summary>
+          <article>
+            <h2>iPod Video simulator</h2>
+            <p>Choose Music → Playlists → Songs From iPod Ads to hear a preview, or open Videos to watch a clip on the iPod screen. Try Extras → Games, then switch to the red click wheel of the U2 Special Edition.</p>
+            <h3>How to use the controls</h3>
+            <p>
+              Drag around the wheel to browse. Press the center to select and Menu to go back. Drag
+              the case to rotate it in 3D.
+            </p>
+            <p>
+              With the player focused, use the arrow keys to browse or skip tracks, Enter to select,
+              Escape to go back, and Space to play or pause.
+            </p>
+            <h3>How it works</h3>
+            <p>
+              This independent iPod simulation recreates iPod OS menus in the browser. The
+              <a href="https://github.com/jeantimex/ipod">open-source TypeScript project</a> runs as
+              JavaScript and uses Three.js and WebGL 2 to draw the case, wheel and screen.
+            </p>
+          </article>
+        </details>
+        <noscript>Enable JavaScript in a browser with WebGL 2 to use the 3D simulator.</noscript>
         <div id="stage">
           <canvas
             id="scene"
