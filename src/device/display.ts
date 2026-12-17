@@ -31,7 +31,8 @@ import { makeScreenLock } from './screen-lock'
 import { makeSettings } from './settings'
 import { makeAppleMusic } from './apple-music'
 import type { LocaleCode } from './locales'
-import { aliceInWonderland, loadLibrary, type Song } from './library'
+import { defaultLibrary } from './original-library'
+import { aliceInWonderland, mediaUrl, type Song } from './library'
 import avatarUrl from '../assets/jeantimex-avatar.png'
 import './lcd.css'
 import '@fontsource/source-sans-3/latin-600.css'
@@ -70,10 +71,16 @@ export interface Menu {
 }
 
 function albums(tracks: Song[]): Menu[] {
-  return Array.from(new Set(tracks.map((song) => song.album)), (name) => ({
-    name,
+  const groups = new Map<string, Song[]>()
+  for (const song of tracks) {
+    const key = song.albumId ?? song.album
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(song)
+  }
+  return Array.from(groups.values(), (songs): Menu => ({
+    name: songs[0].album,
     category: 'album',
-    songs: tracks.filter((song) => song.album === name).sort((a, b) => a.track - b.track),
+    songs: songs.sort((a, b) => a.track - b.track),
   }))
 }
 
@@ -144,22 +151,12 @@ function createMenus(
     setPhotoMusicChoices(playlists.map((entry) => entry.name))
   })
   const onTheGo = mixes.menu
-  const english: Menu = { name: 'English Songs', songs: [] }
   const books: Menu = { name: 'Audiobooks', children: [] },
     compilations: Menu = { name: 'Compilations', children: [] }
-  const chinese: Menu = { name: 'Chinese Songs', songs: [] }
   const playHistory = makePlayHistory()
   const recentlyPlayed: Menu = { name: 'Recently Played', songs: [] }
   const mostPlayed: Menu = { name: 'Top 25 Most Played', songs: [] }
-  const playlists: Menu[] = [
-    english,
-    chinese,
-    onTheGo,
-    topRated,
-    recentlyPlayed,
-    mostPlayed,
-    ...mixes.savedMenus,
-  ]
+  const playlists: Menu[] = [onTheGo, topRated, recentlyPlayed, mostPlayed, ...mixes.savedMenus]
   function updatePlayHistory() {
     const { recent, most } = playHistory.playlists(songMenu.songs!)
     recentlyPlayed.songs = recent
@@ -327,7 +324,7 @@ function createMenus(
       playHistory.finish(song)
       updatePlayHistory()
     },
-    setLibrary(catalog: Song[]) {
+    setLibrary(catalog: Song[], previewLists: Menu[]) {
       books.children = catalog
         .filter((song) => song.kind === 'audiobook')
         .map((book) => ({
@@ -351,10 +348,11 @@ function createMenus(
       songMenu.songs = songs
       updatePlayHistory()
       updateTopRated()
-      english.songs = songs.filter((song) => song.language === 'en')
-      chinese.songs = songs.filter((song) => song.language === 'zh')
-      storePlaylist('playlist.english', english)
-      storePlaylist('playlist.chinese', chinese)
+      if (classic) for (const list of previewLists) list.category = 'playlist'
+      playlists.unshift(...previewLists)
+      const names = playlists.map((p) => p.name)
+      alarmSounds.splice(1, alarmSounds.length - 1, ...names)
+      setPhotoMusicChoices(names)
       albumMenu.children = albums(songs)
       artistMenu.children = browseBy(songs, 'artist', albums)
       genres.children = browseBy(songs, 'genre', (tracks) => {
@@ -1223,7 +1221,7 @@ export function addDisplay(
                 {
                   name: song.title,
                   artist: song.artist,
-                  artwork: apple.signedIn ? song.cover : import.meta.env.BASE_URL + song.cover,
+                  artwork: apple.signedIn || !song.cover ? song.cover : mediaUrl(song.cover),
                 },
               ]
             : []
@@ -1268,12 +1266,12 @@ export function addDisplay(
     .loadLibrary()
     .then(() => refresh())
     .catch((error) => console.warn('Unable to load video library', error))
-  void loadLibrary().then((songs) => {
+  void defaultLibrary().then(({ songs, playlists: previewLists }) => {
     const catalog = [
       ...songs.filter((song) => classic || song.kind !== 'podcast'),
       aliceInWonderland,
     ]
-    setLibrary(catalog)
+    setLibrary(catalog, previewLists)
     player.restore(catalog)
     quiz.updateLibrary(songMenu.songs!, player.volume)
     refresh()

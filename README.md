@@ -4,7 +4,7 @@
 
 Choose **iPod (2001)** at `/original/` for a 3D take on [Apple Music’s 404 player](https://music.apple.com/gb/album/abcdefg-single/1853397700). Drag the inner wheel to browse, press the center to select, and press Menu to go back. During playback, turn the wheel for volume or press the center, turn to seek, then press again to confirm.
 
-The 2001 model streams UK song previews without a MusicKit token. Vite fetches the public catalog in development and at build time. If the catalog is unavailable, the player uses bundled music. The monochrome display uses [ChicagoKare by Duane King](https://github.com/KingDuane/Chicago-Kare) under the [MIT license](public/ChicagoKare-LICENSE.txt).
+All three models share the 2001 player’s 15 playlists and UK song previews without a MusicKit token. The fifth-generation iPod and Classic load album artwork on demand from Apple. Run `node scripts/preview-artwork.mjs` to refresh the artwork index when the catalog changes. Vite fetches the public catalog in development and at build time. If the catalog is unavailable, the player uses bundled music. The monochrome display uses [ChicagoKare by Duane King](https://github.com/KingDuane/Chicago-Kare) under the [MIT license](public/ChicagoKare-LICENSE.txt).
 
 An interactive 3D recreation of the fifth-generation iPod, built with Three.js, TypeScript, and Vite. Rotate it to catch the light on the polished steel back, inspect the 30-pin dock connector, or switch among the classic white, classic black, and U2 Special Edition finishes. The model is built in code, from the click wheel to the engraved rear markings.
 
@@ -57,7 +57,7 @@ The iPod OS interface is available in English, Simplified Chinese, Traditional C
 
 ## Apple Music on GitHub Pages
 
-Open **Settings → Apple Music → Sign In** and authorize the app in Apple's popup. Full playback requires an Apple Music subscription and browser support for protected media. While signed in, **Music** shows your library playlists, artists, albums and songs. **Videos → Music Videos** plays library videos on the iPod screen. Press Play/Pause to pause or resume, turn the wheel to adjust volume, or press Center to toggle seeking. MENU pauses the video and returns to the list. Use **Refresh Library** to pick up changes, or **Sign Out** to restore the local menus and paused local queue. Apple playback uses MusicKit, so the local spectrum, EQ, lyrics and bookmarks apply only to local tracks.
+Open **Settings → Apple Music → Sign In** and authorize the app in Apple's popup. Full playback requires an Apple Music subscription and browser support for protected media. While signed in, **Music** shows your library playlists, artists, albums and songs. **Videos → Music Videos** plays library videos on the iPod screen. Press Play/Pause to pause or resume, turn the wheel to adjust volume, or press Center to toggle seeking. MENU pauses the video and returns to the list. Use **Refresh Library** to pick up changes, or **Sign Out** to restore the default menus and paused preview queue. MusicKit playback bypasses the built-in player’s spectrum, EQ, lyrics and bookmarks.
 
 <details>
 <summary>Screenshot guide · Sign in, browse, refresh and sign out</summary>
@@ -71,7 +71,7 @@ Open **Settings → Apple Music → Sign In** and authorize the app in Apple's p
 
    <img src="docs/guide-library.png" width="45%" alt="Music menu after authorization">
 
-3. Return to **Settings → Apple Music**. Choose **Refresh Library** after editing your library elsewhere. Choose **Sign Out** to stop streaming and restore the local library. The menu will show **Sign In** again.
+3. Return to **Settings → Apple Music**. Choose **Refresh Library** after editing your library elsewhere. Choose **Sign Out** to stop streaming and restore the default library. The menu will show **Sign In** again.
 
    <img src="docs/guide-refresh.png" width="45%" alt="Refresh Library selected">
    <img src="docs/guide-sign-out.png" width="45%" alt="Sign Out selected">
@@ -104,7 +104,7 @@ The production token's only allowed origin is `https://jeantimex.github.io`. All
 
 ### Test MusicKit locally
 
-Regular `npm run dev` uses the local library. To test with Apple Music, substitute your own IDs and private key path in this PowerShell command.
+Regular `npm run dev` uses the shared preview library. To test with Apple Music, substitute your own IDs and private key path in this PowerShell command.
 
 ```powershell
 npm run dev:musickit -- TEAMID1234 KEYID12345 "$HOME\Keys\AuthKey_KEYID12345.p8"
@@ -144,9 +144,9 @@ npm run build
 npm run preview
 ```
 
-## Add your first album
+## Add a fallback album
 
-A fresh checkout includes an empty `public/music/` directory with a tracked `.gitkeep`. You can run the viewer immediately. To play a song, create `public/music/my-album/` and copy your MP3 and cover image into it. This example uses the following filenames.
+A fresh checkout includes an empty `public/music/` directory with a tracked `.gitkeep`. You can run the viewer immediately. To supply fallback music when the preview catalog is unavailable, create `public/music/my-album/` and copy your MP3 and cover image into it. This example uses the following filenames.
 
 ```text
 public/music/
@@ -182,7 +182,6 @@ Add optional `genre` and `composer` strings to enable browsing by those credits.
 
 For synced lyrics, place a UTF-8 SRT file beside the MP3 and add an optional `"lyrics": "music/my-album/01-opening.srt"` field. Press Center once from the rating screen to open lyrics. The current line follows playback. Use the wheel to read ahead or back; after three seconds it follows the song again. Press Center to return to progress.
 
-To include a track in **Music → Playlists**, add the optional field `"language": "en"` for **English Songs** or `"language": "zh"` for **Chinese Songs**. Both playlists follow catalog order.
 
 If **Songs** stays empty, open `music/library.json` relative to the viewer URL and check the browser console for a catalog warning. If a song appears but fails to play, open its `file` path relative to the same URL and check that the filename and capitalization match.
 

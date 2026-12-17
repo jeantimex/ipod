@@ -2,7 +2,7 @@ import { makeLyrics } from './lyrics'
 import { classic } from '../model'
 import { classicRecord } from './classic-screen'
 import { readPreference, savePreference } from '../preferences'
-import type { Song } from './library'
+import { mediaUrl, type Song } from './library'
 import type { MusicSpectrum } from './music-spectrum'
 import type { Settings } from './settings'
 import type { makeAppleMusic } from './apple-music'
@@ -31,6 +31,7 @@ export function makeMusicPlayer(
   onSongFinished: (song: Song) => void,
 ) {
   const audio = new Audio()
+  audio.crossOrigin = 'anonymous'
   const enableSpectrum = spectrum.connect(audio, true)
   audio.preload = 'none'
   audio.volume = settings.playbackVolume
@@ -43,7 +44,7 @@ export function makeMusicPlayer(
     if (mode !== 'Albums') return original.slice()
     const groups = new Map<string, Song[]>()
     for (const song of original) {
-      const key = JSON.stringify([song.artist, song.album])
+      const key = song.albumId ?? JSON.stringify([song.artist, song.album])
       if (!groups.has(key)) groups.set(key, [])
       groups.get(key)!.push(song)
     }
@@ -106,6 +107,12 @@ export function makeMusicPlayer(
   const cover = panel.querySelector('img')!
   const updateRecord = classic ? classicRecord(cover, onChange) : undefined
 
+  function showArtwork(path: string) {
+    const src = mediaUrl(path)
+    if (cover.getAttribute('src') === src) return
+    cover.crossOrigin = 'anonymous'
+    cover.src = src
+  }
   cover.onload = onChange
   cover.onerror = () => {
     if (mode === 'artwork') mode = 'rating'
@@ -211,14 +218,13 @@ export function makeMusicPlayer(
     pendingSeek =
       chapterStart ?? resumeAt ?? (Number.isFinite(bookmark) && bookmark > 0 ? bookmark : undefined)
     rating = songRating(song)
-    const base = import.meta.env.BASE_URL
-    audio.src = base + song.file
+    audio.src = song.previewUrl ?? mediaUrl(song.file)
     if (keepLyrics && song.lyrics) {
       mode = 'lyrics'
       void lyrics.open(song.lyrics)
     }
     applySettings()
-    if (cover.getAttribute('src') !== base + song.cover) cover.src = base + song.cover
+    showArtwork(song.cover)
     performer.textContent = song.artist
     record.textContent = song.album
     if (resumeAt === undefined) {
@@ -332,8 +338,7 @@ export function makeMusicPlayer(
         return
       }
       const song = queue[position]
-      const artwork = import.meta.env.BASE_URL + song.cover
-      if (cover.getAttribute('src') !== artwork) cover.src = artwork
+      showArtwork(song.cover)
       updateRecord?.()
       record.textContent = song.album
       const chapter = chapterIndex(song)

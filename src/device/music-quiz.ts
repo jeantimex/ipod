@@ -1,5 +1,5 @@
 import type { MusicSpectrum } from './music-spectrum'
-import type { Song } from './library'
+import { mediaUrl, type Song } from './library'
 
 function mix<T>(items: T[]) {
   const copy = items.slice()
@@ -18,6 +18,7 @@ export function makeMusicQuiz(repaint: () => void, spectrum: MusicSpectrum) {
   const footer = document.createElement('footer')
   panel.append(prompt, answers, footer)
   const audio = new Audio()
+  audio.crossOrigin = 'anonymous'
   const enableSpectrum = spectrum.connect(audio)
   let library: Song[] = [],
     deck: Song[] = [],
@@ -91,7 +92,7 @@ export function makeMusicQuiz(repaint: () => void, spectrum: MusicSpectrum) {
     available = 100
     phase = 'loading'
     message = 'Loading clip…'
-    audio.src = import.meta.env.BASE_URL + target.file
+    audio.src = target.previewUrl ?? mediaUrl(target.file)
     play()
     repaint()
   }

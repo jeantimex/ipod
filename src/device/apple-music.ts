@@ -443,8 +443,8 @@ export function makeAppleMusic(
               )
             : deployed
               ? cn(
-                  'Apple Music needs a developer token. Your local library is available.',
-                  '请先配置 Apple Music 开发者令牌。当前可使用本地资料库。',
+                  'Apple Music needs a developer token. The default library is available.',
+                  '请先配置 Apple Music 开发者令牌。当前可使用默认资料库。',
                 )
               : cn(
                   'Apple Music is enabled only on jeantimex.github.io/ipod/.',

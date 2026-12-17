@@ -4,6 +4,8 @@ export interface Song {
   album: string
   track: number
   file: string
+  previewUrl?: string
+  albumId?: string
   cover: string
   lyrics?: string
   genre?: string
@@ -13,6 +15,10 @@ export interface Song {
   chapters?: { title: string; start: number }[]
   gainDb?: number
   compilation?: boolean
+}
+
+export function mediaUrl(file: string) {
+  return file.startsWith('https://') ? file : import.meta.env.BASE_URL + file
 }
 
 export const aliceInWonderland: Song = {

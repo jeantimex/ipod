@@ -1,3 +1,4 @@
+import { mediaUrl } from './library'
 import { mediaTime } from './video-timeline'
 import type { makeScreenLock } from './screen-lock'
 import type { makeStopwatch } from './stopwatch'
@@ -648,7 +649,7 @@ export function makeClassicScreen(
         media.load()
       }
     }
-    media.src = import.meta.env.BASE_URL + file
+    media.src = mediaUrl(file)
     return result
   }
   const placeholder = flowArtwork()
@@ -682,7 +683,7 @@ export function makeClassicScreen(
   }
   function art(album?: Menu) {
     const local = album?.book?.cover ?? album?.songs?.[0]?.cover
-    return image(local ? import.meta.env.BASE_URL + local : album?.artwork)
+    return image(local ? mediaUrl(local) : album?.artwork)
   }
   function stop() {
     cancelAnimationFrame(frame)
@@ -907,7 +908,7 @@ export function makeClassicScreen(
         const artist =
           song?.artist ?? child?.artist ?? child?.book?.artist ?? child?.songs?.[0]?.artist
         let duration = child?.duration
-        if (back && song) duration = localMedia(song.file, false).duration
+        if (back && song) duration = localMedia(song.previewUrl ?? song.file, false).duration
         if (child?.video) duration = localMedia(child.video, true).duration
         const translated = preferences.label
         let second = artist

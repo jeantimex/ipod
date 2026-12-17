@@ -185,6 +185,14 @@
   width: 202px;
   height: 202px;
 }
+.ipod-lcd:not(.classic) .lcd-credits {
+  min-width: 0;
+}
+.ipod-lcd:not(.classic) .lcd-credits > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .lcd-credits {
   display: flex;
   flex-direction: column;
