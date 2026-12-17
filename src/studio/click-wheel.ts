@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { scrollRadius } from '../device/scroll-wheel'
 import { WheelScroll } from './wheel-scroll'
 import type { makeIpod } from '../device/ipod'
 
@@ -31,7 +32,7 @@ export function bindClickWheel(
     suppressClick = false,
     moved = false,
     lastAngle: number | null = null
-  const scroll = new WheelScroll()
+  const scroll = new WheelScroll(device.rotateWheel ? 5 : 4)
   const start = new T.Vector2(),
     startLocal = new T.Vector2()
   let timer: number | undefined
@@ -165,6 +166,7 @@ export function bindClickWheel(
     if (!moved && (steps || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4)) startDrag()
     if (!moved) return
     const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+    device.rotateWheel?.(turn)
     const handled = device.turnGameWheel(turn, steps !== 0)
     if (steps && !handled) device.step(Math.sign(steps), Math.abs(steps))
   }
@@ -198,6 +200,7 @@ export function bindClickWheel(
       else {
         sampleWheel(e)
         if (moved) return
+        if (device.rotateWheel && startLocal.length() < scrollRadius) return
         wheelTimer = window.setTimeout(pressQuadrant, 65)
         if (device.canScan && Math.abs(startLocal.x) > Math.abs(startLocal.y))
           armScan(Math.sign(startLocal.x))
@@ -242,6 +245,12 @@ export function bindClickWheel(
         releaseQuadrant(true)
         return
       }
+      if (
+        device.rotateWheel &&
+        startLocal.length() >= wheel.centerRadius &&
+        startLocal.length() < scrollRadius
+      )
+        return
       if (startLocal.length() >= wheel.centerRadius && !wheelPressed) pressQuadrant()
       releaseQuadrant(false)
       if (startLocal.length() < wheel.centerRadius) device.select()

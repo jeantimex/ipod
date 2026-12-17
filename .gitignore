@@ -1,4 +1,5 @@
 node_modules/
+/src/assets/original-click.local.wav
 dist/
 .env
 .env.*

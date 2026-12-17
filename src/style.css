@@ -426,6 +426,12 @@ canvas:focus-visible {
     600 clamp(10px, 1vw, 13px) 'Segoe UI',
     sans-serif;
 }
+@media (max-width: 420px) {
+  .models a[href] {
+    font-size: 10px;
+    padding: 7px 5px;
+  }
+}
 .models a {
   padding: 8px;
   color: inherit;

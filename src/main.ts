@@ -1,9 +1,21 @@
 import { readPreference, savePreference } from './preferences'
 import { startViewer } from './studio/viewer'
-import { classic } from './model'
-const currentModel = document.querySelectorAll('.models a')[classic ? 1 : 0]
+import { classic, original } from './model'
+const currentModel = document.querySelectorAll('.models a')[original ? 0 : classic ? 2 : 1]
 currentModel.setAttribute('aria-current', 'page')
 currentModel.addEventListener('click', (event) => event.preventDefault())
+if (original) {
+  document.title = 'iPod · 1st generation'
+  document.getElementById('product-name')!.textContent = 'iPod'
+  document.querySelector('.caption p')!.firstChild!.textContent = '1st generation '
+  document.querySelector('.finish')!.remove()
+  document
+    .getElementById('scene')!
+    .setAttribute(
+      'aria-label',
+      'iPod. Turn the inner wheel to browse, press the center to select, or use the outer buttons. Drag the case to rotate. Keyboard arrows, Enter, Escape and Space.',
+    )
+}
 if (classic) {
   document.title = 'iPod classic \u00b7 6th generation'
   document.getElementById('product-name')!.textContent = 'iPod classic'

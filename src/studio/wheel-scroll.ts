@@ -2,6 +2,7 @@
 // scroll at four counts from the last accepted position (not the last sample).
 // https://github.com/Rockbox/rockbox/blob/7f33032/firmware/target/arm/ipod/button-clickwheel.c
 export class WheelScroll {
+  constructor(private readonly countsPerStep = 4) {}
   private position: number | undefined
   private touched = false
   private lastScroll = 0
@@ -32,7 +33,7 @@ export class WheelScroll {
     let delta = position - this.position
     if (delta > 48) delta -= 96
     if (delta < -48) delta += 96
-    if (Math.abs(delta) < 4) return 0
+    if (Math.abs(delta) < this.countsPerStep) return 0
 
     const direction = Math.sign(delta)
     const countsPerSecond = elapsed > 0 ? Math.floor((1_000_000 * Math.abs(delta)) / elapsed) : 0

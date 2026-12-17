@@ -1,5 +1,5 @@
 import { body } from './case-geometry'
-import { classic } from '../model'
+import { classic, original } from '../model'
 import { appleMark } from './apple-mark'
 import * as T from 'three'
 import rearMarks from '../assets/rear-marks.svg?raw'
@@ -16,7 +16,7 @@ export function finishRearShell(shell: T.Mesh, steel: T.MeshStandardMaterial) {
     uv.push(0.5 - positions.getX(i) / body.width, 0.5 + positions.getY(i) / body.height)
   shell.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   const standardTexture = makeRearTexture(false)
-  const u2Texture = classic ? standardTexture : makeRearTexture(true)
+  const u2Texture = original || classic ? standardTexture : makeRearTexture(true)
   function applyTexture({ pbr, normal, tone }: ReturnType<typeof makeRearTexture>) {
     steel.roughnessMap = pbr
     steel.metalnessMap = pbr
@@ -55,48 +55,53 @@ function makeRearTexture(u2: boolean) {
     c.restore()
     c.font = '500 79px Arial'
     c.fillText('iPod', 305, 599, 153)
-    if (!classic) {
+    if (original) {
+      c.font = '13px Arial'
+      c.fillText('Designed by Apple in California   Model No. M8541', 305, 920)
+      c.fillText('© 2001 Apple Computer, Inc.', 305, 940)
+    } else {
+      c.lineWidth = 3.2
+      c.beginPath()
+      c.roundRect(251, 809, 108, 49, 7)
+      c.stroke()
+      c.font = 'bold 30px Arial'
+      c.fillText(classic ? '80GB' : '30GB', 305, 845)
+      c.font = '10px Arial'
+      c.fillText(
+        classic
+          ? 'Designed by Apple in California   Assembled in China   Model No.: A1238'
+          : 'Designed by Apple in California   Assembled in China   Model No.: A1136   EMC No.: 2065',
+        305,
+        903,
+        451,
+      )
+      c.fillText(
+        classic
+          ? 'TM and \u00a9 2007 Apple Inc. All rights reserved.'
+          : 'Rated 5–30V ⎓ 1A Max.   TM and © 2005 Apple Computer, Inc. All rights reserved.',
+        305,
+        917,
+        426,
+      )
+      const marks = new DOMParser().parseFromString(rearMarks, 'image/svg+xml')
       c.save()
-      c.translate(305, 704)
-      c.scale(1.65, 1.65)
-      c.translate(-115.405 / 2, -32.127 / 2)
-      const autograph = new DOMParser().parseFromString(signature, 'image/svg+xml')
-      autograph
-        .querySelectorAll('path')
-        .forEach((path) => c.fill(new Path2D(path.getAttribute('d')!)))
+      c.translate(305 - 221 / 2, 930)
+      marks.querySelectorAll('path').forEach((outline) => {
+        c.fill(new Path2D(outline.getAttribute('d')!), 'evenodd')
+      })
       c.restore()
     }
-    c.lineWidth = 3.2
-    c.beginPath()
-    c.roundRect(251, 809, 108, 49, 7)
-    c.stroke()
-    c.font = 'bold 30px Arial'
-    c.fillText(classic ? '80GB' : '30GB', 305, 845)
-    c.font = '10px Arial'
-    c.fillText(
-      classic
-        ? 'Designed by Apple in California   Assembled in China   Model No.: A1238'
-        : 'Designed by Apple in California   Assembled in China   Model No.: A1136   EMC No.: 2065',
-      305,
-      903,
-      451,
-    )
-    c.fillText(
-      classic
-        ? 'TM and \u00a9 2007 Apple Inc. All rights reserved.'
-        : 'Rated 5–30V ⎓ 1A Max.   TM and © 2005 Apple Computer, Inc. All rights reserved.',
-      305,
-      917,
-      426,
-    )
-    const marks = new DOMParser().parseFromString(rearMarks, 'image/svg+xml')
-    c.save()
-    c.translate(305 - 221 / 2, 930)
-    marks.querySelectorAll('path').forEach((outline) => {
-      c.fill(new Path2D(outline.getAttribute('d')!), 'evenodd')
-    })
-    c.restore()
   }
+
+  // Keep the autograph between the U2 badge and the capacity mark on black chrome.
+  c.save()
+  c.fillStyle = '#fff'
+  c.translate(305, u2 ? 761 : 704)
+  c.scale(1.65, 1.65)
+  c.translate(-115.405 / 2, -32.127 / 2)
+  const autograph = new DOMParser().parseFromString(signature, 'image/svg+xml')
+  autograph.querySelectorAll('path').forEach((path) => c.fill(new Path2D(path.getAttribute('d')!)))
+  c.restore()
 
   const total = width * height
   const source = c.getImageData(0, 0, width, height).data

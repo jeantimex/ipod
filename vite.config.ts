@@ -10,16 +10,48 @@ function folderBytes(root: string) {
   )
 }
 
+// The 404 player publishes a public, storefront-specific index without CORS.
+// Serve only its catalog metadata. Audio streams directly from Apple on demand.
+let catalog: Promise<string> | undefined
+function originalCatalog() {
+  return (catalog ??= fetch('https://music.apple.com/includes/ipod/data/gb/en-GB.json', {
+    signal: AbortSignal.timeout(10000),
+  })
+    .then(async (response) => {
+      if (!response.ok) throw Error(response.statusText)
+      const { songs, artists, playlists } = await response.json()
+      if (!songs?.length || !artists?.length || !playlists?.length) throw Error('Invalid catalog')
+      return JSON.stringify({ songs, artists, playlists })
+    })
+    .catch((error) => {
+      console.warn('Original iPod will use bundled music', error)
+      catalog = undefined
+      return 'null'
+    }))
+}
+
 export default defineConfig({
   plugins: [
     {
-      name: 'classic-entry',
+      name: 'model-entries',
+      configureServer(server) {
+        server.middlewares.use('/original/library.json', async (_, res) => {
+          res.setHeader('Content-Type', 'application/json')
+          res.end(await originalCatalog())
+        })
+      },
       generateBundle: {
         order: 'post',
-        handler(_, bundle) {
+        async handler(_, bundle) {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'original/library.json',
+            source: await originalCatalog(),
+          })
           const page = bundle['index.html']
           if (page?.type !== 'asset') this.error('Missing iPod entry page')
-          this.emitFile({ type: 'asset', fileName: 'classic/index.html', source: page.source })
+          for (const name of ['original', 'classic'])
+            this.emitFile({ type: 'asset', fileName: name + '/index.html', source: page.source })
         },
       },
     },

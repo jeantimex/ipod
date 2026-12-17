@@ -2,6 +2,10 @@
 
 [**Live demo**](https://jeantimex.github.io/ipod/)
 
+Choose **iPod (2001)** at `/original/` for a 3D take on [Apple Music’s 404 player](https://music.apple.com/gb/album/abcdefg-single/1853397700). Drag the inner wheel to browse, press the center to select, and press Menu to go back. During playback, turn the wheel for volume or press the center, turn to seek, then press again to confirm.
+
+The 2001 model streams UK song previews without a MusicKit token. Vite fetches the public catalog in development and at build time. If the catalog is unavailable, the player uses bundled music. The monochrome display uses [ChicagoKare by Duane King](https://github.com/KingDuane/Chicago-Kare) under the [MIT license](public/ChicagoKare-LICENSE.txt).
+
 An interactive 3D recreation of the fifth-generation iPod, built with Three.js, TypeScript, and Vite. Rotate it to catch the light on the polished steel back, inspect the 30-pin dock connector, or switch among the classic white, classic black, and U2 Special Edition finishes. The model is built in code, from the click wheel to the engraved rear markings.
 
 We’re recreating the whole iPod OS experience in the browser. The click wheel drives a custom interface with music and video playback, live EQ, a photo library, contacts, world clocks, a calendar, a stopwatch, screen lock, and five bundled games. The recreation is ongoing.

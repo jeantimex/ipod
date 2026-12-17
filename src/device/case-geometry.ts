@@ -1,4 +1,4 @@
-import { classic } from '../model'
+import { classic, original } from '../model'
 import * as T from 'three'
 import { cutDockFace } from './dock'
 // Estimated from iFixit guide 604, step 1, scaled to the 61 mm case width.
@@ -14,29 +14,41 @@ export const holdDimensions = {
 // Apple iPod classic (2007) 80 GB. Enclosure in cm, excluding the buttons.
 // Corner and wheel radii estimated from Apple's 374 x 627 px front silhouette
 // https://cdsassets.apple.com/live/7WUAS350/images/ipod/ipod-classic/ipod-6th-classic-gen.png
-export const body = classic
+// 2001 scroll-wheel iPod in centimetres. The front details follow the supplied silhouette.
+export const body = original
   ? {
       width: 6.18,
-      height: 10.35,
-      thickness: 1.05,
-      corner: 0.61,
-      backFillet: 0.208,
-      wheelRadius: 1.91,
-      lcdWidth: 5.08,
+      height: 10.2,
+      thickness: 1.99,
+      corner: 0.59,
+      backFillet: 0.34,
+      wheelRadius: 2.57,
+      lcdWidth: 3.96,
     }
-  : {
-      width: 6.1,
-      height: 10.4,
-      thickness: 1.193,
-      corner: 0.545,
-      backFillet: 0.275,
-      wheelRadius: 2.1,
-      lcdWidth: 5.04,
-    }
+  : classic
+    ? {
+        width: 6.18,
+        height: 10.35,
+        thickness: 1.05,
+        corner: 0.61,
+        backFillet: 0.208,
+        wheelRadius: 1.91,
+        lcdWidth: 5.08,
+      }
+    : {
+        width: 6.1,
+        height: 10.4,
+        thickness: 1.193,
+        corner: 0.545,
+        backFillet: 0.275,
+        wheelRadius: 2.1,
+        lcdWidth: 5.04,
+      }
 export const frontZ = 0.598
 export const rearJoint = frontZ - body.thickness + body.backFillet
 // Midline of the flat steel top, between its rear and front fillets.
-export const topCenterZ = (rearJoint + 0.375) / 2
+export const steelFront = original ? 0.15 : 0.375
+export const topCenterZ = (rearJoint + steelFront) / 2
 export const holdX = -1.7
 export const jackX = 2.26,
   jackRadius = 0.24
@@ -171,8 +183,15 @@ export function slab(
     for (let i = 0; i < ringSize; i++) {
       const a = j + i,
         b = j + ((i + 1) % ringSize)
+      // The original has a separate white panel across the flat part of the top.
+      if (original && holdPocket && j === backSteps * ringSize && i === cornerSteps) continue
       // The straight bottom wall spans the last point of corner 2 and the first of corner 3.
-      if (holdPocket && j === backSteps * ringSize && i === 3 * (cornerSteps + 1) - 1) {
+      if (
+        !original &&
+        holdPocket &&
+        j === backSteps * ringSize &&
+        i === 3 * (cornerSteps + 1) - 1
+      ) {
         cutDockFace(positions, normals, indices, [a, b, b + ringSize, a + ringSize])
       } else {
         indices.push(a, b, a + ringSize, b, b + ringSize, a + ringSize)
@@ -213,6 +232,6 @@ export function slab(
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
   geometry.setIndex(indices)
-  if (holdPocket) cutTopOpenings(geometry, 6 * (backSteps * ringSize + cornerSteps))
+  if (holdPocket && !original) cutTopOpenings(geometry, 6 * (backSteps * ringSize + cornerSteps))
   return new T.Mesh(geometry, material)
 }

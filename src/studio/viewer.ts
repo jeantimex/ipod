@@ -1,4 +1,4 @@
-import { classic } from '../model'
+import { classic, original } from '../model'
 import { hasSavedIpodState, readPreference, savePreference } from '../preferences'
 import { makeFloorReflection } from './floor-reflection'
 import { makeWaves } from '../waves/waves'
@@ -188,14 +188,21 @@ export function startViewer(
       onReady()
     }
   }
-  const finishKey = classic ? 'classic.finish' : 'finish'
+  const finishKey = original ? 'original.finish' : classic ? 'classic.finish' : 'finish'
   const swatches = Array.from(document.querySelectorAll<HTMLButtonElement>('.swatch[data-finish]'))
   const finishValues: Record<string, number> = { white: 0, black: 1, u2: 2 }
   let finishBlend = finishValues[readPreference(finishKey) ?? 'white'] ?? 0,
     finishTarget = finishBlend
   device.setFinishBlend(finishBlend)
   const editionYear = document.getElementById('edition-year')
-  if (editionYear) editionYear.textContent = classic ? '2007' : finishBlend === 2 ? '2006' : '2005'
+  if (editionYear)
+    editionYear.textContent = original
+      ? '2001'
+      : classic
+        ? '2007'
+        : finishBlend === 2
+          ? '2006'
+          : '2005'
   for (const button of swatches) {
     button.setAttribute(
       'aria-pressed',

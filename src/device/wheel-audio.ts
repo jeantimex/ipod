@@ -1,3 +1,4 @@
+import { original } from '../model'
 import tickUrl from '../assets/click-wheel.wav'
 
 let context: AudioContext | undefined
@@ -5,17 +6,46 @@ let output: GainNode | undefined
 let sample: Promise<AudioBuffer> | undefined
 let latestTick = 0
 
+// A short, broadband impulse for the mechanical scroll wheel. Keep the optional
+// local reference recording out of the production bundle.
+async function scrollClick(audio: AudioContext) {
+  if (import.meta.env.DEV) {
+    try {
+      const res = await fetch(import.meta.env.BASE_URL + 'src/assets/original-click.local.wav')
+      if (res.ok && res.headers.get('content-type')?.startsWith('audio/'))
+        return await audio.decodeAudioData(await res.arrayBuffer())
+    } catch {
+      /* An absent or unsupported recording falls back to synthesis. */
+    }
+  }
+  const buffer = audio.createBuffer(1, 96, 32000)
+  const samples = buffer.getChannelData(0)
+  let seed = 2001
+  for (let i = 0; i < samples.length; i++) {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    const noise = seed / 2147483648 - 1
+    const t = i / 32000
+    samples[i] =
+      (0.64 * noise + 0.21 * Math.sin(2 * Math.PI * 13000 * t)) *
+      Math.min(1, i / 8) *
+      Math.exp(-t * 950)
+  }
+  return buffer
+}
+
 function loadSample(audio: AudioContext) {
-  sample ??= fetch(tickUrl)
-    .then((response) => {
-      if (!response.ok) throw new Error(`Click-wheel sound returned HTTP ${response.status}`)
-      return response.arrayBuffer()
-    })
-    .then((data) => audio.decodeAudioData(data))
-    .catch((error) => {
-      sample = undefined
-      throw error
-    })
+  sample ??= original
+    ? scrollClick(audio)
+    : fetch(tickUrl)
+        .then((response) => {
+          if (!response.ok) throw new Error(`Click-wheel sound returned HTTP ${response.status}`)
+          return response.arrayBuffer()
+        })
+        .then((data) => audio.decodeAudioData(data))
+        .catch((error) => {
+          sample = undefined
+          throw error
+        })
   return sample
 }
 
