@@ -1,12 +1,18 @@
 # iPod 3D
 
-[**Live demo**](https://jeantimex.github.io/ipod/)
+Explore the **iPod JS** simulator in your browser. Try the [original 2001 iPod](https://jeantimex.github.io/ipod/original/), [iPod Video](https://jeantimex.github.io/ipod/), or [iPod classic with Cover Flow](https://jeantimex.github.io/ipod/classic/). The project recreates iPod OS menus and controls in JavaScript using Three.js.
 
-Choose **iPod (2001)** at `/original/` for a 3D take on [Apple Music’s 404 player](https://music.apple.com/gb/album/abcdefg-single/1853397700). Drag the inner wheel to browse, press the center to select, and press Menu to go back. During playback, turn the wheel for volume or press the center, turn to seek, then press again to confirm.
+## Original iPod (2001)
+
+[![Original 2001 iPod simulator showing the monochrome Playlists menu, mechanical scroll wheel and four outer buttons](public/ipod-original.jpg)](https://jeantimex.github.io/ipod/original/)
+
+[Open the 2001 iPod](https://jeantimex.github.io/ipod/original/) for a 3D take on [Apple Music’s 404 player](https://music.apple.com/gb/album/abcdefg-single/1853397700). Drag the inner wheel to browse, press the center to select, and press Menu to go back. During playback, turn the wheel for volume or press the center, turn to seek, then press again to confirm.
 
 All three models share the 2001 player’s 15 playlists and UK song previews without a MusicKit token. The fifth-generation iPod and Classic load album artwork on demand from Apple. Run `node scripts/preview-artwork.mjs` to refresh the artwork index when the catalog changes. Vite fetches the public catalog in development and at build time. If the catalog is unavailable, the player uses bundled music. The monochrome display uses [ChicagoKare by Duane King](https://github.com/KingDuane/Chicago-Kare) under the [MIT license](public/ChicagoKare-LICENSE.txt).
 
-An interactive 3D recreation of the fifth-generation iPod, built with Three.js, TypeScript, and Vite. Rotate it to catch the light on the polished steel back, inspect the 30-pin dock connector, or switch among the classic white, classic black, and U2 Special Edition finishes. The model is built in code, from the click wheel to the engraved rear markings.
+## iPod Video (2005)
+
+The fifth-generation iPod is built with Three.js, TypeScript, and Vite. Rotate it to catch the light on the polished steel back, inspect the 30-pin dock connector, or switch among the classic white, classic black, and U2 Special Edition finishes. The model is built in code, from the click wheel to the engraved rear markings.
 
 We’re recreating the whole iPod OS experience in the browser. The click wheel drives a custom interface with music and video playback, live EQ, a photo library, contacts, world clocks, a calendar, a stopwatch, screen lock, and five bundled games. The recreation is ongoing.
 

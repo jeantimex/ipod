@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig } from 'vite'
+import { modelPages } from './scripts/model-pages.mjs'
 
 // Only bundled media occupies the simulated disk. Streamed titles stay online.
 function folderBytes(root: string) {
@@ -32,8 +33,9 @@ function originalCatalog() {
 
 export default defineConfig({
   plugins: [
+    modelPages(),
     {
-      name: 'model-entries',
+      name: 'original-catalog',
       configureServer(server) {
         server.middlewares.use('/original/library.json', async (_, res) => {
           res.setHeader('Content-Type', 'application/json')
@@ -48,10 +50,6 @@ export default defineConfig({
             fileName: 'original/library.json',
             source: await originalCatalog(),
           })
-          const page = bundle['index.html']
-          if (page?.type !== 'asset') this.error('Missing iPod entry page')
-          for (const name of ['original', 'classic'])
-            this.emitFile({ type: 'asset', fileName: name + '/index.html', source: page.source })
         },
       },
     },

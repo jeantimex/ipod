@@ -1,13 +1,21 @@
 import { readPreference, savePreference } from './preferences'
 import { startViewer } from './studio/viewer'
 import { classic, original } from './model'
+document.querySelector('main')!.inert = true
+const guide = document.querySelector<HTMLDetailsElement>('details.guide')!
+document.addEventListener('pointerdown', (e) => {
+  if (guide.open && !guide.contains(e.target as Node)) guide.open = false
+})
+guide.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    guide.open = false
+    guide.querySelector('summary')!.focus()
+  }
+})
 const currentModel = document.querySelectorAll('.models a')[original ? 0 : classic ? 2 : 1]
 currentModel.setAttribute('aria-current', 'page')
 currentModel.addEventListener('click', (event) => event.preventDefault())
 if (original) {
-  document.title = 'iPod · 1st generation'
-  document.getElementById('product-name')!.textContent = 'iPod'
-  document.querySelector('.caption p')!.firstChild!.textContent = '1st generation '
   document.querySelector('.finish')!.remove()
   document
     .getElementById('scene')!
@@ -17,9 +25,6 @@ if (original) {
     )
 }
 if (classic) {
-  document.title = 'iPod classic \u00b7 6th generation'
-  document.getElementById('product-name')!.textContent = 'iPod classic'
-  document.querySelector('.caption p')!.firstChild!.textContent = '6th generation '
   document.querySelector('[data-finish="u2"]')!.remove()
   const silver = document.querySelector<HTMLButtonElement>('[data-finish="white"]')!
   silver.title = 'Silver'
