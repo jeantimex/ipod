@@ -29,8 +29,6 @@ export function addScrollWheel(place: PlaceMesh, grain: T.Texture) {
     y - 0.04,
     0.599,
   )
-  const plastic = ivory.clone()
-  plastic.vertexColors = true
   // Profiles run from the outside edge towards the hub, in the plane of the face.
   function lathe(points: number[][], material: T.Material, quadrant?: number) {
     const start = quadrant === undefined ? 0 : (quadrant * Math.PI) / 2 - Math.PI / 4 + 0.005
@@ -83,6 +81,8 @@ export function addScrollWheel(place: PlaceMesh, grain: T.Texture) {
     ivory,
   )
   const buttons = Array.from({ length: 4 }, (_, i) => {
+    const plastic = ivory.clone()
+    plastic.vertexColors = true
     const key = lathe(
       [
         [2.558, 0.602],
@@ -99,7 +99,10 @@ export function addScrollWheel(place: PlaceMesh, grain: T.Texture) {
       plastic,
       i,
     )
-    const map = artwork(384, 128, (c) => {
+    plastic.map = artwork(384, 128, (c) => {
+      // White leaves the underlying ivory and contact shading unchanged.
+      c.fillStyle = '#fff'
+      c.fillRect(0, 0, 384, 128)
       c.translate(192, 64)
       c.fillStyle = '#999998'
       if (i === 2) {
@@ -130,12 +133,14 @@ export function addScrollWheel(place: PlaceMesh, grain: T.Texture) {
         }
       }
     })
-    const ink = new T.Mesh(
-      new T.PlaneGeometry(1.25, 0.417),
-      new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
-    )
-    ink.position.set([0, 2.29, 0, -2.29][i], [-2.29, 0, 2.29, 0][i], 0.712)
-    key.add(ink)
+    // Project the print onto the curved key in face coordinates. Outside the
+    // printed area the texture clamps to its white border.
+    const { position, uv } = key.geometry.attributes
+    const cx = [0, 2.29, 0, -2.29][i]
+    const cy = [-2.29, 0, 2.29, 0][i]
+    for (let j = 0; j < position.count; j++) {
+      uv.setXY(j, 0.5 + (position.getX(j) - cx) / 1.25, 0.5 + (position.getY(j) - cy) / 0.417)
+    }
     return key
   })
   let selected = -1,
