@@ -1,6 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { libraryItems } from '../src/device/apple-library.ts'
+import { libraryItems, playbackIndex } from '../src/device/apple-library.ts'
+
+test('Now Playing follows the actual library or catalog item when the index lags', () => {
+  const queue = ['A', 'B'].map((id) => ({
+    id,
+    attributes: { name: 'Same title', artistName: id, playParams: { catalogId: 'catalog-' + id } },
+  }))
+  assert.equal(playbackIndex(queue, 1, 0, { id: 'catalog-B' }), 1)
+  assert.equal(playbackIndex(queue, 0, 0, { id: 'B' }), 1)
+  assert.equal(playbackIndex(queue, 0, 0, { title: 'Same title', artistName: 'B' }), 1)
+  assert.equal(playbackIndex(queue, 1, 0, { id: 'old-queue' }), 1)
+  assert.equal(playbackIndex(queue, 1, 0, { attributes: { playParams: { libraryId: 'A' } } }), 0)
+})
+
+test('Now Playing preserves repeated playlist positions and accepts index-only updates', () => {
+  const song = { id: 'A', attributes: { name: 'A' } }
+  const queue = [song, song]
+  assert.equal(playbackIndex(queue, 0, 1, song), 1)
+  assert.equal(playbackIndex(queue, 1, -1, song), 1)
+  assert.equal(playbackIndex(queue, 0, 1), 1)
+  assert.equal(playbackIndex(queue, 1, -1), 1)
+})
 
 test('album tracks collapse duplicate imports but keep alternate recordings and video extras', () => {
   const song = (id, attrs = {}) => ({ ...video(id, attrs), type: 'library-songs' })

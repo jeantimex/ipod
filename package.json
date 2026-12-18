@@ -7,6 +7,7 @@
     "musickit:token": "node scripts/musickit-token.mjs",
     "dev:musickit": "node scripts/musickit-token.mjs --local",
     "dev": "vite",
+    "test": "node --test tests/*.test.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "format": "prettier --write .",

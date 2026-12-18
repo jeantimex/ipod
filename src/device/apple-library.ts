@@ -9,9 +9,59 @@ export interface Resource {
     trackNumber?: number
     discNumber?: number
     artwork?: { url: string }
-    playParams?: { catalogId?: string }
+    playParams?: { id?: string; catalogId?: string; libraryId?: string }
   }
   relationships?: { catalog?: { data?: { id: string }[] } }
+}
+
+export type PlayingItem = {
+  id?: string
+  attributes?: Partial<Resource['attributes']>
+  title?: string
+  artistName?: string
+}
+
+// MusicKit may resolve a library resource to its catalog equivalent. The
+// reported queue index can still describe the previous item during a switch.
+export function playbackIndex(
+  queue: Resource[],
+  current: number,
+  reported: number,
+  item?: PlayingItem | null,
+) {
+  const params = item?.attributes?.playParams
+  const ids = [item?.id, params?.id, params?.libraryId, params?.catalogId].filter(Boolean)
+  const title = item?.attributes?.name ?? item?.title
+  const artist = item?.attributes?.artistName ?? item?.artistName
+  if (!ids.length && !title) return queue[reported] ? reported : current
+
+  function find(matches: (row: Resource) => boolean) {
+    // Repeated playlist entries may have identical IDs.
+    if (queue[reported] && matches(queue[reported])) return reported
+    if (queue[current] && matches(queue[current])) return current
+    return queue.findIndex(matches)
+  }
+  if (ids.length) {
+    const index = find((row) => {
+      const play = row.attributes.playParams
+      return (
+        ids.includes(row.id) ||
+        ids.includes(play?.id) ||
+        ids.includes(play?.libraryId) ||
+        ids.includes(play?.catalogId) ||
+        ids.includes(row.relationships?.catalog?.data?.[0]?.id)
+      )
+    })
+    if (index >= 0) return index
+  }
+  if (title) {
+    const index = find(
+      ({ attributes }) =>
+        attributes.name === title && (!artist || attributes.artistName === artist),
+    )
+    if (index >= 0) return index
+  }
+  return current
 }
 
 // Keep the displayed list and MusicKit queue in the same order. Playlists

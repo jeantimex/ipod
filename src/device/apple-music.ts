@@ -3,7 +3,7 @@ import { classic, original } from '../model'
 import type { Menu } from './display'
 import type { Settings } from './settings'
 import './apple-music.css'
-import { libraryItems, type Resource } from './apple-library'
+import { libraryItems, playbackIndex, type PlayingItem, type Resource } from './apple-library'
 import { paintBrightness, paintVideoTimeline } from './video-timeline'
 
 interface MusicKitInstance {
@@ -12,6 +12,7 @@ interface MusicKitInstance {
   currentPlaybackTime: number
   currentPlaybackDuration: number
   nowPlayingItemIndex: number
+  nowPlayingItem?: PlayingItem | null
   volume: number
   videoContainerElement: HTMLElement
   api: { music(path: string): Promise<{ data: { data: Resource[]; next?: string } }> }
@@ -130,6 +131,7 @@ export function makeAppleMusic(
   let installed: Resource[] | undefined
   let queue: Resource[] = []
   let position = 0
+  let selecting: number | undefined
   let playbackError = ''
   let seeking = false
   let adjustingBrightness = false
@@ -209,13 +211,17 @@ export function makeAppleMusic(
       kit.videoContainerElement = container
       kit.addEventListener('authorizationStatusDidChange', sync)
       kit.addEventListener('playbackStateDidChange', changed)
-      kit.addEventListener('nowPlayingItemDidChange', changed)
+      kit.addEventListener('nowPlayingItemDidChange', () => {
+        syncPosition()
+        changed()
+      })
       kit.addEventListener('mediaPlaybackError', failed)
       kit.addEventListener('playbackTimeDidChange', () => {
         const second = Math.floor(kit!.currentPlaybackTime)
-        if (second !== lastSecond && queue.length && currentMenu().name === 'Now Playing') {
+        if (second !== lastSecond && queue.length) {
           lastSecond = second
-          refresh()
+          const moved = kit!.nowPlayingItem && syncPosition()
+          if (moved || currentMenu().name === 'Now Playing') refresh()
         }
       })
       sync()
@@ -253,13 +259,16 @@ export function makeAppleMusic(
     const media = isVideo() && video.querySelector('video')
     return media && media.readyState >= 2 ? !media.paused : !!kit?.isPlaying
   }
+  function syncPosition() {
+    if (!kit || installed !== queue || selecting === request) return false
+    const index = playbackIndex(queue, position, kit.nowPlayingItemIndex, kit.nowPlayingItem)
+    if (index === position) return false
+    adjustingBrightness = false
+    position = index
+    return true
+  }
   function changed() {
     if (!queue.length || !kit) return
-    const index = kit.nowPlayingItemIndex
-    if (installed === queue && queue[index]) {
-      if (position !== index) adjustingBrightness = false
-      position = index
-    }
     if (kit.isPlaying) playbackError = ''
     refresh()
   }
@@ -290,6 +299,8 @@ export function makeAppleMusic(
   async function start(items: Resource[], index: number) {
     if (!signedIn || !kit || !items.length) return
     const id = ++request
+    // Keep the selected row through late events from the outgoing track.
+    selecting = id
     queue = items
     position = index
     // A reused MusicKit element may still contain the previous video's last frame.
@@ -309,7 +320,6 @@ export function makeAppleMusic(
       kit.volume = settings.playbackVolume
       if (installed === items && typeof kit.changeToMediaAtIndex === 'function') {
         await kit.changeToMediaAtIndex(index)
-        if (id === request) changed()
         return
       }
       installed = undefined
@@ -317,9 +327,11 @@ export function makeAppleMusic(
       if (id !== request) return
       installed = items
       await kit.play()
-      if (id === request) changed()
     } catch {
       if (id === request) failed()
+    } finally {
+      if (selecting === id) selecting = undefined
+      if (id === request) refresh()
     }
   }
   function collection(
@@ -551,7 +563,9 @@ export function makeAppleMusic(
           : kit.skipToNextItem()
       void move
         .then(() => {
-          if (id === request && paused && isPlaying()) pause()
+          if (id !== request) return
+          if (syncPosition()) refresh()
+          if (paused && isPlaying()) pause()
         })
         .catch(() => {
           if (id === request) failed()
