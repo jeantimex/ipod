@@ -10,8 +10,6 @@ const models = [
     name: 'iPod Video simulator',
     description:
       'Try a 3D iPod Video in your browser. Turn the click wheel, explore iPod OS menus, play music and videos, and try the games on the 2005 fifth-generation iPod.',
-    feature:
-      'Choose Music → Playlists → Songs From iPod Ads to hear a preview, or open Videos to watch a clip on the iPod screen. Try Extras → Games, then switch to the red click wheel of the U2 Special Edition.',
     alt: 'White fifth-generation iPod playing Take California in the 3D simulator',
   },
   {
@@ -24,8 +22,6 @@ const models = [
     name: 'Original iPod simulator',
     description:
       'Turn the mechanical scroll wheel on a first-generation iPod in 3D. Browse playlists on the monochrome display and play song previews in your browser.',
-    feature:
-      'Turn the inner disc to highlight Playlists, then press the center button twice to open Songs From iPod Ads. The four outer buttons control playback and menus. Tilt the case to find the FireWire port and Hold switch.',
     alt: 'First-generation white iPod with a monochrome screen and mechanical scroll wheel',
   },
   {
@@ -38,8 +34,6 @@ const models = [
     name: 'iPod classic simulator',
     description:
       'Explore a 2007 iPod classic in 3D. Browse album covers in Cover Flow, navigate split-screen menus, and play music with the click wheel in this Three.js simulator.',
-    feature:
-      'Choose Music → Cover Flow and turn the click wheel to flip through album covers. Press the center button to see the tracks on an album. Return to Music and browse the split-screen menus to see the artwork change.',
     alt: 'Silver sixth-generation iPod classic displaying album artwork in Cover Flow',
   },
 ]
@@ -85,8 +79,6 @@ function render(template, model) {
     .replace('__MODEL_HEADING__', model.heading)
     .replace('__MODEL_YEAR__', model.year)
     .replace('__MODEL_GENERATION__', model.generation)
-    .replace('__MODEL_GUIDE__', model.name)
-    .replace('__MODEL_FEATURE__', model.feature)
 }
 
 export function modelPages() {

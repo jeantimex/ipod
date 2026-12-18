@@ -4,6 +4,7 @@ import type { PlaceMesh } from './materials'
 import { originalLibrary, type Track } from './original-library'
 import { originalLCD } from './original-lcd'
 import { originalPlayer } from './original-player'
+import { bindSpectrum } from './music-spectrum'
 import { playWheelTick } from './wheel-audio'
 
 type Item = {
@@ -38,6 +39,7 @@ export function addOriginalDisplay(
   faceZ: number,
   _faceplate: T.MeshPhysicalMaterial,
   onPaint: () => void,
+  waveColor: (layer: number) => string,
 ) {
   const lcd = originalLCD(paint)
   place(lcd.screen, 0, sy, faceZ)
@@ -58,6 +60,7 @@ export function addOriginalDisplay(
       paint()
     },
     () => repeats[settings.repeat],
+    bindSpectrum(document.querySelector<HTMLCanvasElement>('#music-spectrum')!, waveColor),
   )
   function page(name: string, items: Item[], tracks?: Track[]): Page {
     return { name, items, index: 0, first: 0, tracks }

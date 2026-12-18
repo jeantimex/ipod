@@ -21,13 +21,34 @@ function setup(t, repeat = 'Off') {
     delete globalThis.window
   })
   let finished = 0
+  let connections = 0
+  let starts = 0
   const player = originalPlayer(
     () => {},
     () => finished++,
     () => repeat,
+    {
+      connect(audio) {
+        assert.equal(audio.crossOrigin, 'anonymous')
+        connections++
+        return async () => {
+          starts++
+        }
+      },
+    },
   )
-  return { player, finished: () => finished }
+  return { player, finished: () => finished, spectrum: () => ({ connections, starts }) }
 }
+
+test('Original reuses one spectrum connection across pause, resume and skip', (t) => {
+  const { player, spectrum } = setup(t)
+  player.start(tracks, 0, false)
+  player.toggle()
+  assert.deepEqual(spectrum(), { connections: 1, starts: 1 })
+  player.toggle()
+  player.skip(1)
+  assert.deepEqual(spectrum(), { connections: 1, starts: 3 })
+})
 
 test('Original stops at either boundary and clears Now Playing', (t) => {
   const { player, finished } = setup(t)

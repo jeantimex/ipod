@@ -1,7 +1,15 @@
 import type { Track } from './original-library'
+import type { MusicSpectrum } from './music-spectrum'
 
-export function originalPlayer(paint: () => void, finish: () => void, repeat: () => string) {
+export function originalPlayer(
+  paint: () => void,
+  finish: () => void,
+  repeat: () => string,
+  spectrum: Pick<MusicSpectrum, 'connect'>,
+) {
   const audio = new Audio()
+  audio.crossOrigin = 'anonymous'
+  const enableSpectrum = spectrum.connect(audio)
   audio.volume = 0.5
   let queue: Track[] = [],
     index = 0,
@@ -23,6 +31,7 @@ export function originalPlayer(paint: () => void, finish: () => void, repeat: ()
     return Number.isFinite(audio.duration) ? audio.duration : 0
   }
   function play() {
+    void enableSpectrum()
     failed = false
     const source = audio.src
     void audio.play().catch((error) => {

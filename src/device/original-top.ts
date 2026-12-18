@@ -196,76 +196,169 @@ export function addOriginalTop(place: PlaceMesh, steel: T.MeshStandardMaterial) 
       [0.017, -0.0645, 0xffffff],
       [0.011, -0.065, 0xf1f0eb],
       [0.006, -0.067, 0xe5e3dc],
-      [0.002, -0.071, 0xbcbcb9],
-      [0.001, -0.075, 0xaba99f],
-      [0, -0.098, 0x76746e],
-      [0, -0.145, 0x45433f],
+      [0.002, -0.071, 0xd6d6d3],
+      [0.001, -0.075, 0xcacac7],
+      [0, -0.098, 0xbabcb9],
     ],
     nickel,
   )
+  // The folded shield continues down all six faces of the FireWire socket.
+  const shield = plated(0xf0f5f6, 0.16, 1.22)
   profile(
     socket,
     [
-      [0, -0.145, 0x45433f],
-      [0, -0.24, 0x282726],
-      [0, -0.38, 0x1b1918],
-      [0, -0.78, 0x080807],
+      [0, -0.098, 0xbabcb9],
+      [-0.003, -0.14, 0xe2e6e5],
+      [-0.004, -0.26, 0xb5bdbd],
+      [0, -0.52, 0x899294],
+      [0, -0.71, 0x5e686a],
+      [-0.006, -0.747, 0x858c8f],
+      [-0.024, -0.769, 0xb3babc],
+      [-0.05, -0.78, 0x5a6365],
     ],
-    lining,
+    shield,
   )
-  cut(new T.Shape(socket(0)), [], dark, -0.78)
-  // Contact carrier joins the back wall. The sprung strips wrap over its leading edge.
-  const ivory = surface(0xc9c4b8, 0.03, 0.46)
-  const carrier = new RoundedBoxGeometry(0.646, 0.137, 0.654, 4, 0.021)
-  carrier.translate(0, 0, -0.327)
-  const spacing = 0.093
-  // Contact shadows under the six lips and along the seat of the insulator.
-  const coords = carrier.getAttribute('position')
-  const carrierUV = carrier.getAttribute('uv')
-  for (let i = 0; i < coords.count; i++) {
-    carrierUV.setXY(
-      i,
-      coords.getX(i) / 0.646 + 0.5,
-      coords.getY(i) / 0.137 + 0.5 + coords.getZ(i) * 1.6,
-    )
-  }
-  ivory.aoMap = artwork(512, 128, (c) => {
-    const base = c.createLinearGradient(0, 0, 0, 128)
-    base.addColorStop(0, '#dedede')
-    base.addColorStop(0.6, '#f7f7f7')
-    base.addColorStop(1, '#444')
-    c.fillStyle = base
-    c.fillRect(0, 0, 512, 128)
-    c.filter = 'blur(6px)'
-    c.fillStyle = '#444'
-    for (let i = 0; i < 6; i++)
-      c.fillRect(256 + ((i - 2.5) * spacing * 512) / 0.646 - 24, 0, 48, 78)
+  // Shade the back plate where it meets the shield and the contact carrier.
+  const tongueY = -0.035
+  const seat = plated(0xd5dedf, 0.21, 0.92)
+  // Fine rolling marks break up the reflection on the recessed sheet metal.
+  seat.bumpMap = artwork(128, 256, (c) => {
+    for (let y = 0; y < 256; y++) {
+      const grain = 128 + 36 * Math.sin(y * 1.72) + 19 * Math.sin(y * 3.73)
+      c.fillStyle = `rgb(${grain} ${grain} ${grain})`
+      c.fillRect(0, y, 128, 1)
+    }
   })
-  ivory.aoMap.colorSpace = T.NoColorSpace
-  part(carrier, ivory, fire, -0.265, -0.128)
-  const brass = plated(0xf4c478, 0.21, 1.05)
+  seat.bumpMap.colorSpace = T.NoColorSpace
+  seat.bumpScale = 0.08
+  const plate = new T.ShapeGeometry(new T.Shape(socket(0)))
+  const plateUV = plate.getAttribute('uv')
+  for (let i = 0; i < plateUV.count; i++) {
+    plateUV.setXY(i, (plateUV.getX(i) - fire) / 1.19 + 0.5, plateUV.getY(i) / 0.696 + 0.5)
+  }
+  seat.aoMap = artwork(300, 176, (c) => {
+    const falloff = c.createLinearGradient(0, 0, 0, 176)
+    falloff.addColorStop(0, '#101010')
+    falloff.addColorStop(0.36, '#333333')
+    falloff.addColorStop(0.6, '#f8f8f8')
+    falloff.addColorStop(1, '#494949')
+    c.fillStyle = falloff
+    c.fillRect(0, 0, 300, 176)
+    c.filter = 'blur(8px)'
+    c.fillStyle = '#0a0a0a'
+    c.fillRect(64, 88 - tongueY * 252 - 19, 172, 38)
+    c.strokeStyle = '#111'
+    c.lineWidth = 24
+    c.beginPath()
+    socket(0).forEach(({ x, y }) => c.lineTo(150 + (x - fire) * 252, 88 - y * 252))
+    c.closePath()
+    c.stroke()
+  })
+  seat.aoMap.colorSpace = T.NoColorSpace
+  part(plate, seat, 0, 0, -0.78)
+  // Six-pin FireWire has three contacts on each face of one insulating tongue.
+  // Fine mould texture breaks up grazing highlights on the ivory plastic.
+  // Keep the depth-only UVs for occlusion and project the grain separately.
+  const grain = artwork(256, 256, (c) => {
+    const pixels = c.createImageData(256, 256)
+    let seed = 137
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      pixels.data[i] = seed >>> 24
+      pixels.data[i + 1] = 176 + (seed >>> 26)
+      pixels.data[i + 3] = 255
+    }
+    c.putImageData(pixels, 0, 0)
+  })
+  grain.channel = 1
+  grain.colorSpace = T.NoColorSpace
+  grain.wrapS = grain.wrapT = T.RepeatWrapping
+  const ivory = new T.MeshPhysicalMaterial({
+    color: 0xe9e6dc,
+    metalness: 0,
+    ior: 1.52,
+    roughness: 0.46,
+    roughnessMap: grain,
+    bumpMap: grain,
+    bumpScale: 0.12,
+    aoMap: occlusion,
+  })
+  const contacts = [-0.2, 0, 0.2]
+  // The two scalloped edges are mirrored. Leave a solid white web between
+  // the rows and full-height shoulders beyond the outer contacts.
+  const tongue = new T.Shape()
+  tongue.moveTo(-0.338, -0.073)
+  for (const side of [-1, 1]) {
+    for (const center of contacts) {
+      const x = -side * center
+      tongue.lineTo(x + side * 0.091, side * 0.073)
+      tongue.bezierCurveTo(
+        x + side * 0.077,
+        side * 0.073,
+        x + side * 0.079,
+        side * 0.043,
+        x + side * 0.062,
+        side * 0.043,
+      )
+      tongue.lineTo(x - side * 0.062, side * 0.043)
+      tongue.bezierCurveTo(
+        x - side * 0.079,
+        side * 0.043,
+        x - side * 0.077,
+        side * 0.073,
+        x - side * 0.091,
+        side * 0.073,
+      )
+    }
+    tongue.lineTo(-side * 0.338, side * 0.073)
+    tongue.lineTo(-side * 0.338, -side * 0.073)
+  }
+  tongue.closePath()
+  const carrier = polish(
+    new T.ExtrudeGeometry(tongue, {
+      depth: 0.59,
+      bevelSize: 0.004,
+      bevelThickness: 0.007,
+      bevelSegments: 3,
+      curveSegments: 6,
+    }),
+  )
+  carrier.translate(0, 0, -0.597)
+  recess(carrier, 0.604)
+  const vertices = carrier.getAttribute('position')
+  const cavityUV = carrier.getAttribute('uv')
+  const grainUV = new T.BufferAttribute(new Float32Array(vertices.count * 2), 2)
+  for (let i = 0; i < vertices.count; i++) {
+    const z = vertices.getZ(i)
+    // The shield blocks more indirect light at the ends of the tongue.
+    const edge = Math.abs(vertices.getX(i)) / 0.342
+    cavityUV.setY(i, cavityUV.getY(i) * (0.95 - 0.14 * edge ** 3))
+    grainUV.setXY(i, vertices.getX(i) + 0.68 * z, vertices.getY(i) - 0.72 * z)
+  }
+  carrier.setAttribute('uv1', grainUV)
+  part(carrier, ivory, fire, tongueY, -0.176)
+  const brass = plated(0xd3b68a, 0.25, 0.87)
   brass.aoMap = occlusion
-  const slot = surface(0x38332c, 0, 0.59)
-  const groove = new RoundedBoxGeometry(0.066, 0.09, 0.024, 2, 0.006)
   const spring = new T.Shape()
-  spring.moveTo(-0.006, -0.033)
+  spring.moveTo(-0.006, 0.024)
   spring.lineTo(-0.006, 0.048)
   spring.quadraticCurveTo(-0.006, 0.071, 0.017, 0.071)
   spring.lineTo(0.342, 0.071)
   spring.lineTo(0.342, 0.058)
   spring.lineTo(0.019, 0.058)
   spring.quadraticCurveTo(0.006, 0.058, 0.006, 0.046)
-  spring.lineTo(0.006, -0.033)
+  spring.lineTo(0.006, 0.024)
   spring.closePath()
   const pin = polish(
     new T.ExtrudeGeometry(spring, {
-      depth: 0.037,
+      depth: 0.084,
       bevelEnabled: true,
       bevelThickness: 0.003,
       bevelSize: 0.003,
       bevelSegments: 4,
     }),
   )
+  pin.translate(0, 0, -0.042)
   pin.rotateY(Math.PI / 2)
   recess(pin, 0.33)
   // Give the polished contact face a shallow crown across its width.
@@ -273,14 +366,17 @@ export function addOriginalTop(place: PlaceMesh, steel: T.MeshStandardMaterial) 
     normal = pin.getAttribute('normal')
   for (let i = 0; i < position.count; i++) {
     if (position.getZ(i) < 0.00599 || position.getY(i) > 0.04801) continue
-    const tilt = (position.getX(i) - 0.0185) * 5
+    const tilt = position.getX(i) * 3
     normal.setXYZ(i, Math.sin(tilt), 0, Math.cos(tilt))
   }
-  for (let i = 0; i < 6; i++) {
-    const x = fire + (i - 2.5) * spacing
-    part(groove, slot, x, -0.226, -0.135)
-    part(pin, brass, x - 0.02, -0.246, -0.127)
+  for (const offset of contacts) {
+    const x = fire + offset
+    for (const side of [-1, 1]) {
+      const contact = part(pin, brass, x, tongueY, -0.242)
+      if (side < 0) contact.rotateZ(Math.PI)
+    }
   }
+  const slot = surface(0x38332c, 0, 0.59)
   // A remote accessory fits around the ivory 3.5 mm barrel. The flared mouth,
   // annular recess and plug bore have distinct depths and finishes.
   profile(
@@ -373,7 +469,7 @@ export function addOriginalTop(place: PlaceMesh, steel: T.MeshStandardMaterial) 
     ],
     resin,
   )
-  const floor = cut(rect(hold, 1.31, 0.84, 0.09), [], surface(0x8e8980, 0, 0.59), -0.108)
+  const floor = cut(rect(hold, 1.31, 0.84, 0.09), [], surface(0xc8c4bb, 0, 0.59), -0.108)
   const slide = 0.14
   const plastic = new T.MeshPhysicalMaterial({
     color: 0xf4f3ee,
@@ -395,37 +491,9 @@ export function addOriginalTop(place: PlaceMesh, steel: T.MeshStandardMaterial) 
     0,
     0.019,
   )
-  const indicator = new T.MeshPhysicalMaterial({
-    color: 0xe74621,
-    roughness: 0.44,
-    clearcoat: 0.12,
-    clearcoatRoughness: 0.36,
-  })
-  const insert = new RoundedBoxGeometry(0.177, 0.694, 0.021, 4, 0.01)
-  // Light falls off at the two ends of the insert and against the pocket wall.
-  const vertices = insert.getAttribute('position')
-  const insertUV = insert.getAttribute('uv')
-  for (let i = 0; i < vertices.count; i++) {
-    insertUV.setXY(i, 0.5 + vertices.getX(i) / 0.177, 0.5 + vertices.getY(i) / 0.694)
-  }
-  indicator.aoMap = artwork(64, 192, (c) => {
-    const shade = c.createLinearGradient(0, 0, 64, 0)
-    shade.addColorStop(0, '#252525')
-    shade.addColorStop(0.36, '#888')
-    shade.addColorStop(0.64, '#eee')
-    shade.addColorStop(1, '#666')
-    c.fillStyle = shade
-    c.fillRect(0, 0, 64, 192)
-    const ends = c.createLinearGradient(0, 0, 0, 192)
-    ends.addColorStop(0, 'rgba(0,0,0,.64)')
-    ends.addColorStop(0.15, 'rgba(0,0,0,0)')
-    ends.addColorStop(0.85, 'rgba(0,0,0,0)')
-    ends.addColorStop(1, 'rgba(0,0,0,.64)')
-    c.fillStyle = ends
-    c.fillRect(0, 0, 64, 192)
-  })
-  indicator.aoMap.colorSpace = T.NoColorSpace
-  const flag = part(insert, indicator, hold + 0.542, 0, -0.097)
+  // The narrow coloured patch lies flush on the switch bed. Leave a pale
+  // strip at the wall and let the moving cap cast the contact shadow.
+  const flag = cut(rect(hold + 0.537, 0.15, 0.671, 0.022), [], surface(0xfb5940, 0, 0.68), -0.106)
   const marks = artwork(1536, 96, (c) => {
     c.translate(768, 48)
     c.strokeStyle = c.fillStyle = '#62615f'

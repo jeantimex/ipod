@@ -1,3 +1,4 @@
+import { classic } from '../model'
 import * as T from 'three'
 import { surface, artwork, type PlaceMesh } from './materials'
 import { body, jackRadius, jackX, holdDimensions, holdX, topCenterZ, slab } from './case-geometry'
@@ -159,28 +160,24 @@ export function addTopControls(place: PlaceMesh) {
   const cap = holdPart(
     holdDimensions.capLength,
     holdDimensions.capWidth,
-    0.33,
+    0.23,
     0.022,
     capMaterial,
     holdX - throwDistance / 2,
     body.height / 2 + 0.025,
   )
-  const orangeFlag = new T.Color(0xcf4118)
+  // Match the exposed crescent in iFixit guides 603 (Video) and 561 (Classic).
+  const orangeFlag = new T.Color(classic ? 0xf6401c : 0xff7626)
   const redFlag = new T.Color(0xc8102e)
-  const flagMaterial = new T.MeshPhysicalMaterial({
-    color: orangeFlag,
-    metalness: 0,
-    ior: 1.52,
-    roughness: 0.34,
-  })
+  const flagMaterial = surface(orangeFlag, 0, 0.61)
   const flag = holdPart(
-    4.4,
-    3.15,
-    0.15,
-    0.006,
+    5.6,
+    3.12,
+    0.04,
+    0.001,
     flagMaterial,
-    holdX - 0.417,
-    body.height / 2 - 0.036,
+    holdX - 0.354,
+    body.height / 2 - 0.046,
   )
   flag.visible = false
   let locked = false
