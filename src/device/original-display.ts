@@ -2,7 +2,9 @@ import type * as T from 'three'
 import { readPreference, savePreference } from '../preferences'
 import type { PlaceMesh } from './materials'
 import { originalLibrary, type Track } from './original-library'
-import { originalLCD } from './original-lcd'
+import { makeAppleMusic } from './apple-music'
+import type { Menu } from './display'
+import { originalLCD, type Playback } from './original-lcd'
 import { originalPlayer } from './original-player'
 import { bindSpectrum } from './music-spectrum'
 import { playWheelTick } from './wheel-audio'
@@ -21,6 +23,8 @@ type Page = {
   first: number
   tracks?: Track[]
   about?: boolean
+  remote?: Menu
+  rows?: Menu[]
 }
 const timers = ['Off', '1 Second', '2 Seconds', '3 Seconds', '5 Seconds', 'Always On']
 const repeats = ['Off', 'One', 'All']
@@ -43,8 +47,6 @@ export function addOriginalDisplay(
 ) {
   const lcd = originalLCD(paint)
   place(lcd.screen, 0, sy, faceZ)
-  const videoLayer = document.createElement('div')
-  videoLayer.className = 'apple-video'
   let settings = preferences(),
     light = 0,
     lit = false,
@@ -75,6 +77,104 @@ export function addOriginalDisplay(
       stack.push(p)
     },
   })
+  let defaultsMenu: Item[] = []
+  let defaultCount = 0
+  const nowPlaying: Menu = { name: 'Now Playing' }
+  const apple = makeAppleMusic(
+    {
+      locale: 'en',
+      get playbackVolume() {
+        return player.audio.volume
+      },
+      adjustPlaybackVolume(delta) {
+        player.audio.volume = Math.max(0, Math.min(1, player.audio.volume + delta * 0.05))
+        return player.audio.volume
+      },
+    },
+    refreshApple,
+    switchSource,
+    () => {
+      now = true
+      paint()
+    },
+    () => (now ? nowPlaying : (current().remote ?? current())),
+  )
+  function remoteItem(row: Menu): Item {
+    return {
+      name: row.name,
+      arrow: !!row.children,
+      action() {
+        if (row.children) {
+          stack.push({ ...page(row.name, []), remote: row })
+          row.prepare?.()
+        } else if (row.action) row.action()
+        else if (row.notice) {
+          const lines = row.notice.match(/.{1,18}(?:\s|$)|\S+/g) ?? []
+          stack.push(
+            page(
+              row.name,
+              lines.map((name) => ({ name })),
+            ),
+          )
+        } else apple.play(row)
+        refreshApple()
+      },
+    }
+  }
+  function refreshApple() {
+    const p = current()
+    // Playback updates should not rebuild a large library every second.
+    if (p.remote && p.rows !== p.remote.children) {
+      p.rows = p.remote.children
+      p.items = (p.rows ?? []).map(remoteItem)
+      p.index = Math.max(0, Math.min(p.index, p.items.length - 1))
+      p.first = Math.min(p.first, p.index)
+    }
+    paint()
+  }
+  function switchSource() {
+    player.normal()
+    if (!player.audio.paused) player.audio.pause()
+    now = false
+    const accountPage = current().remote === apple.account ? current() : undefined
+    stack.length = 1
+    home.index = home.first = 0
+    home.items = apple.signedIn
+      ? [...apple.music.children!.map(remoteItem), open(settingsPage())]
+      : defaultsMenu.slice()
+    if (accountPage) {
+      const settingsMenu = settingsPage(apple.signedIn ? undefined : defaultCount)
+      settingsMenu.index = 1
+      stack.push(settingsMenu, accountPage)
+    }
+    loaded = home.items.length > 0
+    refreshApple()
+  }
+  function playback(): Playback | undefined {
+    const d = apple.display
+    if (d)
+      return {
+        track: { name: d.title, artistName: d.artist ?? '', albumName: d.album ?? '' },
+        position: d.position,
+        elapsed: d.time,
+        duration: d.duration,
+        paused: apple.paused,
+        error: d.error,
+        scrubbing: d.seeking,
+        volume: d.volume,
+      }
+    if (apple.signedIn || !player.track) return
+    return {
+      track: player.track,
+      position: player.position,
+      elapsed: player.elapsed,
+      duration: player.duration,
+      paused: player.audio.paused,
+      scrubbing: player.scrubbing,
+      error: player.failed ? 'Preview unavailable' : '',
+      volume: player.volume ? player.audio.volume : undefined,
+    }
+  }
   function save() {
     savePreference(key, JSON.stringify(settings))
     illuminate()
@@ -95,10 +195,11 @@ export function addOriginalDisplay(
   function back() {
     if (now) {
       now = false
-      player.normal()
+      if (apple.signedIn) apple.resetBar()
+      else player.normal()
     } else if (stack.length > 1) stack.pop()
     illuminate()
-    paint()
+    refreshApple()
   }
   const timer = page(
     'Backlight Timer',
@@ -122,19 +223,20 @@ export function addOriginalDisplay(
       },
     },
   ])
-  function settingsPage(count: number) {
+  function settingsPage(count?: number) {
     const about = page(
       'About',
       [
-        ['Songs', count.toLocaleString('en-GB')],
+        ['Songs', count?.toLocaleString('en-GB') ?? '?'],
         ['Capacity', '4.6 GB'],
         ['Available', '0.2 GB'],
         ['Version', '2646.0.0'],
       ].map(([name, v]) => ({ name, value: () => v })),
     )
     about.about = true
-    return page('Settings', [
+    const rows: Item[] = [
       open(about),
+      remoteItem(apple.account),
       {
         name: 'Shuffle',
         value: () => (settings.shuffle ? 'Songs' : 'Off'),
@@ -173,7 +275,11 @@ export function addOriginalDisplay(
           stack.push(reset)
         },
       },
-    ])
+    ]
+    return page(
+      'Settings',
+      apple.signedIn ? rows.filter((row) => row.name !== 'Shuffle' && row.name !== 'Repeat') : rows,
+    )
   }
   function songs(name: string, tracks: Track[]) {
     return page(
@@ -189,14 +295,14 @@ export function addOriginalDisplay(
       return { ...open(songs(name, tracks)), tracks }
     }
     const allArtists = { ...open(songs('All Songs', all)), name: 'All', tracks: all }
-    home.items = [
+    defaultCount = all.length
+    defaultsMenu = [
       open(page('Playlists', playlists.map(group))),
       open(page('Artists', [allArtists, ...artists.map(group)])),
       { ...open(songs('Songs', all)), tracks: all },
       open(settingsPage(all.length)),
     ]
-    loaded = true
-    paint()
+    if (!apple.signedIn) switchSource()
   })
   const playing: Item = {
     name: 'Now Playing',
@@ -213,21 +319,27 @@ export function addOriginalDisplay(
         lcd.boot()
         message = 'Starting iPod'
       } else {
-        if (player.track && home.items.length === 4) home.items.push(playing)
-        if (!player.track && home.items.length === 5) {
+        const active = playback()
+        const hasPlaying = home.items.at(-1) === playing
+        if (active && !hasPlaying) home.items.push(playing)
+        if (!active && hasPlaying) {
           home.items.pop()
-          home.index = Math.min(home.index, 3)
+          home.index = Math.min(home.index, home.items.length - 1)
         }
         const p = current()
         const title = now ? 'Now Playing' : p.name
-        lcd.header(title, player.track ? (player.audio.paused ? 'pause' : 'play') : '', locked)
-        if (now) {
-          lcd.playing(player, settings.shuffle, settings.repeat)
+        lcd.header(title, active ? (active.paused ? 'pause' : 'play') : '', locked)
+        if (now && active) {
+          lcd.playing(
+            active,
+            !apple.signedIn && settings.shuffle,
+            apple.signedIn ? 0 : settings.repeat,
+          )
           message = [
             title,
-            player.track.name,
-            player.failed ? 'Preview unavailable' : player.audio.paused ? 'Paused' : 'Playing',
-            player.scrubbing ? 'Seek' : player.volume ? 'Volume' : '',
+            active.track.name,
+            active.error || (active.paused ? 'Paused' : 'Playing'),
+            active.scrubbing ? 'Seek' : active.volume !== undefined ? 'Volume' : '',
           ]
             .filter(Boolean)
             .join(', ')
@@ -260,7 +372,7 @@ export function addOriginalDisplay(
   paint()
   return {
     screen: lcd.screen,
-    videoLayer,
+    videoLayer: apple.video,
     showBootScreen() {
       booting = true
       paint()
@@ -278,7 +390,8 @@ export function addOriginalDisplay(
     },
     sleep() {
       asleep = true
-      player.audio.pause()
+      if (apple.signedIn) apple.pause()
+      else player.audio.pause()
       paint()
     },
     wakeFromSleep() {
@@ -295,7 +408,8 @@ export function addOriginalDisplay(
       if (booting) return
       illuminate()
       const p = current()
-      if (now) player.select()
+      if (now && apple.signedIn) apple.nextDisplayMode()
+      else if (now) player.select()
       else if (p.tracks) start(p.tracks, p.index)
       else p.items[p.index]?.action?.()
       paint()
@@ -303,18 +417,21 @@ export function addOriginalDisplay(
     togglePlayback() {
       illuminate()
       const p = current()
-      if (player.track) player.toggle()
+      if (apple.active) void apple.toggle()
+      else if (apple.signedIn) apple.play(p.remote?.children?.[p.index])
+      else if (player.track) player.toggle()
       else if (p.tracks) start(p.tracks, p.index)
       else start(p.items[p.index]?.tracks ?? [], 0)
       paint()
     },
     get canScan() {
-      return !!player.track
+      return !apple.signedIn && !!player.track
     },
     startScan: player.scan,
     skip(delta: number) {
       illuminate()
-      player.skip(delta)
+      if (apple.signedIn) apple.skip(delta)
+      else player.skip(delta)
       paint()
     },
     back,
@@ -323,7 +440,8 @@ export function addOriginalDisplay(
       if (booting || !loaded || (!now && p.about)) return
       illuminate()
       if (settings.clicker) playWheelTick()
-      if (now) player.adjust(direction)
+      if (now && apple.signedIn) apple.turn(direction)
+      else if (now) player.adjust(direction)
       else {
         p.index = Math.max(0, Math.min(p.items.length - 1, p.index + direction * multiplier))
         p.first = Math.max(p.index - 5, Math.min(p.first, p.index))

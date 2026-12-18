@@ -3,7 +3,16 @@ import { body } from './case-geometry'
 import { artwork } from './materials'
 import { appleMark } from './apple-mark'
 import fontUrl from '../assets/ChicagoKare-Regular.woff2?url'
-import type { originalPlayer } from './original-player'
+export type Playback = {
+  track: { name: string; artistName: string; albumName: string }
+  position: string
+  elapsed: number
+  duration: number
+  scrubbing: boolean
+  volume?: number
+  paused: boolean
+  error: string
+}
 
 function time(value: number) {
   return Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0')
@@ -104,7 +113,7 @@ export function originalLCD(refresh: () => void) {
     }
     c.fillStyle = ink
   }
-  function playing(player: ReturnType<typeof originalPlayer>, shuffle: boolean, repeat: number) {
+  function playing(player: Playback, shuffle: boolean, repeat: number) {
     const song = player.track
     text(player.position, 9, 33, 'left', 90, 11.5)
     c.save()
@@ -129,8 +138,8 @@ export function originalLCD(refresh: () => void) {
     c.restore()
     text(song.name, 80, 50, 'center')
     text(song.artistName, 80, 67, 'center')
-    text(player.failed ? 'Preview unavailable' : song.albumName, 80, 83, 'center')
-    const volume = player.volume
+    text(player.error || song.albumName, 80, 83, 'center')
+    const volume = player.volume !== undefined
     const x = volume ? 19 : 9,
       y = volume ? 105 : 99,
       w = volume ? 118 : 142
@@ -140,7 +149,7 @@ export function originalLCD(refresh: () => void) {
     c.lineWidth = 0.7
     c.stroke()
     c.clip()
-    const end = w * (volume ? player.audio.volume : player.elapsed / (player.duration || 1))
+    const end = w * (volume ? player.volume! : player.elapsed / (player.duration || 1))
     if (player.scrubbing) {
       c.translate(x + 4 + (end * (w - 8)) / w, y + 4)
       c.rotate(Math.PI / 4)

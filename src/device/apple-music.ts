@@ -1,5 +1,5 @@
 import { coverFlowMenu } from './classic-screen'
-import { classic } from '../model'
+import { classic, original } from '../model'
 import type { Menu } from './display'
 import type { Settings } from './settings'
 import './apple-music.css'
@@ -85,7 +85,8 @@ async function prepareVideo() {
 }
 
 export function makeAppleMusic(
-  settings: Settings,
+  settings: Pick<Settings, 'locale' | 'playbackVolume' | 'adjustPlaybackVolume'> &
+    Partial<Pick<Settings, 'videoSettings' | 'brightness' | 'fullscreen' | 'captions'>>,
   refresh: () => void,
   switchSource: () => void,
   showPlayer: () => void,
@@ -351,7 +352,15 @@ export function makeAppleMusic(
           resources.push(...response.data.data)
           next = response.data.next
         }
-        const items = libraryItems(resources, path)
+        const items = libraryItems(
+          original ? resources.filter((item) => !item.type.includes('video')) : resources,
+          path,
+        )
+        if (original && !items.length) {
+          menu.children = [{ name: 'No items' }]
+          refresh()
+          return
+        }
         if (kind === 'shuffle' && items.length) {
           for (let i = items.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1))
@@ -426,7 +435,7 @@ export function makeAppleMusic(
     ]
     videos.children = [
       collection('Music Videos', 'music-videos'),
-      ...(classic ? [settings.videoSettings] : []),
+      ...(classic && settings.videoSettings ? [settings.videoSettings] : []),
     ]
     shuffle = collection('Shuffle Songs', 'songs', 'shuffle')
   }
@@ -465,7 +474,8 @@ export function makeAppleMusic(
       const show = visible && !!isVideo()
       video.classList.toggle('on-screen', show)
       if (!show) return
-      if (classic) container.style.filter = 'brightness(' + (0.25 + settings.brightness) + ')'
+      if (classic)
+        container.style.filter = 'brightness(' + (0.25 + (settings.brightness ?? 0.75)) + ')'
       container.style.opacity = waitingForFrame || playbackError ? '0' : '1'
       overlay.hidden =
         !playbackError && (waitingForFrame || (!seeking && !volumeTimer && !adjustingBrightness))
@@ -489,7 +499,7 @@ export function makeAppleMusic(
       }
       if (overlay.hidden || !kit || !media) return
       controls.clearRect(0, 0, 320, 240)
-      if (adjustingBrightness) paintBrightness(controls, settings.brightness)
+      if (adjustingBrightness) paintBrightness(controls, settings.brightness ?? 0.75)
       else if (seeking) {
         paintVideoTimeline(
           controls,
@@ -606,6 +616,8 @@ export function makeAppleMusic(
         artist: item.artistName,
         album: item.albumName,
         cover: item.artwork?.url.replace('{w}', '240').replace('{h}', '240'),
+        position: position + 1 + ' of ' + queue.length,
+        error: playbackError,
         counter: playbackError || position + 1 + ' / ' + queue.length + '  Apple Music',
         time: kit.currentPlaybackTime || 0,
         duration: kit.currentPlaybackDuration || (item.durationInMillis ?? 0) / 1000,

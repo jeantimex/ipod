@@ -63,7 +63,7 @@ The iPod OS interface is available in English, Simplified Chinese, Traditional C
 
 ## Apple Music on GitHub Pages
 
-Open **Settings → Apple Music → Sign In** and authorize the app in Apple's popup. Full playback requires an Apple Music subscription and browser support for protected media. While signed in, **Music** shows your library playlists, artists, albums and songs. **Videos → Music Videos** plays library videos on the iPod screen. Press Play/Pause to pause or resume, turn the wheel to adjust volume, or press Center to toggle seeking. MENU pauses the video and returns to the list. Use **Refresh Library** to pick up changes, or **Sign Out** to restore the default menus and paused preview queue. MusicKit playback bypasses the built-in player’s spectrum, EQ, lyrics and bookmarks.
+Open **Settings → Apple Music → Sign In** and authorize the app in Apple's popup. Full playback requires an Apple Music subscription and browser support for protected media. On the **2001 iPod**, Playlists, Artists, Albums and Songs appear directly on the main menu. This model plays audio only. On **iPod Video and Classic**, **Music** shows your library playlists, artists, albums and songs. **Videos → Music Videos** plays library videos on the iPod screen. Press Play/Pause to pause or resume, turn the wheel to adjust volume, or press Center to toggle seeking. MENU pauses the video and returns to the list. Use **Refresh Library** to pick up changes, or **Sign Out** to restore the default menus and paused preview queue. MusicKit playback bypasses the built-in player’s spectrum, EQ, lyrics and bookmarks.
 
 <details>
 <summary>Screenshot guide · Sign in, browse, refresh and sign out</summary>
