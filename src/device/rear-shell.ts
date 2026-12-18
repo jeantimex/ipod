@@ -146,8 +146,8 @@ function makeRearTexture(u2: boolean) {
   const baseRgb: [number, number, number] = u2
     ? [u2SteelColor >> 16, (u2SteelColor >> 8) & 255, u2SteelColor & 255]
     : [255, 255, 255]
-  const etchRgb: [number, number, number] = u2 ? [216, 220, 223] : [194, 197, 201]
-  const mirrorRoughness = u2 ? 19 : 15
+  const etchRgb: [number, number, number] = u2 ? [216, 220, 223] : [178, 181, 185]
+  const mirrorRoughness = u2 ? 37 : 40
   const etchRoughness = u2 ? 112 : 122 // ~0.44 (U2) vs ~0.48 (standard) frosted laser sheen
   const etchMetalness = u2 ? 212 : 184 // ~0.83 exposed steel (U2) vs ~0.72 frosted steel (standard)
   const bevelStrength = u2 ? 0.25 : 0.14
@@ -162,13 +162,18 @@ function makeRearTexture(u2: boolean) {
       const p = idx * 4
       const cov = coverage[idx]
 
+      // A repeatable fine polish breaks up the perfectly uniform reflection
+      // without painting highlights into the colour map.
+      let h = Math.imul(x ^ 0x9e3779b1, 0x85ebca6b) ^ Math.imul(y ^ 0xc2b2ae35, 0x27d4eb2d)
+      h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
+      const polish = mirrorRoughness + (h & 7) - 3
       if (cov === 0) {
         toneData[p] = baseRgb[0]
         toneData[p + 1] = baseRgb[1]
         toneData[p + 2] = baseRgb[2]
         toneData[p + 3] = 255
         pbrData[p] = 255
-        pbrData[p + 1] = mirrorRoughness
+        pbrData[p + 1] = polish
         pbrData[p + 2] = 255
         pbrData[p + 3] = 255
         normalData[p] = 128
@@ -179,8 +184,6 @@ function makeRearTexture(u2: boolean) {
       }
 
       // Deterministic micro-crystalline laser-ablation grain inside etched regions.
-      let h = Math.imul(x ^ 0x9e3779b1, 0x85ebca6b) ^ Math.imul(y ^ 0xc2b2ae35, 0x27d4eb2d)
-      h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
       const g1 = ((h >>> 24) / 255 - 0.5) * 2
       const g2 = (((h >>> 16) & 0xff) / 255 - 0.5) * 2
       const g3 = (((h >>> 8) & 0xff) / 255 - 0.5) * 2
@@ -201,7 +204,7 @@ function makeRearTexture(u2: boolean) {
       )
       toneData[p + 3] = 255
 
-      const rough = mirrorRoughness + (etchRoughness - mirrorRoughness) * cov + g2 * 9 * cov
+      const rough = polish + (etchRoughness - polish) * cov + g2 * 9 * cov
       pbrData[p] = 255
       pbrData[p + 1] = Math.max(0, Math.min(255, Math.round(rough)))
       pbrData[p + 2] = Math.round(255 - (255 - etchMetalness) * cov)

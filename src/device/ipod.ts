@@ -32,7 +32,8 @@ const finishes = {
     centerEdge: 0x29292a,
   },
 }
-const steelColor = 0xe0e3e6
+// Neutral steel reflectance, converted from sRGB by Three.js.
+const steelColor = 0xc6c9cc
 
 function makeWheelGrain() {
   const size = 256
@@ -119,7 +120,7 @@ export function makeIpod(
   // Tilt the reflected softboxes across the mirror back, keeping the LCD lighting fixed.
   steel.envMap = environment
   steel.envMapRotation.set(0.12, 0.035, -0.32)
-  steel.envMapIntensity = 1.22
+  steel.envMapIntensity = 1
   const shell = slab(
     width,
     height,

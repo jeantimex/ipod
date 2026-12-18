@@ -18,16 +18,19 @@ function makeStudioSet() {
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         }`,
         fragmentShader: `
-        #define HORIZON -.1
+        #define HORIZON -.19
         varying vec3 direction;
         void main(){
-          float y=normalize(direction).y;
-          // Chrome reads as metal when it mirrors a hard horizon: a pale floor,
-          // a dark seam where it meets the wall, then light climbing the wall.
-          float floor=mix(.5,.78,smoothstep(-.6,HORIZON,y));
-          float wall=mix(.13,.72,smoothstep(HORIZON,HORIZON+.17,y));
-          wall=mix(wall,.16,smoothstep(.38,.8,y));
-          gl_FragColor=vec4(vec3(mix(floor,wall,smoothstep(HORIZON-.006,HORIZON+.006,y))),1.);
+          // A curved studio sweep keeps a soft horizon in the steel. Let the
+          // window side of the room fall off gradually towards the right.
+          vec3 ray=normalize(direction);
+          float y=ray.y;
+          float floorLight=mix(.36,.68,smoothstep(-.78,HORIZON,y));
+          float wall=mix(.12,.74,smoothstep(HORIZON,.12,y));
+          wall=mix(wall,.18,smoothstep(.18,.84,y));
+          float bounce=mix(floorLight,wall,smoothstep(HORIZON-.075,HORIZON+.04,y));
+          bounce*=1.-.24*ray.x;
+          gl_FragColor=vec4(vec3(bounce),1.);
         }`,
       }),
     ),
@@ -73,13 +76,12 @@ function makeStudioSet() {
     mesh.rotateZ(roll)
     set.add(mesh)
   }
-  card(30, 26, 2.7, 6, [-4, 32, 4]) // overhead softbox
-  card(14, 28, 4.2, 5, [-27, 6, 13]) // key softbox, camera left
-  card(5, 30, 3.4, 1.5, [27, 2, 5]) // strip light, camera right
-  card(3, 30, 2.8, 1, [-13, 0, -28]) // rim light behind the product
-  // The camera looks straight into flat surfaces. A crisp slanted card behind it
-  // crosses those mirrors as a hard-edged highlight.
-  card(3.2, 44, 2.1, 0.9, [-4.6, 1.5, 36], -0.42)
+  card(34, 29, 2.25, 8, [-4, 32, 4]) // overhead softbox
+  card(19, 32, 2.85, 8, [-27, 6, 13]) // key softbox, camera left
+  card(7, 30, 2.4, 3, [27, 2, 5]) // strip light, camera right
+  card(4, 30, 2.1, 1.8, [-13, 0, -28]) // rim light behind the product
+  // A broad off-axis fill leaves room to read the engraving head-on.
+  card(5.5, 44, 1.65, 2.6, [-4.8, 1.5, 36], -0.42)
   // Black flags break up the bright walls.
   card(5, 30, 0.03, 1, [15, 0, -30])
   card(4, 30, 0.03, 1, [-30, 0, -10])
